@@ -117,6 +117,7 @@ export interface CnssImportResult {
   misAJour: number;
   inchanges: number;
   sansDeclaration: number;
+  doublons: number;
   ignores: number;
   lignesIgnorees: EmployeeImportLigneIgnoree[];
 }

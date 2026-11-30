@@ -296,5 +296,6 @@ class CnssImportReponse(ModeleApi):
     mis_a_jour: int
     inchanges: int
     sans_declaration: int
+    doublons: int
     ignores: int
     lignes_ignorees: list[EmployeeLigneIgnoree]

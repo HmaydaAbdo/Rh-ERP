@@ -23,7 +23,8 @@
         <strong>{{ resultat.totalLignes }}</strong> ligne(s) lue(s) —
         <strong>{{ resultat.misAJour }}</strong> fiche(s) mise(s) à jour,
         <strong>{{ resultat.inchanges }}</strong> déjà à jour,
-        <strong>{{ resultat.sansDeclaration }}</strong> sans déclaration.
+        <strong>{{ resultat.sansDeclaration }}</strong> sans déclaration
+        @if (resultat.doublons > 0) {, <strong>{{ resultat.doublons }}</strong> doublon(s) identique(s) ignoré(s)}.
       </p>
     }
   }

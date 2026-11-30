@@ -113,6 +113,21 @@ def test_l_import_cnss_renseigne_les_fiches_et_ignore_les_non_declares(plateform
     assert modifiee.json()["matriculeCnss"] == matricule
 
 
+def test_une_ligne_repetee_a_l_identique_est_un_doublon_sans_effet(plateforme: Plateforme, jeu: Jeu) -> None:
+    a = _employe(plateforme, jeu, "E")
+    matricule = _matricule()
+    ligne = [1, a["nomPrenom"], a["cin"], matricule, datetime(2024, 6, 1)]
+    contenu = _classeur([ligne, [2, *ligne[1:3], f" {matricule} ", datetime(2024, 6, 1)]])
+
+    reponse = _importer(plateforme, jeu, contenu)
+
+    assert reponse.status_code == 200, reponse.text
+    corps = reponse.json()
+    assert (corps["totalLignes"], corps["misAJour"], corps["doublons"], corps["ignores"]) == (2, 1, 1, 0)
+    fiche = plateforme.client.get(f"/employees/{a['id']}", headers=jeu.entetes).json()
+    assert fiche["matriculeCnss"] == matricule
+
+
 def test_l_import_cnss_est_atomique_et_explique_chaque_ligne_refusee(plateforme: Plateforme, jeu: Jeu) -> None:
     a, b = _employe(plateforme, jeu, "C"), _employe(plateforme, jeu, "D")
     matricule = _matricule()

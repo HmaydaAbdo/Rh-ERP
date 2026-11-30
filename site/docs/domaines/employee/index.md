@@ -236,7 +236,7 @@ Les tranches sont : âge `<25`, `25–34`, `35–44`, `45–54`, `55+`; ancienne
 | `POST /employees/mouvements-mois/pdf` | `EMPLOYEE_EXPORT` | PDF combiné des entrées et sorties du mois : cartes de synthèse (entrants, sortants, solde net, effectif payé, chantiers concernés, masses), puis un tableau de sortants et un tableau d'entrants, triés par ordre alphabétique du nom. Bouton « Mouvements du mois (PDF) » de la page Employés |
 | `DELETE /employees/{id}` | `EMPLOYEE_DELETE` | `204`; absent `404`, fiche utilisée `409` |
 | `POST /employees/import` | `EMPLOYEE_IMPORT` | Multipart `file`; résultat `200`, fichier ou lignes invalides `400` |
-| `POST /employees/import/cnss` | `EMPLOYEE_IMPORT` | Multipart `file` : déclarations CNSS par CIN (voir [Import des déclarations CNSS](#import-des-déclarations-cnss)) ; `200` avec `misAJour`, `inchanges`, `sansDeclaration`, ou `400` avec les lignes refusées. Audité `EMPLOYE_IMPORT_CNSS` |
+| `POST /employees/import/cnss` | `EMPLOYEE_IMPORT` | Multipart `file` : déclarations CNSS par CIN (voir [Import des déclarations CNSS](#import-des-déclarations-cnss)) ; `200` avec `misAJour`, `inchanges`, `sansDeclaration`, `doublons`, ou `400` avec les lignes refusées. Audité `EMPLOYE_IMPORT_CNSS` |
 | `POST /employees/{id}/attestation-travail` | `DOCUMENT_ADMIN_EDITER` | Corps `{ civilite }` ; attestation de travail en Word A4 (`.docx`), à retoucher puis imprimer (le PDF a été retiré le 2026-11-27). Bahnschrift Light, contenu en 14 pt, titre et signature en 16 pt ; raison sociale et données de l’employé en gras. En-tête : le logo seul ; pied de page : le bandeau des coordonnées légales, dont le capital social lu dans le paramètre `societe.capital-social`. `400` si l’employé est sorti ou si le matricule ou la date de déclaration CNSS manque ; la civilité choisie est enregistrée sur la fiche (`EMPLOYE_MODIFICATION`, périmètre `origine = ATTESTATION_TRAVAIL`) |
 | `GET /employees/import/modele` | `EMPLOYEE_IMPORT` | Modèle XLSX vierge |
 
@@ -282,10 +282,11 @@ mémoire. Les règles communes et l’atomicité sont précisées dans [Imports]
 Le classeur `.xlsx` (première feuille) contient au moins les colonnes **CIN**, **Matricule CNSS** et
 **Date de déclaration**, dans n’importe quel ordre et parmi d’autres colonnes (N°, nom et prénom). Chaque
 ligne retrouve sa fiche par son CIN canonique ; une ligne sans matricule ni date est un employé non déclaré :
-elle est comptée et ne change rien. Comme l’import des fiches, il est atomique : une seule ligne refusée
-(CIN inconnu ou invalide, matricule invalide ou déjà porté par une autre fiche, date manquante ou future,
-CIN ou matricule en doublon dans le fichier) refuse tout le fichier, avec la raison de chaque ligne. Une
-fiche déjà à jour n’est pas réécrite. Menu « Importer les déclarations CNSS » du bouton « Importer »
+elle est comptée et ne change rien. Une ligne qui répète exactement une ligne précédente (même CIN, même
+matricule, même date) est comptée comme doublon (`doublons`) et ne change rien. Comme l’import des fiches, il est
+atomique : une seule ligne refusée (CIN inconnu ou invalide, matricule invalide ou déjà porté par une autre fiche,
+date manquante ou future, CIN ou matricule en doublon contradictoire dans le fichier) refuse tout le fichier, avec
+la raison de chaque ligne. Une fiche déjà à jour n’est pas réécrite. Menu « Importer les déclarations CNSS » du bouton « Importer »
 (écran Employés).
 
 ## Documents administratifs

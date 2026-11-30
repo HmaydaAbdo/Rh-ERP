@@ -54,7 +54,7 @@ def test_la_base_construit_le_schema_et_les_donnees_de_reference(creer_base: Cal
     moteur = create_engine(url)
     with moteur.connect() as c:
         version = c.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert version == "0014_parametre_capital_social"
+        assert version == "0015_fonctions_fautes_frappe"
         tables = set(c.execute(text("SELECT tablename FROM pg_tables WHERE schemaname='public'")).scalars())
         assert {"employe", "paie", "heures_supp", "audit_journal", "permission", "role"} <= tables
         titulaires = c.execute(
@@ -116,7 +116,7 @@ def test_deploiement_sur_base_neuve_et_relance_sont_idempotents(
     with moteur.connect() as connexion:
         assert (
             connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0014_parametre_capital_social"
+            == "0015_fonctions_fautes_frappe"
         )
         assert connexion.execute(text("SELECT count(*) FROM role")).scalar_one() > 0
         assert connexion.execute(
@@ -200,7 +200,7 @@ def test_une_base_de_production_restauree_monte_a_la_derniere_revision_et_perd_l
     with moteur.connect() as connexion:
         assert (
             connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0014_parametre_capital_social"
+            == "0015_fonctions_fautes_frappe"
         )
         assert connexion.execute(text("SELECT to_regclass('public.flyway_schema_history')")).scalar_one() is None
         # Les rôles existants sont conservés ; seul CHARGE_RH (révision 0010) s'ajoute.
@@ -637,4 +637,65 @@ def test_la_revision_0013_retire_mademoiselle_et_journalise_les_fiches_corrigees
         assert tuple(journal) == ("EMPLOYE_MODIFICATION", 1)
     with pytest.raises(Exception, match="ck_employe_civilite"), moteur.begin() as c:
         c.execute(text("UPDATE employe SET civilite = 'MADEMOISELLE'"))
+    moteur.dispose()
+
+
+def test_la_revision_0015_fusionne_les_fonctions_mal_orthographiees_et_valide_les_garde_fous(
+    creer_base: Callable[[str], str],
+) -> None:
+    """Contrôle des doublons du 30/11/2026 : deux fautes de frappe de la paie dans les fonctions."""
+    url = creer_base("fonctions_fautes_frappe")
+    command.upgrade(_config(url), "0014_parametre_capital_social")
+    moteur = create_engine(url)
+    with moteur.begin() as c:
+
+        def fonction(libelle: str) -> int:
+            return c.execute(
+                text("INSERT INTO fonction (libelle) VALUES (:l) RETURNING id"), {"l": libelle}
+            ).scalar_one()
+
+        bonne = fonction("OP. AUTOBETONNIERE")
+        mauvaise = fonction("OP. AOUTOBETONNIERE")
+        seule = fonction("THECNICIEN DE QUALITÉ")
+        chantier = c.execute(text("INSERT INTO chantier (code) VALUES ('C001') RETURNING id")).scalar_one()
+        employe = c.execute(
+            text(
+                "INSERT INTO employe (nom_prenom, cin, date_naissance, date_embauche, fonction_id, chantier_id, "
+                "statut) VALUES ('ALAMI YOUSSEF', 'AB123456', '1990-01-01', '2024-06-01', :f, :c, 'ACTIF') RETURNING id"
+            ),
+            {"f": mauvaise, "c": chantier},
+        ).scalar_one()
+        c.execute(
+            text(
+                "INSERT INTO paie (employee_id, periode, fonction_id, chantier_id, nombre_jours_travailles, "
+                "salaire_mensuel, salaire_total) VALUES (:e, 202610, :f, :c, 26, 120, 120)"
+            ),
+            {"e": employe, "f": mauvaise, "c": chantier},
+        )
+
+    command.upgrade(_config(url), "head")
+
+    with moteur.connect() as c:
+        assert dict(c.execute(text("SELECT id, libelle FROM fonction")).all()) == {
+            bonne: "OP. AUTOBETONNIERE",
+            seule: "TECHNICIEN DE QUALITE",
+        }
+        assert c.execute(text("SELECT fonction_id FROM employe")).scalar_one() == bonne
+        assert c.execute(text("SELECT fonction_id FROM paie")).scalar_one() == bonne
+        assert c.execute(text("SELECT count(*) FROM fonction_aud WHERE revtype = 2")).scalar_one() == 1
+        journal = dict(
+            c.execute(
+                text(
+                    "SELECT action, nombre_elements FROM audit_journal "
+                    "WHERE perimetre ->> 'migration' = '0015_fonctions_fautes_frappe'"
+                )
+            ).all()
+        )
+        assert journal == {"FONCTION_FUSION": 1, "REFERENTIEL_NORMALISATION": 1}
+        assert not c.execute(
+            text(
+                "SELECT count(*) FROM pg_constraint "
+                "WHERE conname LIKE 'ck_%_sans_espaces_exterieurs' AND NOT convalidated"
+            )
+        ).scalar_one()
     moteur.dispose()

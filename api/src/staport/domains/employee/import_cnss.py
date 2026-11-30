@@ -2,8 +2,10 @@
 
 Le fichier est la première feuille d'un classeur .xlsx dont l'en-tête contient au moins « CIN », « Matricule CNSS » et
 « Date de déclaration », dans n'importe quel ordre et parmi d'autres colonnes (N°, nom...). Une ligne sans matricule
-ni date est un employé non déclaré : elle est comptée et ne change rien. L'import est atomique : une ligne rejetée
-(CIN inconnu ou invalide, matricule invalide, date manquante, doublon) refuse tout le fichier. Une fiche dont le
+ni date est un employé non déclaré : elle est comptée et ne change rien. Une ligne qui répète exactement une ligne
+précédente (même CIN, même matricule, même date) est comptée comme doublon et ne change rien. L'import est atomique :
+une ligne rejetée (CIN inconnu ou invalide, matricule invalide, date manquante, doublon contradictoire) refuse tout le
+fichier. Une fiche dont le
 matricule et la date sont déjà ceux du fichier n'est pas réécrite.
 """
 
@@ -75,9 +77,9 @@ async def importer_cnss(
         porteurs = {x.matricule_cnss: x.cin for x in employes.values() if x.matricule_cnss}
         erreurs: list[EmployeeLigneIgnoree] = []
         a_ecrire: list[tuple[Employee, str, date]] = []
-        vus_cin: set[str] = set()
+        vus_cin: dict[str, tuple[str | None, date | None]] = {}
         vus_matricule: dict[str, str] = {}
-        total = sans_declaration = inchanges = 0
+        total = sans_declaration = inchanges = doublons = 0
         for numero, ligne in enumerate(lignes[1:], 2):
             if all(texte_affiche(v) is None for v in ligne):
                 continue
@@ -87,6 +89,9 @@ async def importer_cnss(
             declaration = date_cellule(_cellule(ligne, col_date))
             if matricule is None and texte_affiche(_cellule(ligne, col_date)) is None:
                 sans_declaration += 1
+                continue
+            if cin is not None and vus_cin.get(cin, (None, None)) == (matricule, declaration) and matricule:
+                doublons += 1
                 continue
             raison: str | None = None
             if cin is None:
@@ -114,7 +119,7 @@ async def importer_cnss(
                 motif = raison or "Ligne invalide"
                 erreurs.append(EmployeeLigneIgnoree(numero_ligne=numero, cin=cin, nom_prenom=nom, raison=motif))
                 continue
-            vus_cin.add(cin)
+            vus_cin[cin] = (matricule, declaration)
             vus_matricule[matricule] = cin
             fiche = employes[cin]
             if (fiche.matricule_cnss, fiche.date_declaration_cnss) == (matricule, declaration):
@@ -130,6 +135,7 @@ async def importer_cnss(
                 mis_a_jour=0,
                 inchanges=0,
                 sans_declaration=sans_declaration,
+                doublons=doublons,
                 ignores=len(erreurs),
                 lignes_ignorees=erreurs,
             )
@@ -143,6 +149,7 @@ async def importer_cnss(
             mis_a_jour=len(a_ecrire),
             inchanges=inchanges,
             sans_declaration=sans_declaration,
+            doublons=doublons,
             ignores=0,
             lignes_ignorees=[],
         )
