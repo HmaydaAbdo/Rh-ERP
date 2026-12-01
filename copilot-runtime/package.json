@@ -3,21 +3,21 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@ag-ui/client": "1.0.4",
-    "@ag-ui/core": "1.0.4",
-    "@copilotkit/runtime": "1.88.0",
-    "@copilotkit/sqlite-runner": "1.88.0",
-    "@copilotkit/voice": "1.88.0",
+    "@ag-ui/client": "1.0.5",
+    "@ag-ui/core": "1.0.5",
+    "@copilotkit/runtime": "1.90.2",
+    "@copilotkit/sqlite-runner": "1.90.2",
+    "@copilotkit/voice": "1.90.2",
     "@opentelemetry/api": "1.10.0",
-    "@opentelemetry/exporter-trace-otlp-proto": "0.300.0",
-    "@opentelemetry/instrumentation-http": "0.300.0",
-    "@opentelemetry/instrumentation-undici": "0.34.0",
-    "@opentelemetry/sdk-node": "0.300.0",
-    "better-sqlite3": "12.11.1",
+    "@opentelemetry/exporter-trace-otlp-proto": "0.301.2",
+    "@opentelemetry/instrumentation-http": "0.301.2",
+    "@opentelemetry/instrumentation-undici": "0.35.1",
+    "@opentelemetry/sdk-node": "0.301.2",
+    "better-sqlite3": "13.2.0",
     "express": "5.3.0",
     "http-proxy-middleware": "4.2.2",
-    "openai": "5.23.2",
-    "rxjs": "7.8.1"
+    "openai": "7.65.0",
+    "rxjs": "7.8.2"
   },
   "scripts": {
     "start": "node --import ./src/hook.mjs --import ./src/traces.mjs src/serveur.mjs",
@@ -26,7 +26,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "eslint": "10.13.0",
-    "globals": "17.13.0"
+    "eslint": "10.16.0",
+    "globals": "17.14.0"
   }
 }
