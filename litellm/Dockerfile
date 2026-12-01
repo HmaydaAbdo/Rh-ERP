@@ -1,7 +1,7 @@
 # Image staport-intelligence-litellm : passerelle de modèles de Staport Intelligence. Version ET digest épinglés : un tag repoussé
 # ne peut pas changer ce qui tourne. Le routage de litellm_config.yaml a été vérifié pour cette version ;
 # relancer test_providers.py (--providers, suite complète, --production-key) avant toute mise à jour.
-FROM ghcr.io/berriai/litellm:v1.109.1@sha256:11175975a3093e05e92faee2fe2fe3412a3ae2fcaa849eb0fe25d5f0d8bcb2e9
+FROM ghcr.io/berriai/litellm:1.111.1@sha256:83ead050a8e93842f3468a6cad3c43a0abb267915cdc84a0db8354cfd42dfd7c
 
 # Configuration intégrée à l'image (aucun secret : uniquement des références os.environ/…).
 COPY --chmod=0444 litellm_config.yaml /app/config.yaml
