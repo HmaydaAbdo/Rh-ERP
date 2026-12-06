@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { disabled, form, FormField, FormRoot, max, maxLength, min, required } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { catchError, EMPTY, finalize, Observable, throwError } from 'rxjs';
 
 import { LazySelectComponent } from '../../../shared/ui/lazy-select/lazy-select.component';
 import { NotificationService } from '../../../shared/ui/feedback/feedback.service';
@@ -19,6 +20,10 @@ import { IconComponent } from '../../../shared/ui/icon/icon.component';
 import { MessageComponent } from '../../../shared/ui/message/message.component';
 import { MonthInputComponent } from '../../../shared/ui/month-input/month-input.component';
 import { NumberInputComponent } from '../../../shared/ui/number-input/number-input.component';
+import { EmployeeDroits } from '../../employee/models/employee-droits';
+import { Employee } from '../../employee/models/employee.model';
+import { EmployeeReembaucheComponent } from '../../employee/reembauche/employee-reembauche.component';
+import { EmployeeService } from '../../employee/services/employee.service';
 import { Paie } from '../models/paie.model';
 import { PaieService } from '../services/paie.service';
 import { BrouillonPaie, ecrireBrouillon, effacerBrouillon, lireBrouillon } from './paie-brouillon';
@@ -63,7 +68,8 @@ interface PaieSaisie {
     FieldErrorComponent,
     MessageComponent,
     NumberInputComponent,
-    MonthInputComponent
+    MonthInputComponent,
+    EmployeeReembaucheComponent
   ],
   templateUrl: './paie-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -91,6 +97,12 @@ export class PaieFormComponent {
   private readonly router = inject(Router);
   private readonly messageService = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly employeeService = inject(EmployeeService);
+  private readonly droitsEmploye = inject(EmployeeDroits);
+  /** Bulletin d'un mois postérieur à la sortie : « Réembaucher » s'ouvre sur place, puis le bulletin s'enregistre (KAN-329). */
+  protected readonly aReembaucher = signal<Employee | null>(null);
+  protected readonly reembaucheOuverte = signal(false);
+  protected readonly dateReembauche = signal<string | null>(null);
 
   private readonly paieId = signal<number | null>(null);
   private readonly version = signal<number | null>(null);
@@ -274,6 +286,38 @@ export class PaieFormComponent {
     });
   }
 
+  /** La réembauche faite, le bulletin saisi s'enregistre sans rien ressaisir. */
+  protected apresReembauche(): void {
+    void this.enregistrer();
+  }
+
+  /** HTTP 428 : l'employé est sorti avant ce mois. On propose de le réembaucher ici même, sans changer d'écran. */
+  private siReembaucheRequise(requete$: Observable<Paie>, saisie: PaieSaisie): Observable<Paie> {
+    return requete$.pipe(
+      catchError((erreur: HttpErrorResponse) => {
+        if (erreur.status !== 428) {
+          return throwError(() => erreur);
+        }
+        const message = (erreur.error as { message?: string } | null)?.message ?? 'L’employé est sorti avant ce mois.';
+        if (!this.droitsEmploye.peutReembaucher()) {
+          this.messageService.add({
+            severity: 'warn',
+            summary: 'Réembauche nécessaire',
+            detail: `${message} Demandez-la à une personne qui a le droit « Réembaucher ».`,
+            life: 8000
+          });
+          return EMPTY;
+        }
+        this.dateReembauche.set(saisie.periode ? `${toPeriodeString(saisie.periode)}-01` : null);
+        this.employeeService.getById(saisie.employeeId!).subscribe((employe) => {
+          this.aReembaucher.set(employe);
+          this.reembaucheOuverte.set(true);
+        });
+        return EMPTY;
+      })
+    );
+  }
+
   private async enregistrer(): Promise<void> {
     if (this.loading() || this.erreurChargement()) {
       return;
@@ -297,7 +341,10 @@ export class PaieFormComponent {
     const paie = await attendreEnregistrement(
       id !== null
         ? this.paieService.update(id, { ...dto, version: this.version()! })
-        : this.paieService.create({ ...dto, employeeId: saisie.employeeId!, periode: toPeriodeString(saisie.periode)! })
+        : this.siReembaucheRequise(
+            this.paieService.create({ ...dto, employeeId: saisie.employeeId!, periode: toPeriodeString(saisie.periode)! }),
+            saisie
+          )
     );
     if (!paie) {
       return;

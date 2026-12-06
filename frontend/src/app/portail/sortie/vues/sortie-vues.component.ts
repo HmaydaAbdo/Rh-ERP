@@ -57,7 +57,7 @@ export class SortieVuesComponent {
   protected readonly configuration = CONFIGURATION_SORTIE;
   protected readonly etat = inject(SortieEtat);
   private readonly auth = inject(AuthService);
-  protected readonly peutExporter = this.auth.hasPermission('EMPLOYEE_EXPORT');
+  protected readonly peutExporter = this.auth.hasPermission('SORTIE_EXPORT');
 
   constructor() {
     // L'agent peut régler les filtres de cette page (outil côté navigateur, retiré avec la page) ; réservé au droit IA.

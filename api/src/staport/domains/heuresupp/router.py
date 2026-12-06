@@ -199,7 +199,7 @@ async def analyser_import(
     dependencies=[
         Depends(exiger("HEURES_SUP_IMPORT")),
         Depends(exiger("PAIE_READ")),
-        Depends(exiger("EMPLOYEE_WRITE")),
+        Depends(exiger("EMPLOYEE_UPDATE")),
         Depends(exiger("FUNCTION_READ")),
     ],
 )

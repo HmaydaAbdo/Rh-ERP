@@ -81,7 +81,7 @@ paies = APIRouter(prefix="/paie", tags=["Paie"])
 @paies.post(
     "",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(exiger("PAIE_WRITE")), Depends(exiger("EMPLOYEE_WRITE"))],
+    dependencies=[Depends(exiger("PAIE_WRITE")), Depends(exiger("EMPLOYEE_UPDATE"))],
 )
 async def creer(corps: PaieCreationRequete, session: Session, contexte: Contexte) -> PaieReponse:
     return await contexte.paies.creer(session, corps)
@@ -251,7 +251,7 @@ async def importer(
 
 @paies.post(
     "/import/corrections",
-    dependencies=[Depends(exiger("PAIE_IMPORT")), Depends(exiger("PAIE_READ")), Depends(exiger("EMPLOYEE_WRITE"))],
+    dependencies=[Depends(exiger("PAIE_IMPORT")), Depends(exiger("PAIE_READ")), Depends(exiger("EMPLOYEE_UPDATE"))],
 )
 async def corriger_import(
     periode: PeriodeImport,
@@ -270,7 +270,7 @@ async def corriger_import(
     )
 
 
-@paies.put("/{identifiant}", dependencies=[Depends(exiger("PAIE_WRITE")), Depends(exiger("EMPLOYEE_WRITE"))])
+@paies.put("/{identifiant}", dependencies=[Depends(exiger("PAIE_WRITE")), Depends(exiger("EMPLOYEE_UPDATE"))])
 async def modifier(
     identifiant: int, corps: PaieModificationRequete, session: Session, contexte: Contexte
 ) -> PaieReponse:

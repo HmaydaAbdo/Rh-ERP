@@ -122,25 +122,50 @@ def signature_ligne(ligne: list[Any]) -> tuple[Any, ...]:
 
 
 def departs_et_retours(
-    lignes: list[tuple[int, list[Any]]], employees: dict[str, Employee], numeros_en_erreur: set[int]
+    lignes: list[tuple[int, list[Any]]],
+    employees: dict[str, Employee],
+    numeros_en_erreur: set[int],
+    sortis_ce_mois: frozenset[int] = frozenset(),
+    periode: int | None = None,
+    derniers_departs: dict[int, int] | None = None,
 ) -> tuple[list[PaieImportDepart], list[PaieImportRetour]]:
-    """STC et sorties du fichier, retours des inactifs présents, puis actifs absents du fichier."""
+    """STC et sorties du fichier, retours des inactifs présents, puis actifs absents du fichier.
+
+    Une sortie déjà enregistrée au mois importé (par les RH) reste acquise : la ligne du mois est son dernier salaire,
+    jamais un retour ni un second départ, et le motif des RH est conservé (décision du propriétaire, KAN-328). Un
+    inactif sorti après le mois importé n'est pas un retour : son bulletin s'enregistre seul. Un retour propose le 1er
+    du mois importé comme nouvelle date d'embauche (KAN-329)."""
+    sorties = derniers_departs or {}
     departs: list[PaieImportDepart] = []
     retours: list[PaieImportRetour] = []
     cins_du_fichier = {str(ligne[2]).strip().upper() for _, ligne in lignes if len(ligne) > 2 and ligne[2] is not None}
     for numero, ligne in lignes:
         cin = str(ligne[2]).strip().upper() if len(ligne) > 2 and ligne[2] is not None else None
         employe = employees.get(cin) if cin is not None and numero not in numeros_en_erreur else None
-        if employe is None:
+        if employe is None or employe.id in sortis_ce_mois:
             continue
         observation = str(ligne[10]) if len(ligne) > 10 and ligne[10] is not None else None
+        if est_stc_ou_sortie(observation) and employe.statut == EmployeeStatut.INACTIF:
+            # Déjà sorti : la ligne STC est son solde de tout compte, ni second départ ni retour (KAN-340).
+            continue
         if est_stc_ou_sortie(observation):
             motif = "STC" if cast(str, observation).strip().lower() == "stc" else "Sortie"
             departs.append(
                 PaieImportDepart(employe_id=employe.id, cin=employe.cin, nom_prenom=employe.nom_prenom, motif=motif)
             )
         elif employe.statut == EmployeeStatut.INACTIF:
-            retours.append(PaieImportRetour(employe_id=employe.id, cin=employe.cin, nom_prenom=employe.nom_prenom))
+            sortie = sorties.get(employe.id)
+            if periode is not None and sortie is not None and sortie > periode:
+                continue
+            retours.append(
+                PaieImportRetour(
+                    employe_id=employe.id,
+                    cin=employe.cin,
+                    nom_prenom=employe.nom_prenom,
+                    periode_sortie=sortie,
+                    date_embauche_proposee=date(periode // 100, periode % 100, 1) if periode is not None else None,
+                )
+            )
     absents = sorted(
         (
             e
@@ -154,6 +179,30 @@ def departs_et_retours(
 
 
 class ServiceImportPaie:
+    @staticmethod
+    def _bulletin(
+        employee_id: int, periode: int, fonction_id: int, chantier_id: int, equipe: int | None, ligne: list[Any]
+    ) -> Paie:
+        return Paie(
+            employee_id=employee_id,
+            periode=periode,
+            fonction_id=fonction_id,
+            chantier_id=chantier_id,
+            equipe_id=equipe,
+            nombre_jours_travailles=arrondir_montant(Decimal(str(ligne[3] or 0))),
+            jours_recuperation_ouvrable=arrondir_montant(Decimal(str(ligne[4])))
+            if len(ligne) > 4 and ligne[4] is not None
+            else None,
+            jours_recuperation_dimanche=arrondir_montant(Decimal(str(ligne[5])))
+            if len(ligne) > 5 and ligne[5] is not None
+            else None,
+            salaire_mensuel=montant_ligne(ligne, 6) or Decimal(0),
+            prime_roulage_ordinaire=montant_ligne(ligne, 7),
+            prime_roulage_dimanche=montant_ligne(ligne, 8),
+            salaire_total=montant_ligne(ligne, 9) or Decimal(0),
+            observation=str(ligne[10]) if len(ligne) > 10 and ligne[10] is not None else None,
+        )
+
     def __init__(self, auditeur: Auditeur, aujourd_hui: Callable[[], date] = date.today) -> None:
         self._auditeur = auditeur
         self._aujourd_hui = aujourd_hui
@@ -330,6 +379,20 @@ class ServiceImportPaie:
             equipes = {x.code.strip().upper() for x in equipes_lues}
             employes_avec_bulletin = set(
                 (await session.execute(select(Paie.employee_id).where(Paie.periode == periode))).scalars()
+            )
+            sortis_ce_mois = frozenset(
+                (
+                    await session.execute(select(EmployeeSortie.employee_id).where(EmployeeSortie.periode == periode))
+                ).scalars()
+            )
+            derniers_departs: dict[int, int] = dict(
+                (
+                    await session.execute(
+                        select(EmployeeSortie.employee_id, func.max(EmployeeSortie.periode)).group_by(
+                            EmployeeSortie.employee_id
+                        )
+                    )
+                ).all()
             )
             derniere_periode = (await session.execute(select(func.max(Paie.periode)))).scalar_one()
             autres_periodes = list(
@@ -646,7 +709,9 @@ class ServiceImportPaie:
                                 salaire_actuel=str(employe.salaire),
                             )
                         )
-        departs, retours = departs_et_retours(lignes, employees, {erreur.numero_ligne for erreur in erreurs})
+        departs, retours = departs_et_retours(
+            lignes, employees, {erreur.numero_ligne for erreur in erreurs}, sortis_ce_mois, periode, derniers_departs
+        )
         controles_periode: list[PaieImportControlePeriode] = []
         controle_calendrier = self._controle_calendrier(periode, derniere_periode)
         if controle_calendrier is not None:
@@ -732,6 +797,7 @@ class ServiceImportPaie:
                     f"Le départ de l'employé {depart.employe_id} demande un motif"
                     + (" ou la confirmation explicite « sans motif »." if propose.motif is None else ".")
                 )
+        dates_retour = self._dates_retour(analyse.retours, departs_confirmes, periode)
         # La lecture du classeur occupe le processeur : dans un fil, la boucle d'événements reste libre (KAN-233).
         lignes = await asyncio.to_thread(lire_lignes_paie, contenu)
         action = self._auditeur.auditer(session, "PAIE_IMPORT", TypeOperation.CREATE, "Paie")
@@ -763,6 +829,8 @@ class ServiceImportPaie:
                 nom = str(ligne[0]).strip() if ligne[0] is not None else ""
                 changement = False
                 if cin in retours_cins:  # statut et affectations changent sans requête intercalée (contrainte V33)
+                    # Réembauche confirmée : nouvelle date d'embauche, salaire et affectation de la ligne.
+                    employe.date_embauche = dates_retour[employe.id]
                     employe.salaire = montant_ligne(ligne, 6) or Decimal(0)
                     employe.statut = EmployeeStatut.ACTIF
                 if nom and employe.nom_prenom != nom:
@@ -771,6 +839,12 @@ class ServiceImportPaie:
                 if employe.fonction_id != fonction_id:
                     employe.fonction_id = fonction_id
                     changement = True
+                if employe.statut == EmployeeStatut.INACTIF and cin not in retours_cins:
+                    # Sorti au mois importé : son dernier salaire s'enregistre, la fiche reste sans affectation.
+                    if changement:
+                        employes_mis_a_jour += 1
+                    session.add(self._bulletin(employe.id, periode, fonction_id, chantier_id, equipe, ligne))
+                    continue
                 if employe.chantier_id != chantier_id:
                     employe.chantier_id = chantier_id
                     changement = True
@@ -782,27 +856,7 @@ class ServiceImportPaie:
                     changement = True
                 if changement:
                     employes_mis_a_jour += 1
-                session.add(
-                    Paie(
-                        employee_id=employe.id,
-                        periode=periode,
-                        fonction_id=fonction_id,
-                        chantier_id=chantier_id,
-                        equipe_id=equipe,
-                        nombre_jours_travailles=arrondir_montant(Decimal(str(ligne[3] or 0))),
-                        jours_recuperation_ouvrable=arrondir_montant(Decimal(str(ligne[4])))
-                        if len(ligne) > 4 and ligne[4] is not None
-                        else None,
-                        jours_recuperation_dimanche=arrondir_montant(Decimal(str(ligne[5])))
-                        if len(ligne) > 5 and ligne[5] is not None
-                        else None,
-                        salaire_mensuel=montant_ligne(ligne, 6) or Decimal(0),
-                        prime_roulage_ordinaire=montant_ligne(ligne, 7),
-                        prime_roulage_dimanche=montant_ligne(ligne, 8),
-                        salaire_total=montant_ligne(ligne, 9) or Decimal(0),
-                        observation=str(ligne[10]) if len(ligne) > 10 and ligne[10] is not None else None,
-                    )
-                )
+                session.add(self._bulletin(employe.id, periode, fonction_id, chantier_id, equipe, ligne))
             par_id = {x.id: x for x in employees.values()}
             for depart in departs_confirmes.departs:
                 employe = par_id[depart.employe_id]
@@ -817,7 +871,17 @@ class ServiceImportPaie:
                     raise ErreurImportPaie(
                         f"Un départ est déjà enregistré pour cet employé ce mois-ci : {afficher_periode(periode)}"
                     )
-                session.add(EmployeeSortie(employee_id=employe.id, periode=periode, motif=motifs[depart.employe_id]))
+                session.add(
+                    EmployeeSortie(
+                        employee_id=employe.id,
+                        periode=periode,
+                        motif=motifs[depart.employe_id],
+                        date_embauche=employe.date_embauche,
+                        chantier_id=employe.chantier_id,
+                        equipe_id=employe.equipe_id,
+                        import_paie=True,
+                    )
+                )
                 employe.statut = EmployeeStatut.INACTIF
                 employe.chantier_id = None
                 employe.equipe_id = None
@@ -836,6 +900,36 @@ class ServiceImportPaie:
             fonctions_creees=len(analyse.fonctions_a_creer),
             chantiers_rouverts=len(analyse.chantiers_a_rouvrir),
         )
+
+    @staticmethod
+    def _dates_retour(retours: list[PaieImportRetour], confirmes: PaieImportDeparts, periode: int) -> dict[int, date]:
+        """Chaque retour doit être confirmé avec sa nouvelle date d'embauche : après la sortie, au plus tard dans le
+        mois importé, jamais future. Un retour non confirmé refuse l'import : sa ligne est à retirer du fichier."""
+        dates = {r.employe_id: r.date_embauche for r in confirmes.retours}
+        proposes = {r.employe_id for r in retours}
+        for employe_id in dates.keys() - proposes:
+            raise ErreurImportPaie(f"Ce retour n'a pas été proposé par l'analyse du fichier : employé {employe_id}")
+        for retour in retours:
+            embauche = dates.get(retour.employe_id)
+            if embauche is None:
+                raise ErreurImportPaie(
+                    f"Le retour de {retour.nom_prenom} demande une nouvelle date d'embauche ; sinon retirez sa ligne "
+                    "du fichier."
+                )
+            mois_embauche = embauche.year * 100 + embauche.month
+            if embauche > date.today():
+                raise ErreurImportPaie(f"{retour.nom_prenom} : la date d'embauche ne peut pas être future.")
+            if retour.periode_sortie is not None and mois_embauche <= retour.periode_sortie:
+                raise ErreurImportPaie(
+                    f"{retour.nom_prenom} : la nouvelle date d'embauche doit suivre la sortie de "
+                    f"{afficher_periode(retour.periode_sortie)}."
+                )
+            if mois_embauche > periode:
+                raise ErreurImportPaie(
+                    f"{retour.nom_prenom} : la nouvelle date d'embauche ne peut pas dépasser "
+                    f"{afficher_periode(periode)}."
+                )
+        return dates
 
     async def _preparer_referentiels(
         self,
@@ -940,9 +1034,12 @@ class ServiceImportPaie:
                             )
                         employe.nom_prenom = str(ligne[0]).strip()
                         employe.fonction_id = fonction
-                        employe.chantier_id = chantier
-                        if equipe is not None:
-                            employe.equipe_id = equipe
+                        # Un inactif n'a ni chantier ni équipe (contrainte d'affectation) : son retour passe par la
+                        # réembauche, jamais par l'alignement de la fiche (KAN-340).
+                        if employe.statut == EmployeeStatut.ACTIF:
+                            employe.chantier_id = chantier
+                            if equipe is not None:
+                                employe.equipe_id = equipe
                         salaire = montant_ligne(ligne, 6) or Decimal(0)
                         if employe.salaire != salaire:
                             employe.salaire = salaire  # le type se déduit du montant (modèle Employee)

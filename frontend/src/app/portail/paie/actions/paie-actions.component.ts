@@ -36,7 +36,7 @@ export class PaieActionsComponent {
   private readonly authService = inject(AuthService);
   private readonly actualisation = inject(PaieActualisationService);
 
-  protected readonly canWrite = computed(() => this.authService.hasPermission('PAIE_WRITE') && this.authService.hasPermission('EMPLOYEE_WRITE'));
+  protected readonly canWrite = computed(() => this.authService.hasPermission('PAIE_WRITE') && this.authService.hasPermission('EMPLOYEE_UPDATE'));
   /** L'assistant analyse le fichier en le comparant aux fiches (salaires compris) : il demande aussi la lecture de la paie. */
   protected readonly canImport = computed(() => this.authService.hasPermission('PAIE_IMPORT') && this.authService.hasPermission('PAIE_READ'));
   protected readonly canExport = computed(() => this.authService.hasPermission('PAIE_EXPORT'));

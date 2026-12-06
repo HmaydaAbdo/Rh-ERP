@@ -235,7 +235,7 @@ test.describe('Paie', () => {
       champs: [{ champ: 'chantier', base: 'C059', fichier: 'C168' }] };
     const analyse = { periode: '2026-09', totalLignes: 1, erreurs: [], avertissements: [], chantiersClotures: [], cinInconnus: [], ecarts: [ecart],
       departs: [{ employeId: 7, cin: 'CD5678', nomPrenom: 'BENNANI Omar', motif: null }], retours: [], controlesPeriode: [], blocagesPeriode: [], pret: false };
-    const mock = await mockApi(page, { username: 'paie', permissions: [...DROITS, 'EMPLOYEE_WRITE'] }, {
+    const mock = await mockApi(page, { username: 'paie', permissions: [...DROITS, 'EMPLOYEE_UPDATE'] }, {
       ...routes(),
       'POST /paie/import/analyse': () => analyse,
       'POST /paie/import/corrections': () => ({ ...analyse, ecarts: [], pret: true }),
@@ -259,11 +259,13 @@ test.describe('Paie', () => {
     await expect(dialogue.getByRole('button', { name: 'Continuer' })).toBeDisabled();
     await dialogue.getByLabel('Motif du départ de BENNANI Omar').fill('Démission');
     await dialogue.getByRole('button', { name: 'Continuer' }).click();
+    await expect(dialogue.getByText('Aucun retour ce mois-ci')).toBeVisible();
+    await dialogue.getByRole('button', { name: 'Continuer' }).click();
     await dialogue.getByRole('button', { name: 'Importer la paie' }).click();
 
     await expect(dialogue.getByText('Paie de septembre 2026 importée')).toBeVisible();
     expect(String(mock.bodies['POST /paie/import/corrections']?.[0])).toContain('{"aligner":[{"employeId":4}],"creer":[]}');
-    expect(String(mock.bodies['POST /paie/import']?.[0])).toContain('{"departs":[{"employeId":7,"motif":"Démission","sansMotif":false}]}');
+    expect(String(mock.bodies['POST /paie/import']?.[0])).toContain('{"departs":[{"employeId":7,"motif":"Démission","sansMotif":false}],"retours":[]}');
   });
 
   test('rouvre un chantier clôturé depuis l’assistant, puis réanalyse le même fichier', async ({ page }) => {

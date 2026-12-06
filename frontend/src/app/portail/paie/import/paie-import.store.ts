@@ -9,7 +9,7 @@ import { libellePeriode, moisCivilPrecedent } from '../paie-format';
 import { SousCategorie, sousCategoriesEcarts } from './paie-import-categories';
 import { PaieService } from '../services/paie.service';
 
-export type EtapeImport = 'fichier' | 'controle' | 'departs' | 'recap';
+export type EtapeImport = 'fichier' | 'controle' | 'departs' | 'retours' | 'recap';
 export type EtatImport = 'saisie' | 'import' | 'termine';
 
 /** Catégories de problèmes du contrôle, dans l'ordre où elles se règlent : chacune suppose les précédentes réglées. */
@@ -37,13 +37,30 @@ export interface EtatCategorie {
   resolue: boolean;
 }
 
-const ETAPES: EtapeImport[] = ['fichier', 'controle', 'departs', 'recap'];
+const ETAPES: EtapeImport[] = ['fichier', 'controle', 'departs', 'retours', 'recap'];
 const LIBELLES_ETAPES: Record<EtapeImport, string> = {
   fichier: 'Fichier',
   controle: 'Contrôle',
   departs: 'Départs',
+  retours: 'Retours',
   recap: 'Import'
 };
+
+/** Un retour proposé (employé sorti présent dans le fichier) : le confirmer (coché) et sa nouvelle date d'embauche. Décoché, la
+ * ligne est refusée : l'import attend qu'elle soit retirée du fichier (KAN-329). */
+export interface RetourSaisi {
+  coche: boolean;
+  date: Date | null;
+}
+
+function isoJour(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function depuisIso(iso: string): Date {
+  const [annee, mois, jour] = iso.split('-').map(Number);
+  return new Date(annee, mois - 1, jour);
+}
 
 /** Saisie d'un employé à créer depuis l'assistant : ce que le fichier de paie n'a pas. */
 export interface CreationSaisie {
@@ -88,7 +105,7 @@ export class PaieImportStore {
   readonly libellePeriode = libellePeriode;
 
   /** Corriger les fiches depuis l'assistant demande en plus le droit d'écrire les employés. */
-  readonly peutCorriger = computed(() => this.authService.hasPermission('EMPLOYEE_WRITE'));
+  readonly peutCorriger = computed(() => this.authService.hasPermission('EMPLOYEE_UPDATE'));
   /** Rouvrir un chantier clôturé demande le droit de lire et d'écrire les chantiers (domaine Chantier). */
   readonly peutRouvrir = computed(() => this.authService.hasPermission('CHANTIER_READ') && this.authService.hasPermission('CHANTIER_WRITE'));
 
@@ -128,6 +145,8 @@ export class PaieImportStore {
   readonly decisionsEquipe = signal<Record<number, 'CONSERVER' | 'VIDER'>>({});
   /** Départs proposés, par identifiant d'employé. */
   readonly departs = signal<Record<number, DepartSaisi>>({});
+  /** Retours proposés, par identifiant d'employé. */
+  readonly retours = signal<Record<number, RetourSaisi>>({});
 
   readonly indexEtape = computed(() => ETAPES.indexOf(this.etape()));
   readonly pret = computed(() => {
@@ -238,6 +257,43 @@ export class PaieImportStore {
     return this.departsConfirmes().every((d) => d.motif.length > 0 || (d.sansMotif && proposes.get(d.employeId)?.motif == null));
   });
 
+  readonly retoursConfirmes = computed(() =>
+    (this.analyse()?.retours ?? [])
+      .filter((r) => this.retours()[r.employeId]?.coche && this.retours()[r.employeId]?.date)
+      .map((r) => ({ employeId: r.employeId, dateEmbauche: isoJour(this.retours()[r.employeId].date!) }))
+  );
+  /** Ce qui empêche un retour : décoché (ligne à retirer du fichier), sans date, ou date hors de ses bornes. */
+  erreurRetour(employeId: number): string | null {
+    const retour = this.analyse()?.retours.find((r) => r.employeId === employeId);
+    const saisi = this.retours()[employeId];
+    const mois = this.mois();
+    if (!retour || !saisi) {
+      return null;
+    }
+    if (!saisi.coche) {
+      return 'Ligne refusée : retirez-la du fichier puis réimportez-le.';
+    }
+    if (!saisi.date) {
+      return 'Saisissez la nouvelle date d’embauche.';
+    }
+    const iso = isoJour(saisi.date);
+    if (iso > isoJour(new Date())) {
+      return 'La date d’embauche ne peut pas être future.';
+    }
+    if (retour.periodeSortie && iso.slice(0, 7) <= retour.periodeSortie) {
+      return `La date doit suivre la sortie de ${libellePeriode(retour.periodeSortie)}.`;
+    }
+    if (mois && iso.slice(0, 7) > mois) {
+      return `La date ne peut pas dépasser ${libellePeriode(mois)}.`;
+    }
+    return null;
+  }
+  readonly retoursValides = computed(() => (this.analyse()?.retours ?? []).every((r) => this.erreurRetour(r.employeId) === null));
+
+  saisirRetour(employeId: number, saisie: Partial<RetourSaisi>): void {
+    this.retours.update((retours) => ({ ...retours, [employeId]: { ...retours[employeId], ...saisie } }));
+  }
+
   readonly sousTitre = computed(() => {
     switch (this.etape()) {
       case 'fichier':
@@ -246,6 +302,8 @@ export class PaieImportStore {
         return this.pret() ? 'Le fichier concorde avec les fiches des employés' : 'Corrigez les fiches ici, ou le fichier puis réimportez-le';
       case 'departs':
         return 'Confirmez les employés qui quittent Staport';
+      case 'retours':
+        return 'Confirmez la nouvelle date d’embauche des employés qui reviennent';
       default:
         return 'Dernière vérification';
     }
@@ -267,6 +325,7 @@ export class PaieImportStore {
     this.confirmerSalaireZero.set(false);
     this.creations.set({});
     this.departs.set({});
+    this.retours.set({});
   }
 
   choisirMois(date: Date | null): void {
@@ -408,6 +467,9 @@ export class PaieImportStore {
     if (this.etape() === 'departs' && !this.departsValides()) {
       return;
     }
+    if (this.etape() === 'retours' && !this.retoursValides()) {
+      return;
+    }
     if (index < ETAPES.length - 1 && this.analyse()) {
       this.etape.set(ETAPES[index + 1]);
     }
@@ -431,13 +493,14 @@ export class PaieImportStore {
   importer(importe: () => void): void {
     const fichier = this.fichier();
     const mois = this.mois();
-    if (!fichier || !mois || !this.pret() || !this.departsValides()) {
+    if (!fichier || !mois || !this.pret() || !this.departsValides() || !this.retoursValides()) {
       return;
     }
     this.etat.set('import');
     this.envoyer(
       this.paieService.importer(
-        fichier, mois, this.departsConfirmes(), this.confirmerSalaireZero(), this.decisionsEquipeEnvoyees(), this.periodeConfirmee()
+        fichier, mois, this.departsConfirmes(), this.confirmerSalaireZero(), this.decisionsEquipeEnvoyees(), this.periodeConfirmee(),
+        this.retoursConfirmes()
       ),
       (bilan) => {
         this.bilan.set(bilan);
@@ -501,6 +564,15 @@ export class PaieImportStore {
       departs[depart.employeId] = precedents[depart.employeId] ?? { coche: true, motif: depart.motif ?? '', sansMotif: false };
     }
     this.departs.set(departs);
+    const retoursPrecedents = this.retours();
+    const retours: Record<number, RetourSaisi> = {};
+    for (const retour of analyse.retours) {
+      retours[retour.employeId] = retoursPrecedents[retour.employeId] ?? {
+        coche: true,
+        date: retour.dateEmbaucheProposee ? depuisIso(retour.dateEmbaucheProposee) : null
+      };
+    }
+    this.retours.set(retours);
   }
 
   private envoyer<T>(requete: Observable<T>, succes: (valeur: T) => void, echec?: () => void): void {

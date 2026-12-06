@@ -26,7 +26,7 @@ Cadrage de KAN-101 (épopée E12), choix du propriétaire du 2026-11-16 : **cons
 | Domaine | Droit de lecture des outils | M1 chat (outils MCP) | M2 cartes d'outils | M2 outil de page (filtres) | M3 vue A2UI proposée | M4 vue libre |
 |---|---|---|---|---|---|---|
 | Chantier | `CHANTIER_READ` | ✔ rechercher, fiche | ✔ | ✔ page Chantiers | fiche | ✔ |
-| Employé | `EMPLOYEE_READ` (salaire : `PAIE_READ`) | ✔ rechercher, fiche, compter, regrouper, sorties, parcours | ✔ | ✔ page Employés | fiche, cartes, analytique | ✔ |
+| Employé | `EMPLOYEE_READ` (groupes de champs : [droits Employé](../domaines/employee/droits.md)) | ✔ rechercher, fiche, compter, regrouper, sorties, parcours | ✔ | ✔ page Employés | fiche, cartes, analytique | ✔ |
 | Paie | `PAIE_READ` | ✔ indicateurs, périodes, répartition, évolution, comparer, mouvements, qualité, bulletins | ✔ | ✔ page Paie | analytique, cartes, tabulaire | ✔ |
 | Équipe | `EQUIPE_READ` | ✔ rechercher, fiche | ✔ | ✔ page Équipes | tabulaire, fiche | ✔ |
 | Fonction | `FUNCTION_READ` | ✔ rechercher, fiche | ✔ | ✔ page Fonctions | tabulaire, fiche | ✔ |

@@ -54,6 +54,16 @@ describe('EmployeeService', () => {
     expect((r.request.body as FormData).get('file')).toBe(fichier);
   });
 
+  it('vérifie un fichier d’import sans rien écrire', () => {
+    const fichier = new File(['x'], 'employes.xlsx');
+
+    service.analyserImport(fichier).subscribe();
+
+    const r = requete(http, 'POST', 'employees/import/analyse');
+    r.flush({ totalLignes: 0, nouveaux: [], retours: [], misesAJour: [], inchanges: 0, mineurs: [], fonctionsACreer: [], chantiersACreer: [], chantiersAReactiver: [], lignesIgnorees: [] });
+    expect((r.request.body as FormData).get('file')).toBe(fichier);
+  });
+
   it('télécharge le modèle d’import en binaire', () => {
     service.telechargerModele().subscribe();
 

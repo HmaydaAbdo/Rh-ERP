@@ -30,7 +30,7 @@ export const EMPLOYEE_ROUTES: Routes = [
     path: 'new',
     canActivate: [permissionGuard],
     canDeactivate: [unsavedChangesGuard],
-    data: { permission: 'EMPLOYEE_WRITE' },
+    data: { permission: 'EMPLOYEE_CREATE' },
     loadComponent: () => import('./form/employee-form.component').then((m) => m.EmployeeFormComponent)
   },
   {
@@ -43,7 +43,7 @@ export const EMPLOYEE_ROUTES: Routes = [
     path: ':id/edit',
     canActivate: [permissionGuard],
     canDeactivate: [unsavedChangesGuard],
-    data: { permission: 'EMPLOYEE_WRITE' },
+    data: { permission: 'EMPLOYEE_UPDATE' },
     loadComponent: () => import('./form/employee-form.component').then((m) => m.EmployeeFormComponent)
   }
 ];

@@ -3,18 +3,21 @@
 Le fichier est la première feuille d'un classeur .xlsx dont l'en-tête contient au moins « CIN », « Matricule CNSS » et
 « Date de déclaration », dans n'importe quel ordre et parmi d'autres colonnes (N°, nom...). Une ligne sans matricule
 ni date est un employé non déclaré : elle est comptée et ne change rien. Une ligne qui répète exactement une ligne
-précédente (même CIN, même matricule, même date) est comptée comme doublon et ne change rien. L'import est atomique :
-une ligne rejetée (CIN inconnu ou invalide, matricule invalide, date manquante, doublon contradictoire) refuse tout le
-fichier. Une fiche dont le
-matricule et la date sont déjà ceux du fichier n'est pas réécrite.
+précédente (même CIN, même matricule, même date) est comptée comme doublon et ne change rien. Les lignes valides sont
+enregistrées ; une ligne rejetée (CIN inconnu ou invalide, matricule invalide, date manquante, doublon contradictoire)
+est ignorée avec sa raison, sans bloquer le reste (KAN-331) : une fois les fiches manquantes créées, le même fichier se
+réimporte sans risque. Une fiche dont le matricule et la date sont déjà ceux du fichier n'est pas réécrite.
 """
 
 import unicodedata
 from datetime import date
 from io import BytesIO
-from typing import Any
+from typing import Any, cast
 
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Font, PatternFill
+from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.worksheet import Worksheet
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -57,6 +60,42 @@ def _colonnes(entete: tuple[Any, ...]) -> tuple[int, int, int]:
         )
     cin, matricule, declaration = (positions[_cle_entete(nom)] for nom in ENTETES_CNSS)
     return cin, matricule, declaration
+
+
+# Colonne, largeur, format Excel, règle affichée dans « Mode d'emploi ». « Nom & prénom » n'est qu'un repère.
+_COLONNES_MODELE: tuple[tuple[str, int, str | None, str], ...] = (
+    ("CIN", 14, "@", "Obligatoire. Le CIN d'un employé existant ; un CIN inconnu est ignoré et signalé."),
+    ("Nom & prénom", 32, None, "Facultatif, repère pour la saisie : il n'est pas lu."),
+    ("Matricule CNSS", 18, "@", "Chiffres seulement. Vide avec la date vide : employé non déclaré, rien ne change."),
+    ("Date de déclaration", 20, "dd/mm/yyyy", "Une date Excel, pas future."),
+)
+
+
+def modele_cnss() -> BytesIO:
+    """Classeur à remplir pour l'import des déclarations CNSS : une feuille de saisie et son mode d'emploi."""
+    classeur = Workbook()
+    saisie = cast(Worksheet, classeur.active)
+    saisie.title = "Déclarations CNSS"
+    aide = cast(Worksheet, classeur.create_sheet("Mode d'emploi"))
+    for feuille, titres in ((saisie, [c[0] for c in _COLONNES_MODELE]), (aide, ["Colonne", "Règle"])):
+        feuille.append(titres)
+        for cellule in feuille[1]:
+            cellule.font = Font(bold=True)
+            cellule.fill = PatternFill("solid", fgColor="D9E1F2")
+        feuille.freeze_panes = "A2"
+    for numero, (nom, largeur, format_excel, regle) in enumerate(_COLONNES_MODELE, 1):
+        colonne = get_column_letter(numero)
+        saisie.column_dimensions[colonne].width = largeur
+        if format_excel:
+            saisie.column_dimensions[colonne].number_format = format_excel
+        aide.append([nom, regle])
+    aide.append(["Tout le fichier", "Les lignes valides sont enregistrées ; les autres sont listées avec leur raison."])
+    aide.column_dimensions["A"].width = 22
+    aide.column_dimensions["B"].width = 90
+    sortie = BytesIO()
+    classeur.save(sortie)
+    sortie.seek(0)
+    return sortie
 
 
 def _cellule(ligne: tuple[Any, ...], i: int) -> Any:
@@ -127,18 +166,7 @@ async def importer_cnss(
             else:
                 a_ecrire.append((fiche, matricule, declaration))
         cible.perimetre["totalLignes"] = total
-        if erreurs:
-            cible.nombre_elements = 0
-            cible.motif_rejet = f"{len(erreurs)} ligne(s) rejetée(s) sur {total}"
-            return CnssImportReponse(
-                total_lignes=total,
-                mis_a_jour=0,
-                inchanges=0,
-                sans_declaration=sans_declaration,
-                doublons=doublons,
-                ignores=len(erreurs),
-                lignes_ignorees=erreurs,
-            )
+        cible.perimetre["lignesIgnorees"] = len(erreurs)
         # Un matricule déjà porté par une autre fiche est refusé plus haut : l'unicité tient à chaque écriture.
         for fiche, matricule, declaration in a_ecrire:
             fiche.matricule_cnss, fiche.date_declaration_cnss = matricule, declaration
@@ -150,6 +178,6 @@ async def importer_cnss(
             inchanges=inchanges,
             sans_declaration=sans_declaration,
             doublons=doublons,
-            ignores=0,
-            lignes_ignorees=[],
+            ignores=len(erreurs),
+            lignes_ignorees=erreurs,
         )

@@ -4,7 +4,7 @@ import { EmployeeSearchCriteria, EmployeeStatut } from '../models/employee.model
 
 /**
  * Filtres de la barre commune aux vues des employés. Ils vivent dans l'URL (`?nom=ali&cin=ab1&fonctionIds=7&chantierIds=3,4
- * &equipeIds=2&statut=ACTIF`) : tout lien et retour navigateur les conserve, et chaque vue les lit sans passer par un état partagé.
+ * &equipeIds=2&statut=ACTIF&salaire=a-completer`) : tout lien et retour navigateur les conserve, et chaque vue les lit sans passer par un état partagé.
  */
 export interface EmployeeFiltres {
   nomPrenom: string;
@@ -14,9 +14,21 @@ export interface EmployeeFiltres {
   /** `0` = sans affectation courante (chantier ou équipe). */
   equipeIds: number[];
   statut: EmployeeStatut | null;
+  /** Fiches sans salaire, à compléter par la paie : le serveur ignore ce filtre pour qui ne voit pas la rémunération. */
+  salaireACompleter: boolean;
 }
 
-export const AUCUN_FILTRE: EmployeeFiltres = { nomPrenom: '', cin: '', fonctionIds: [], chantierIds: [], equipeIds: [], statut: null };
+export const AUCUN_FILTRE: EmployeeFiltres = {
+  nomPrenom: '',
+  cin: '',
+  fonctionIds: [],
+  chantierIds: [],
+  equipeIds: [],
+  statut: null,
+  salaireACompleter: false
+};
+
+const SALAIRE_A_COMPLETER = 'a-completer';
 
 const STATUTS: readonly EmployeeStatut[] = ['ACTIF', 'INACTIF'];
 
@@ -41,7 +53,8 @@ export function lireFiltres(params: ParamMap): EmployeeFiltres {
     fonctionIds: ids('fonctionIds'),
     chantierIds: ids('chantierIds'),
     equipeIds: ids('equipeIds'),
-    statut: STATUTS.find((s) => s === statut) ?? null
+    statut: STATUTS.find((s) => s === statut) ?? null,
+    salaireACompleter: params.get('salaire') === SALAIRE_A_COMPLETER
   };
 }
 
@@ -54,7 +67,8 @@ export function versParametres(filtres: EmployeeFiltres): Params {
     fonctionIds: liste(filtres.fonctionIds),
     chantierIds: liste(filtres.chantierIds),
     equipeIds: liste(filtres.equipeIds),
-    statut: filtres.statut
+    statut: filtres.statut,
+    salaire: filtres.salaireACompleter ? SALAIRE_A_COMPLETER : null
   };
 }
 
@@ -67,6 +81,7 @@ export function versCriteres(filtres: EmployeeFiltres): EmployeeSearchCriteria {
     fonctionIds: ids(filtres.fonctionIds),
     chantierIds: ids(filtres.chantierIds),
     equipeIds: ids(filtres.equipeIds),
-    statut: filtres.statut ?? undefined
+    statut: filtres.statut ?? undefined,
+    salaireACompleter: filtres.salaireACompleter || undefined
   };
 }

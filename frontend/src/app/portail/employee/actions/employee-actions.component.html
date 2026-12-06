@@ -2,47 +2,15 @@
   @if (canExport()) {
     <button stp-button icon="download" type="button" variant="secondary" (click)="ouvrirMouvements()">Mouvements du mois (PDF)</button>
   }
-  @if (canImport()) {
-    <stp-split-button label="Importer" icon="upload" moreLabel="Autres actions d’import" [items]="menuImport" [disabled]="importing()" (clicked)="onTriggerImport()"></stp-split-button>
+  @if (canImport() || canImportCnss()) {
+    <button stp-button icon="upload" type="button" variant="secondary" (click)="assistantImport.set(true)">Importer</button>
   }
   @if (canWrite()) {
     <button stp-button icon="plus" type="button" routerLink="/employees/new">Nouvel employé</button>
   }
 </div>
 
-<input #fileInput type="file" accept=".xlsx" class="hidden" (change)="onFileSelected($event)" />
-<input #fichierCnss type="file" accept=".xlsx" class="hidden" aria-label="Fichier des déclarations CNSS" (change)="importerCnss($event)" />
-
-<stp-dialog header="Import des déclarations CNSS" width="640px" [(open)]="dialogueCnss">
-  @if (resultatCnss(); as resultat) {
-    @if (resultat.ignores > 0) {
-      <p>Le fichier est refusé : <strong>{{ resultat.ignores }}</strong> ligne(s) à corriger. Aucune fiche n’a été modifiée.</p>
-      <stp-table label="Lignes de déclarations CNSS refusées" [value]="resultat.lignesIgnorees" [columns]="colonnesIgnorees" [paginated]="false" [reorderable]="false" [rowActionsVisible]="false" />
-    } @else {
-      <p>
-        <strong>{{ resultat.totalLignes }}</strong> ligne(s) lue(s) —
-        <strong>{{ resultat.misAJour }}</strong> fiche(s) mise(s) à jour,
-        <strong>{{ resultat.inchanges }}</strong> déjà à jour,
-        <strong>{{ resultat.sansDeclaration }}</strong> sans déclaration
-        @if (resultat.doublons > 0) {, <strong>{{ resultat.doublons }}</strong> doublon(s) identique(s) ignoré(s)}.
-      </p>
-    }
-  }
-</stp-dialog>
-
-<stp-dialog header="Résultat de l'import" width="640px" [(open)]="showImportResultDialog">
-  @if (importResult(); as result) {
-    <p>
-      <strong>{{ result.totalLignes }}</strong> ligne(s) traitée(s) —
-      <strong>{{ result.crees }}</strong> créée(s),
-      <strong>{{ result.ignores }}</strong> ignorée(s).
-    </p>
-
-    @if (result.lignesIgnorees.length > 0) {
-      <stp-table label="Lignes d’employés ignorées à l’import" [value]="result.lignesIgnorees" [columns]="colonnesIgnorees" [paginated]="false" [reorderable]="false" [rowActionsVisible]="false" />
-    }
-  }
-</stp-dialog>
+<app-employee-import-wizard [(visible)]="assistantImport" (importe)="importe.emit()" />
 
 <stp-dialog header="Mouvements du mois (PDF)" width="420px" [(open)]="dialogueMouvements">
   <p>Entrées et sorties du mois, par chantier, pour les filtres actuels de la page.</p>

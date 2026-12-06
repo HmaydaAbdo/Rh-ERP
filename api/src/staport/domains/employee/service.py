@@ -1,57 +1,94 @@
 from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from typing import Any, cast
 
-from openpyxl import Workbook, load_workbook
+from openpyxl import load_workbook
 from openpyxl.utils.datetime import from_excel  # pyright: ignore
-from openpyxl.worksheet.worksheet import Worksheet
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from staport.domains.chantier.models import Chantier
 from staport.domains.common.audit_contexte import Auditeur, TypeOperation
 from staport.domains.common.cles import CIN_REGLE, cin_canonique, cin_valide, cle
+from staport.domains.common.fichier import decrire_fichier
 from staport.domains.common.montant import arrondir_montant
 from staport.domains.common.optimiste import verifier_version
 from staport.domains.common.pagination import Pagination
 from staport.domains.common.schemas import Page, creer_page
 from staport.domains.equipe.models import Equipe
 from staport.domains.function.models import Fonction
+from staport.domains.heuresupp.models import HeureSupp
+from staport.domains.paie.models import Paie
+from staport.domains.paie.observation import est_stc_ou_sortie
 
 from . import repository
+from .comptes import ComptesEmploye
+from .droits import GROUPES, DroitsEmploye, Groupe, message_refus
 from .exceptions import (
+    ActionNonAutorisee,
+    AffectationIncoherente,
+    AgeInsuffisant,
+    ChangementCinNonConfirme,
+    ChangementMatriculeNonConfirme,
+    ChantierClotureNonReactive,
+    DateEmbaucheIncoherente,
     EmployeeDejaExistant,
     EmployeeIntrouvable,
     EmployeeUtilise,
     ErreurImportEmployee,
+    GroupeNonModifiable,
     MatriculeCnssDejaUtilise,
+    MineurNonConfirme,
+    ReactivationNonAutorisee,
+    ReembaucheImpossible,
     ReferenceInvalide,
+    SalaireNonEffacable,
+    SortieImpossible,
+    StatutNonModifiable,
 )
-from .models import Employee, EmployeeSortie
+from .modele_fiches import FEUILLE_SAISIE, entetes_import, generer_modele, verifier_entetes
+from .models import Employee, EmployeeSortie, EmployeeStatut, TypeSalaire, type_pour
 from .mouvements import anciennete_mois, correspond, derniers_bulletins, entrants_mois
+from .periodes import bornes_embauche, mois
 from .schemas import (
+    AGE_INSUFFISANT,
+    AGE_MAJORITE,
+    AGE_MINIMUM,
+    EMBAUCHE_FUTURE,
     ChantierResume,
+    CodeLigneImport,
     DimensionEmployes,
     EmployeeAnalytiqueReponse,
     EmployeeCreationRequete,
     EmployeeEntrantsMoisReponse,
     EmployeeEntrantsRecherche,
+    EmployeeImportAnalyse,
+    EmployeeImportChangement,
+    EmployeeImportLigne,
     EmployeeImportReponse,
     EmployeeLigneIgnoree,
     EmployeeModificationRequete,
     EmployeeRecherche,
+    EmployeeReembauchePreparation,
+    EmployeeReembaucheRequete,
     EmployeeRegroupementReponse,
     EmployeeReponse,
+    EmployeeSortieAnnulationRequete,
     EmployeeSortieReponse,
+    EmployeeSortieRequete,
+    EmployeeSortieResultat,
     EmployeeSortiesMoisReponse,
     EmployeeSortiesRecherche,
+    EmployeeSuppressionBilan,
     EquipeResume,
     FonctionResume,
     TrancheReponse,
     TriRegroupement,
+    age_a_l_embauche,
 )
 
 
@@ -136,7 +173,49 @@ async def reponse(s: AsyncSession, x: Employee) -> EmployeeReponse:
     return (await reponses(s, [x]))[0]
 
 
-ENTETES_IMPORT = ("Date d'embauche", "Nom & prénom", "CIN", "Fonction", "Chantier", "Date de naissance")
+def masquer(r: EmployeeReponse, droits: DroitsEmploye) -> EmployeeReponse:
+    """Vide les champs des groupes que l'appelant ne lit pas : ils ne quittent jamais le serveur."""
+    if not droits.lit(Groupe.PERSONNEL):
+        r.date_naissance = None
+    if not droits.lit(Groupe.REMUNERATION):
+        r.salaire = None
+        r.type_salaire = None
+    if not droits.lit(Groupe.CNSS):
+        r.matricule_cnss = None
+        r.date_declaration_cnss = None
+    return r
+
+
+def criteres_autorises(c: EmployeeRecherche | None, droits: DroitsEmploye) -> EmployeeRecherche:
+    """Les critères de recherche sans les filtres sur un groupe que l'appelant ne lit pas."""
+    criteres = (c or EmployeeRecherche()).model_copy()
+    if not droits.lit(Groupe.REMUNERATION):
+        criteres.salaire_a_completer = None
+    if not droits.lit(Groupe.CNSS):
+        criteres.matricule_cnss = None
+    return criteres
+
+
+SALAIRE_INTERDIT = "Fixer le salaire demande le droit de modifier la rémunération."
+CNSS_INTERDITE = "Renseigner la déclaration CNSS demande le droit de la modifier."
+
+
+SALAIRE_MAX = Decimal("9999999999")
+LONGUEUR_REFERENCE = 100  # libellé d'une fonction, code d'un chantier
+
+
+def salaire_cellule(valeur: Any) -> Decimal | None:
+    """Salaire strictement positif arrondi à l'entier ; `None` si la cellule est vide ou inutilisable."""
+    if valeur is None or isinstance(valeur, bool):
+        return None
+    try:
+        nombre = Decimal(str(valeur).strip())
+    except InvalidOperation:
+        return None
+    if not nombre.is_finite():
+        return None
+    montant = arrondir_montant(nombre)
+    return montant if 0 < montant <= SALAIRE_MAX else None
 
 
 def texte_affiche(valeur: Any) -> str | None:
@@ -160,9 +239,11 @@ def date_cellule(valeur: Any) -> date | None:
         return valeur
     if isinstance(valeur, int | float) and not isinstance(valeur, bool):
         try:
-            return from_excel(valeur).date()  # type: ignore[union-attr]
+            converti: object = from_excel(valeur)  # pyright: ignore[reportUnknownVariableType]
         except ValueError, OverflowError, TypeError:
             return None
+        # Sous 1, openpyxl rend une heure (time) et non une date : la cellule n'en porte pas (KAN-340).
+        return converti.date() if isinstance(converti, datetime) else None
     return None
 
 
@@ -185,33 +266,198 @@ def _raison_ligne(
         return "Nom/prénom ou CIN trop long"
     if cast(date, naissance) >= date.today():
         return "La date de naissance doit être antérieure à aujourd" + chr(0x2019) + "hui"
+    if cast(date, embauche) > date.today():
+        return EMBAUCHE_FUTURE
+    if age_a_l_embauche(cast(date, naissance), cast(date, embauche)) < AGE_MINIMUM:
+        return AGE_INSUFFISANT
     return None
 
 
+def _en_clair(periode: int) -> str:
+    return f"{periode % 100:02d}/{periode // 100}"
+
+
+def _lendemain_du_mois(periode: int) -> date:
+    """Le 1er du mois qui suit `periode` (AAAAMM)."""
+    annee, numero = divmod(periode, 100)
+    return date(annee + numero // 12, numero % 12 + 1, 1)
+
+
+COMPTES_INTERDITS = "Réactiver un compte de connexion demande le droit de gérer les comptes."
+DETACHER_INTERDIT = "Détacher le compte de connexion de la fiche demande le droit de gérer les comptes."
+
+
+def _historique(bulletins: int, heures_supp: int, sorties: int) -> str | None:
+    """« 8 bulletins de paie et 1 sortie » ; `None` sans historique."""
+    parties = [
+        f"{n} {un if n == 1 else plusieurs}"
+        for n, un, plusieurs in (
+            (bulletins, "bulletin de paie", "bulletins de paie"),
+            (heures_supp, "ligne d'heures supplémentaires", "lignes d'heures supplémentaires"),
+            (sorties, "sortie", "sorties"),
+        )
+        if n
+    ]
+    if not parties:
+        return None
+    return parties[0] if len(parties) == 1 else ", ".join(parties[:-1]) + " et " + parties[-1]
+
+
+@dataclass(frozen=True)
+class PermisImport:
+    """Ce que l'import peut faire de plus qu'ajouter des fiches, selon les droits de l'utilisateur (KAN-331)."""
+
+    modifier: bool = False
+    reembaucher: bool = False
+    creer_fonctions: bool = False
+    creer_chantiers: bool = False
+
+
+@dataclass
+class _LigneImport:
+    numero: int
+    nom: str
+    cin: str
+    naissance: date
+    embauche: date
+    fonction: str
+    chantier: str
+    salaire: Decimal | None
+    type_salaire: TypeSalaire | None
+
+
+@dataclass
+class _PlanImport:
+    fonctions: dict[str, int]
+    chantiers: dict[str, Chantier]
+    total: int = 0
+    inchanges: int = 0
+    nouveaux: list[_LigneImport] = field(default_factory=list[_LigneImport])
+    retours: list[tuple[_LigneImport, Employee]] = field(default_factory=list[tuple[_LigneImport, Employee]])
+    mises_a_jour: list[tuple[_LigneImport, Employee, list[EmployeeImportChangement]]] = field(
+        default_factory=list[tuple[_LigneImport, Employee, list[EmployeeImportChangement]]]
+    )
+    mineurs: list[EmployeeImportLigne] = field(default_factory=list[EmployeeImportLigne])
+    fonctions_a_creer: dict[str, str] = field(default_factory=dict[str, str])
+    chantiers_a_creer: dict[str, str] = field(default_factory=dict[str, str])
+    a_reactiver: list[Chantier] = field(default_factory=list[Chantier])
+    erreurs: list[EmployeeLigneIgnoree] = field(default_factory=list[EmployeeLigneIgnoree])
+
+
+def _raison_reference(
+    cin: str, vus: set[str], salaire: Decimal | None, salaire_saisi: Any, type_texte: str, fonction: str,
+    chantier: str, plan: _PlanImport, permis: PermisImport,
+) -> str | None:  # fmt: skip
+    """Suite de `_raison_ligne` : CIN, doublon, salaire, puis fonction et chantier (créés si le droit le permet)."""
+    if not cin_valide(cin):
+        return CIN_REGLE
+    if cin in vus:
+        return "CIN en doublon dans le fichier"
+    if salaire is None and texte_affiche(salaire_saisi) is not None:
+        return "Salaire invalide : un nombre supérieur à 0, ou laisser vide"
+    if type_texte and salaire is None:
+        return "Type de salaire sans salaire"
+    if type_texte and type_texte not in TypeSalaire:
+        return "Type de salaire attendu : Mensuel ou Journalier (ou vide)"
+    for quoi, valeur, connus, peut in (
+        ("Fonction", fonction, plan.fonctions, permis.creer_fonctions),
+        ("Chantier", chantier, plan.chantiers, permis.creer_chantiers),
+    ):
+        if cle(valeur) in connus:
+            continue
+        if not peut:
+            return f"{quoi} introuvable : {valeur.strip()} (la créer demande le droit sur les {quoi.lower()}s)"
+        if len(valeur.strip()) > LONGUEUR_REFERENCE:
+            return f"{quoi} introuvable : trop longue pour être créée ({LONGUEUR_REFERENCE} caractères au plus)"
+    return None
+
+
+def _jour(valeur: date | None) -> str | None:
+    return valeur.strftime("%d/%m/%Y") if valeur else None
+
+
+def _montant(valeur: Decimal | None) -> str | None:
+    return f"{valeur:,.0f}".replace(",", " ") if valeur is not None else None
+
+
+def _type(valeur: TypeSalaire | str | None) -> str | None:
+    if valeur is None:
+        return None
+    valeur_normalisee = valeur.value if isinstance(valeur, TypeSalaire) else valeur
+    return valeur_normalisee.capitalize()
+
+
+def _changements(
+    x: Employee, ligne: _LigneImport, libelles: dict[int, str], codes: dict[int, str]
+) -> list[EmployeeImportChangement]:
+    """Ce que la ligne change sur la fiche d'un employé en poste. Un salaire ou un type vide ne change rien."""
+    fonction = libelles.get(x.fonction_id)
+    chantier = codes.get(x.chantier_id) if x.chantier_id is not None else None
+    salaire_change = ligne.salaire is not None and ligne.salaire != x.salaire
+    type_change = ligne.type_salaire is not None and _type(ligne.type_salaire) != _type(x.type_salaire)
+    ecarts = (
+        ("Nom & prénom", x.nom_prenom.strip(), ligne.nom, x.nom_prenom.strip() != ligne.nom),
+        ("Date de naissance", _jour(x.date_naissance), _jour(ligne.naissance), x.date_naissance != ligne.naissance),
+        ("Date d'embauche", _jour(x.date_embauche), _jour(ligne.embauche), x.date_embauche != ligne.embauche),
+        ("Fonction", fonction, ligne.fonction, cle(fonction or "") != cle(ligne.fonction)),
+        ("Chantier", chantier, ligne.chantier, cle(chantier or "") != cle(ligne.chantier)),
+        ("Salaire", _montant(x.salaire), _montant(ligne.salaire), salaire_change),
+        ("Type de salaire", _type(x.type_salaire), _type(ligne.type_salaire), type_change),
+    )
+    return [EmployeeImportChangement(champ=c, avant=a, apres=b) for c, a, b, change in ecarts if change]
+
+
+def _vue(
+    ligne: _LigneImport,
+    existant: Employee | None,
+    *,
+    age: int | None = None,
+    periode_sortie: int | None = None,
+    changements: list[EmployeeImportChangement] | None = None,
+) -> EmployeeImportLigne:
+    return EmployeeImportLigne(
+        numero_ligne=ligne.numero,
+        cin=ligne.cin,
+        nom_prenom=ligne.nom,
+        employe_id=existant.id if existant is not None else None,
+        date_embauche=ligne.embauche,
+        periode_sortie=periode_sortie,
+        age=age,
+        changements=changements or [],
+    )
+
+
+def _appliquer_remuneration(x: Employee, ligne: _LigneImport) -> None:
+    """Un salaire saisi remplace l'ancien (le modèle en déduit le type), un type saisi l'emporte ; vides, rien ne
+    change."""
+    if ligne.salaire is not None and ligne.salaire != x.salaire:
+        x.salaire = ligne.salaire
+    if ligne.type_salaire is not None and ligne.type_salaire != x.type_salaire:
+        x.type_salaire = ligne.type_salaire
+
+
 class ServiceEmployee:
-    def __init__(self, auditeur: Auditeur):
+    def __init__(self, auditeur: Auditeur, comptes: ComptesEmploye | None = None):
         self._auditeur = auditeur
+        self._comptes = comptes
 
     async def rechercher(
-        self, s: AsyncSession, c: EmployeeRecherche | None, p: Pagination, voit_paie: bool
+        self, s: AsyncSession, c: EmployeeRecherche | None, p: Pagination, droits: DroitsEmploye
     ) -> Page[EmployeeReponse]:
+        """Le tri et les filtres sur un groupe non lisible sont retirés : ils feraient deviner ses valeurs."""
+        criteres = criteres_autorises(c, droits)
+        interdits = droits.tris_interdits()
+        p = replace(p, tri=tuple(t for t in p.tri if t[0] not in interdits))
         async with s.begin():
-            rows, total = await repository.rechercher(s, c or EmployeeRecherche(), p)
+            rows, total = await repository.rechercher(s, criteres, p)
             contenu = await reponses(s, list(rows))
-        if not voit_paie:
-            for r in contenu:
-                r.salaire = None
-                r.type_salaire = None
-        return creer_page(contenu, p.taille, p.page, total)
+        return creer_page([masquer(r, droits) for r in contenu], p.taille, p.page, total)
 
-    async def lire(self, s: AsyncSession, i: int, voit_paie: bool) -> EmployeeReponse:
+    async def lire(self, s: AsyncSession, i: int, droits: DroitsEmploye) -> EmployeeReponse:
         async with s.begin():
             x = await self._obtenir(s, i)
             r = await reponse(s, x)
-        if not voit_paie:
-            r.salaire = None
-            r.type_salaire = None
-        return r
+        return masquer(r, droits)
 
     async def departs(self, s: AsyncSession, i: int) -> list[tuple[int, int, str]]:
         """Départs enregistrés d'un employé `(employé, mois, motif)`, du plus ancien au plus récent."""
@@ -230,15 +476,59 @@ class ServiceEmployee:
         if equipe_id is not None and await s.get(Equipe, equipe_id) is None:
             raise ReferenceInvalide("Équipe", equipe_id)
 
-    async def creer(self, s: AsyncSession, r: EmployeeCreationRequete, voit_paie: bool) -> EmployeeReponse:
+    @staticmethod
+    async def _verifier_nouvelle_embauche(s: AsyncSession, x: Employee, embauche: date) -> None:
+        """Pas de date future, ni après le premier mois payé de la période, ni avant la sortie qui la précède."""
+        if embauche > date.today():
+            raise DateEmbaucheIncoherente(EMBAUCHE_FUTURE)
+        departs = (await s.execute(select(EmployeeSortie.periode).where(EmployeeSortie.employee_id == x.id))).scalars()
+        bulletins = (await s.execute(select(Paie.periode).where(Paie.employee_id == x.id))).scalars()
+        apres, jusqua = bornes_embauche(set(departs), set(bulletins), actif=x.statut == EmployeeStatut.ACTIF)
+
+        if apres is not None and mois(embauche) <= apres:
+            raise DateEmbaucheIncoherente(
+                f"La date d'embauche doit être postérieure à la sortie de {_en_clair(apres)}."
+            )
+        if jusqua is not None and mois(embauche) > jusqua:
+            raise DateEmbaucheIncoherente(
+                f"La date d'embauche ne peut pas dépasser {_en_clair(jusqua)}, premier mois d'activité de la période."
+            )
+
+    @staticmethod
+    async def _reactiver_si_cloture(s: AsyncSession, chantier_id: int, *, demande: bool, permis: bool) -> None:
+        """Affecter à un chantier clôturé le réactive, sur demande explicite et avec le droit sur les chantiers."""
+        chantier = await s.get_one(Chantier, chantier_id)
+        if not chantier.actif:
+            if not demande:
+                raise ChantierClotureNonReactive(chantier.code)
+            if not permis:
+                raise ReactivationNonAutorisee(chantier.code)
+            chantier.actif = True
+
+    async def creer(
+        self, s: AsyncSession, r: EmployeeCreationRequete, droits: DroitsEmploye, *, peut_reactiver_chantier: bool
+    ) -> EmployeeReponse:
+        """Embauche : la fiche porte la période d'emploi en cours (cycles calculés, KAN-325). Sans l'écriture de la
+        Rémunération, le salaire est refusé. Le salaire est facultatif pour tous : sans lui, la fiche naît « Salaire à
+        compléter »."""
         action = self._auditeur.auditer(s, "EMPLOYE_CREATION", TypeOperation.CREATE, "Employee")
         async with s.begin(), action as cible:
+            if not droits.ecrit(Groupe.REMUNERATION) and r.salaire is not None:
+                raise ActionNonAutorisee(SALAIRE_INTERDIT)
+            if not droits.ecrit(Groupe.CNSS) and (r.matricule_cnss or r.date_declaration_cnss):
+                raise ActionNonAutorisee(CNSS_INTERDITE)
             cin = r.cin.strip()
             if await repository.existe_cin(s, cin):
                 raise EmployeeDejaExistant(cin)
             if r.matricule_cnss is not None and await repository.existe_matricule_cnss(s, r.matricule_cnss):
                 raise MatriculeCnssDejaUtilise(r.matricule_cnss)
             await self._verifier_references(s, r.fonction_id, r.chantier_id, r.equipe_id)
+            age = age_a_l_embauche(r.date_naissance, r.date_embauche)
+            if age < AGE_MAJORITE and not r.confirmer_mineur:
+                raise MineurNonConfirme(age)
+            await self._reactiver_si_cloture(
+                s, r.chantier_id, demande=r.reactiver_chantier, permis=peut_reactiver_chantier
+            )
             x = Employee(
                 nom_prenom=r.nom_prenom,
                 cin=cin,
@@ -247,70 +537,360 @@ class ServiceEmployee:
                 fonction_id=r.fonction_id,
                 chantier_id=r.chantier_id,
                 equipe_id=r.equipe_id,
-                salaire=r.salaire if voit_paie else None,
+                salaire=r.salaire,
                 matricule_cnss=r.matricule_cnss,
                 date_declaration_cnss=r.date_declaration_cnss,
                 civilite=r.civilite,
             )
-            if voit_paie and r.type_salaire is not None:
-                x.type_salaire = r.type_salaire  # choix explicite ; sinon le modèle l'a déduit du salaire
+            if r.type_salaire is not None:
+                x.type_salaire = r.type_salaire  # choix explicite de l'utilisateur
             s.add(x)
             await s.flush()
             cible.identifiant = x.id
             return await reponse(s, x)
 
     async def modifier(
-        self, s: AsyncSession, i: int, r: EmployeeModificationRequete, voit_paie: bool
+        self,
+        s: AsyncSession,
+        i: int,
+        r: EmployeeModificationRequete,
+        droits: DroitsEmploye,
+        *,
+        peut_reactiver_chantier: bool,
     ) -> EmployeeReponse:
+        """Seuls les champs envoyés changent. Un champ changé d'un groupe non modifiable est refusé (403) ; renvoyé
+        inchangé, il est accepté. Un salaire saisi ne s'efface pas. Le statut ne change pas ici (Sortie, Annuler la
+        sortie) ; un employé en poste garde un chantier."""
         action = self._auditeur.auditer(s, "EMPLOYE_MODIFICATION", TypeOperation.UPDATE, "Employee", i)
         async with s.begin(), action:
             x = await self._obtenir(s, i)
             verifier_version(r.version, x.version)
-            if await repository.existe_cin(s, r.cin.strip(), i):
-                raise EmployeeDejaExistant(r.cin.strip())
-            actif = r.statut.value == "ACTIF"
+            confirmations = {"confirmer_mineur", "reactiver_chantier", "confirmer_cin", "confirmer_matricule_cnss"}
+            fournis = r.model_fields_set - confirmations - {"version"}
+            nouveau = {champ: getattr(r, champ) for champ in fournis}
+            if "cin" in nouveau:
+                nouveau["cin"] = nouveau["cin"].strip()
+            if x.statut == EmployeeStatut.INACTIF:
+                nouveau |= {"chantier_id": None, "equipe_id": None}  # un employé sorti ne garde aucune affectation
+            changes = {champ for champ, valeur in nouveau.items() if valeur != getattr(x, champ)}
+            if "statut" in changes:
+                raise StatutNonModifiable
+            for groupe, declaration in GROUPES.items():
+                if changes & declaration.champs and not droits.ecrit(groupe):
+                    raise GroupeNonModifiable(message_refus(groupe))
+            if "salaire" in changes and nouveau["salaire"] is None:
+                raise SalaireNonEffacable
+            if "cin" in changes and await repository.existe_cin(s, nouveau["cin"], i):
+                raise EmployeeDejaExistant(nouveau["cin"])
+            # Une simple différence de majuscules ne change pas l'identité : rien à confirmer.
+            if "cin" in changes and nouveau["cin"].upper() != x.cin.strip().upper() and not r.confirmer_cin:
+                raise ChangementCinNonConfirme(x.cin, nouveau["cin"])
+            if "matricule_cnss" in changes and nouveau["matricule_cnss"] is not None:
+                if await repository.existe_matricule_cnss(s, nouveau["matricule_cnss"], i):
+                    raise MatriculeCnssDejaUtilise(nouveau["matricule_cnss"])
+            if "matricule_cnss" in changes and x.matricule_cnss is not None and not r.confirmer_matricule_cnss:
+                raise ChangementMatriculeNonConfirme(x.matricule_cnss, nouveau["matricule_cnss"])
+            chantier = nouveau.get("chantier_id", x.chantier_id)
+            equipe = nouveau.get("equipe_id", x.equipe_id)
+            if x.statut == EmployeeStatut.ACTIF and chantier is None:
+                raise AffectationIncoherente("Un employé en poste doit avoir un chantier.")
             await self._verifier_references(
-                s, r.fonction_id, r.chantier_id if actif else None, r.equipe_id if actif else None
-            )
-            x.nom_prenom, x.cin, x.date_naissance, x.date_embauche, x.fonction_id, x.statut = (
-                r.nom_prenom,
-                r.cin.strip(),
-                r.date_naissance,
-                r.date_embauche,
-                r.fonction_id,
-                r.statut,
-            )
-            x.chantier_id, x.equipe_id = (r.chantier_id, r.equipe_id) if r.statut.value == "ACTIF" else (None, None)
-            # Champs facultatifs : un client qui ne les envoie pas (ancien formulaire, assistant) ne les efface pas.
-            fournis = r.model_fields_set
-            if "matricule_cnss" in fournis:
-                if r.matricule_cnss is not None and await repository.existe_matricule_cnss(s, r.matricule_cnss, i):
-                    raise MatriculeCnssDejaUtilise(r.matricule_cnss)
-                x.matricule_cnss = r.matricule_cnss
-            if "date_declaration_cnss" in fournis:
-                x.date_declaration_cnss = r.date_declaration_cnss
-            if "civilite" in fournis:
-                x.civilite = r.civilite
-            if voit_paie:
-                x.salaire = r.salaire  # le modèle Employee déduit le type du montant
-                if r.type_salaire is not None:
-                    x.type_salaire = r.type_salaire  # choix explicite de l'utilisateur
+                s, nouveau.get("fonction_id", x.fonction_id), chantier if "chantier_id" in changes else None,
+                equipe if "equipe_id" in changes else None,
+            )  # fmt: skip
+            if changes & {"date_naissance", "date_embauche"}:
+                # Les fiches anciennes ne sont pas bloquées : la règle d'âge ne joue que si une date change.
+                age = age_a_l_embauche(
+                    nouveau.get("date_naissance", x.date_naissance), nouveau.get("date_embauche", x.date_embauche)
+                )
+                if age < AGE_MINIMUM:
+                    raise AgeInsuffisant(AGE_INSUFFISANT)
+                if age < AGE_MAJORITE and not r.confirmer_mineur:
+                    raise MineurNonConfirme(age)
+            if "chantier_id" in changes and chantier is not None:
+                await self._reactiver_si_cloture(
+                    s, chantier, demande=r.reactiver_chantier, permis=peut_reactiver_chantier
+                )
+            if "date_embauche" in changes:
+                await self._verifier_nouvelle_embauche(s, x, nouveau["date_embauche"])
+            for champ in changes - {"salaire", "type_salaire"}:
+                setattr(x, champ, nouveau[champ])
+            if "salaire" in changes:
+                x.salaire = nouveau["salaire"]  # le modèle Employee déduit le type du montant
+            if "type_salaire" in changes:
+                # Un choix explicite l'emporte ; un type vidé se redéduit du montant.
+                choix = nouveau["type_salaire"]
+                x.type_salaire = choix or (None if x.salaire is None else type_pour(x.salaire))
             await s.flush()
-            return await reponse(s, x)
+            return masquer(await reponse(s, x), droits)
 
-    async def supprimer(self, s: AsyncSession, i: int) -> None:
-        action = self._auditeur.auditer(s, "EMPLOYE_SUPPRESSION", TypeOperation.DELETE, "Employee", i)
+    async def sortir(
+        self, s: AsyncSession, i: int, r: EmployeeSortieRequete, droits: DroitsEmploye
+    ) -> EmployeeSortieResultat:
+        """Clôt la période en cours au mois choisi : la sortie garde sa date d'embauche, son chantier et son équipe ; la
+        fiche passe « Sorti » et ses comptes de connexion sont désactivés. Ni mois futur, ni avant l'embauche, ni avant
+        le dernier mois payé."""
+        action = self._auditeur.auditer(s, "EMPLOYE_SORTIE", TypeOperation.UPDATE, "Employee", i)
         async with s.begin(), action:
             x = await self._obtenir(s, i)
-            await s.delete(x)
+            verifier_version(r.version, x.version)
+            if x.statut == EmployeeStatut.INACTIF:
+                raise SortieImpossible("L'employé est déjà sorti.")
+            if r.periode > mois(date.today()):
+                raise SortieImpossible("Le mois de sortie ne peut pas être futur.")
+            if r.periode < mois(x.date_embauche):
+                raise SortieImpossible(
+                    f"Le mois de sortie ne peut pas précéder l'embauche ({_en_clair(mois(x.date_embauche))})."
+                )
+            paye = select(func.max(Paie.periode)).where(Paie.employee_id == i)
+            dernier_paye = (await s.execute(paye)).scalar()
+            if dernier_paye is not None and r.periode < dernier_paye:
+                raise SortieImpossible(
+                    f"Le mois de sortie ne peut pas précéder le dernier mois payé ({_en_clair(dernier_paye)})."
+                )
+            deja = await s.execute(
+                select(EmployeeSortie.id).where(EmployeeSortie.employee_id == i, EmployeeSortie.periode == r.periode)
+            )
+            if deja.scalar_one_or_none() is not None:
+                raise SortieImpossible("Une sortie est déjà enregistrée pour ce mois.")
+            s.add(
+                EmployeeSortie(
+                    employee_id=i,
+                    periode=r.periode,
+                    motif=r.libelle(),
+                    date_embauche=x.date_embauche,
+                    chantier_id=x.chantier_id,
+                    equipe_id=x.equipe_id,
+                )
+            )
+            x.statut = EmployeeStatut.INACTIF
+            x.chantier_id = None
+            x.equipe_id = None
+            await s.flush()
+            comptes = await self._comptes.desactiver_comptes_employe(s, i) if self._comptes else []
+            return EmployeeSortieResultat(employe=masquer(await reponse(s, x), droits), comptes=comptes)
+
+    async def annuler_sortie(
+        self,
+        s: AsyncSession,
+        i: int,
+        r: EmployeeSortieAnnulationRequete,
+        droits: DroitsEmploye,
+        *,
+        peut_reactiver_chantier: bool,
+    ) -> EmployeeSortieResultat:
+        """Retire la dernière sortie faite par erreur : la fiche redevient « En poste » avec la date d'embauche, le
+        chantier et l'équipe de la période, et ses comptes sont réactivés. Impossible après une paie d'un mois
+        postérieur (réembaucher) ou pour une sortie constatée par un bulletin (corriger le bulletin)."""
+        action = self._auditeur.auditer(s, "EMPLOYE_SORTIE_ANNULATION", TypeOperation.UPDATE, "Employee", i)
+        async with s.begin(), action:
+            x = await self._obtenir(s, i)
+            verifier_version(r.version, x.version)
+            if x.statut != EmployeeStatut.INACTIF:
+                raise SortieImpossible("L'employé n'est pas sorti.")
+            sortie = (
+                await s.execute(
+                    select(EmployeeSortie)
+                    .where(EmployeeSortie.employee_id == i)
+                    .order_by(EmployeeSortie.periode.desc())
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+            if sortie is None:
+                raise SortieImpossible("Aucune sortie enregistrée à annuler.")
+            bulletins = (
+                await s.execute(
+                    select(Paie.periode, Paie.observation, Paie.chantier_id, Paie.equipe_id)
+                    .where(Paie.employee_id == i, Paie.periode <= sortie.periode)
+                    .order_by(Paie.periode.desc())
+                )
+            ).all()
+            posterieur = await s.execute(
+                select(func.count()).select_from(Paie).where(Paie.employee_id == i, Paie.periode > sortie.periode)
+            )
+            if posterieur.scalar_one() > 0:
+                raise SortieImpossible("Une paie postérieure à la sortie existe : utilisez « Réembaucher ».")
+            if any(b.periode == sortie.periode and est_stc_ou_sortie(b.observation) for b in bulletins):
+                raise SortieImpossible("Cette sortie vient du bulletin de paie (STC ou sortie) : corrigez le bulletin.")
+            chantier, equipe = sortie.chantier_id, sortie.equipe_id
+            if chantier is None and bulletins:
+                chantier, equipe = bulletins[0].chantier_id, bulletins[0].equipe_id
+            if chantier is None:
+                raise SortieImpossible("Le chantier d'avant la sortie est inconnu : utilisez « Réembaucher ».")
+            await self._reactiver_si_cloture(s, chantier, demande=r.reactiver_chantier, permis=peut_reactiver_chantier)
+            if sortie.date_embauche is not None:
+                x.date_embauche = sortie.date_embauche
+            await s.delete(sortie)
+            x.statut = EmployeeStatut.ACTIF
+            x.chantier_id = chantier
+            x.equipe_id = equipe
+            await s.flush()
+            comptes = await self._comptes.reactiver_comptes_employe(s, i) if self._comptes else []
+            return EmployeeSortieResultat(employe=masquer(await reponse(s, x), droits), comptes=comptes)
+
+    @staticmethod
+    async def _avant_la_sortie(s: AsyncSession, i: int) -> tuple[EmployeeSortie | None, int | None, int | None]:
+        """La dernière sortie, et le chantier et l'équipe d'avant (ceux de la sortie, sinon du dernier bulletin)."""
+        sortie = (
+            await s.execute(
+                select(EmployeeSortie)
+                .where(EmployeeSortie.employee_id == i)
+                .order_by(EmployeeSortie.periode.desc())
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        if sortie is not None and sortie.chantier_id is not None:
+            return sortie, sortie.chantier_id, sortie.equipe_id
+        dernier = (
+            await s.execute(
+                select(Paie.chantier_id, Paie.equipe_id)
+                .where(Paie.employee_id == i)
+                .order_by(Paie.periode.desc())
+                .limit(1)
+            )
+        ).one_or_none()
+        return sortie, (dernier.chantier_id if dernier else None), (dernier.equipe_id if dernier else None)
+
+    @staticmethod
+    async def _dernier_mois_connu(s: AsyncSession, i: int) -> tuple[int | None, bool]:
+        """Le dernier mois de la période close : sortie ou bulletin, le plus récent ; `True` s'il vient d'une sortie."""
+        depart = (
+            await s.execute(select(func.max(EmployeeSortie.periode)).where(EmployeeSortie.employee_id == i))
+        ).scalar()
+        paye = (await s.execute(select(func.max(Paie.periode)).where(Paie.employee_id == i))).scalar()
+        if depart is None and paye is None:
+            return None, False
+        if paye is None or (depart is not None and depart >= paye):
+            return depart, True
+        return paye, False
+
+    async def preparer_reembauche(
+        self, s: AsyncSession, i: int, droits: DroitsEmploye, *, voit_comptes: bool
+    ) -> EmployeeReembauchePreparation:
+        """Préremplissage de « Réembaucher » : affectation d'avant la sortie et dernier salaire connu."""
+        async with s.begin():
+            x = await self._obtenir(s, i)
+            if x.statut != EmployeeStatut.INACTIF:
+                raise ReembaucheImpossible("L'employé est en poste : il n'y a rien à réembaucher.")
+            sortie, chantier, equipe = await self._avant_la_sortie(s, i)
+            dernier, _ = await self._dernier_mois_connu(s, i)
+            comptes = await self._comptes.comptes_desactives_employe(s, i) if self._comptes and voit_comptes else []
+        return EmployeeReembauchePreparation(
+            periode_sortie=sortie.periode if sortie else None,
+            motif_sortie=sortie.motif if sortie else None,
+            date_embauche_minimale=_lendemain_du_mois(dernier) if dernier is not None else None,
+            fonction_id=x.fonction_id,
+            chantier_id=chantier,
+            equipe_id=equipe,
+            salaire=x.salaire if droits.lit(Groupe.REMUNERATION) else None,
+            comptes=comptes,
+        )
+
+    async def reembaucher(
+        self,
+        s: AsyncSession,
+        i: int,
+        r: EmployeeReembaucheRequete,
+        droits: DroitsEmploye,
+        *,
+        peut_reactiver_chantier: bool,
+        peut_reactiver_comptes: bool,
+    ) -> EmployeeSortieResultat:
+        """Ouvre une nouvelle période d'emploi : la fiche repasse « En poste » avec la nouvelle date d'embauche et son
+        affectation. L'ancienne sortie reste enregistrée (cycles calculés, KAN-339). Le mois d'embauche suit la sortie
+        et le dernier mois payé ; même règle d'âge qu'à l'embauche. Comptes réactivés seulement sur demande."""
+        action = self._auditeur.auditer(s, "EMPLOYE_REEMBAUCHE", TypeOperation.UPDATE, "Employee", i)
+        async with s.begin(), action:
+            x = await self._obtenir(s, i)
+            verifier_version(r.version, x.version)
+            if x.statut != EmployeeStatut.INACTIF:
+                raise ReembaucheImpossible("L'employé est déjà en poste.")
+            dernier, est_sortie = await self._dernier_mois_connu(s, i)
+            if dernier is not None and mois(r.date_embauche) <= dernier:
+                quoi = "le mois de sortie" if est_sortie else "le dernier mois payé"
+                raise ReembaucheImpossible(
+                    f"La nouvelle date d'embauche doit être après {_en_clair(dernier)}, {quoi}."
+                    + (" Pour une absence dans le même mois, utilisez « Annuler la sortie »." if est_sortie else "")
+                )
+            if r.salaire is not None and r.salaire != x.salaire and not droits.ecrit(Groupe.REMUNERATION):
+                raise GroupeNonModifiable(message_refus(Groupe.REMUNERATION))
+            if r.reactiver_comptes and not peut_reactiver_comptes:
+                raise ActionNonAutorisee(COMPTES_INTERDITS)
+            await self._verifier_references(s, r.fonction_id, r.chantier_id, r.equipe_id)
+            age = age_a_l_embauche(x.date_naissance, r.date_embauche)
+            if age < AGE_MINIMUM:
+                raise AgeInsuffisant(AGE_INSUFFISANT)
+            if age < AGE_MAJORITE and not r.confirmer_mineur:
+                raise MineurNonConfirme(age)
+            await self._reactiver_si_cloture(
+                s, r.chantier_id, demande=r.reactiver_chantier, permis=peut_reactiver_chantier
+            )
+            x.date_embauche = r.date_embauche
+            x.fonction_id = r.fonction_id
+            x.statut = EmployeeStatut.ACTIF
+            x.chantier_id = r.chantier_id
+            x.equipe_id = r.equipe_id
+            if r.salaire is not None and r.salaire != x.salaire:
+                x.salaire = r.salaire  # le modèle Employee déduit le type du montant
+            await s.flush()
+            comptes = (
+                await self._comptes.reactiver_comptes_employe(s, i) if self._comptes and r.reactiver_comptes else []
+            )
+            return EmployeeSortieResultat(employe=masquer(await reponse(s, x), droits), comptes=comptes)
+
+    @staticmethod
+    async def _compter_historique(s: AsyncSession, i: int) -> tuple[int, int, int]:
+        def compter(modele: Any) -> Any:
+            return select(func.count()).select_from(modele).where(modele.employee_id == i)
+
+        bulletins = (await s.execute(compter(Paie))).scalar_one()
+        heures = (await s.execute(compter(HeureSupp))).scalar_one()
+        sorties = (await s.execute(compter(EmployeeSortie))).scalar_one()
+        return bulletins, heures, sorties
+
+    async def bilan_suppression(self, s: AsyncSession, i: int) -> EmployeeSuppressionBilan:
+        """Ce que porte la fiche, lu avant la confirmation : la fenêtre refuse ou annonce les comptes à détacher."""
+        async with s.begin():
+            x = await self._obtenir(s, i)
+            bulletins, heures, sorties = await self._compter_historique(s, i)
+            comptes = await self._comptes.comptes_lies_employe(s, i) if self._comptes else []
+        return EmployeeSuppressionBilan(
+            statut=x.statut,
+            bulletins=bulletins,
+            heures_supp=heures,
+            sorties=sorties,
+            comptes=comptes,
+            supprimable=not (bulletins or heures or sorties),
+        )
+
+    async def supprimer(self, s: AsyncSession, i: int, *, peut_detacher_comptes: bool) -> None:
+        """Seule une fiche créée par erreur se supprime : un historique (bulletins, heures supplémentaires, sorties)
+        doit rester. Ses comptes de connexion sont détachés dans la même transaction (ils restent dans Comptes)."""
+        action = self._auditeur.auditer(s, "EMPLOYE_SUPPRESSION", TypeOperation.DELETE, "Employee", i)
+        async with s.begin(), action as cible:
+            x = await self._obtenir(s, i)
+            historique = _historique(*await self._compter_historique(s, i))
+            if historique is not None:
+                raise EmployeeUtilise(historique)
+            if self._comptes is not None and await self._comptes.comptes_lies_employe(s, i):
+                if not peut_detacher_comptes:
+                    raise ActionNonAutorisee(DETACHER_INTERDIT)
+                cible.perimetre["comptesDetaches"] = await self._comptes.detacher_comptes_employe(s, i)
             try:
+                await s.delete(x)
                 await s.flush()
             except IntegrityError as e:
                 raise EmployeeUtilise from e
 
-    async def analytique(self, s: AsyncSession, c: EmployeeRecherche | None) -> EmployeeAnalytiqueReponse:
+    async def analytique(
+        self, s: AsyncSession, c: EmployeeRecherche | None, droits: DroitsEmploye
+    ) -> EmployeeAnalytiqueReponse:
+        """Les statistiques d'âge suivent la lecture des Données personnelles : vides sans elle."""
         async with s.begin():
-            rows, _ = await repository.rechercher(s, c or EmployeeRecherche(), Pagination(0, 100000, (("id", True),)))
+            rows, _ = await repository.rechercher(
+                s, criteres_autorises(c, droits), Pagination(0, 100000, (("id", True),))
+            )
+        voit_ages = droits.lit(Groupe.PERSONNEL)
         today = date.today()
         ages = [_annees_revolues(x.date_naissance, today) for x in rows]
         anciennetes = [max(0, _annees_revolues(x.date_embauche, today)) for x in rows]
@@ -331,19 +911,19 @@ class ServiceEmployee:
             effectif=n,
             actifs=sum(str(x.statut) == "ACTIF" for x in rows),
             inactifs=sum(str(x.statut) == "INACTIF" for x in rows),
-            age_moyen=_annees_moyennes(sum((today - x.date_naissance).days for x in rows), n),
+            age_moyen=_annees_moyennes(sum((today - x.date_naissance).days for x in rows), n) if voit_ages else None,
             anciennete_moyenne=_annees_moyennes(sum(max(0, (today - x.date_embauche).days) for x in rows), n),
             embauches_douze_mois=sum(il_y_a_un_an < x.date_embauche <= today for x in rows),
-            par_age=tranches(ages, [0, 25, 35, 45, 55]),
+            par_age=tranches(ages, [0, 25, 35, 45, 55]) if voit_ages else [],
             par_anciennete=tranches(anciennetes, [0, 1, 3, 5, 10]),
         )
 
     async def regrouper(
-        self, s: AsyncSession, c: EmployeeRecherche | None, dimension: DimensionEmployes
+        self, s: AsyncSession, c: EmployeeRecherche | None, dimension: DimensionEmployes, droits: DroitsEmploye
     ) -> list[EmployeeRegroupementReponse]:
         """Libellés lus en base, plus grand groupe d'abord."""
         async with s.begin():
-            lignes = await repository.regrouper(s, c or EmployeeRecherche(), dimension)
+            lignes = await repository.regrouper(s, criteres_autorises(c, droits), dimension)
         sans = "Sans chantier" if dimension is DimensionEmployes.CHANTIER else "Sans équipe"
         return [
             EmployeeRegroupementReponse(
@@ -363,9 +943,10 @@ class ServiceEmployee:
         dimension: DimensionEmployes,
         tri: TriRegroupement,
         croissant: bool,
+        droits: DroitsEmploye,
     ) -> list[EmployeeRegroupementReponse]:
         """Les groupes classés selon `tri` puis par code (absents en dernier) et identifiant, pour un ordre stable."""
-        groupes = await self.regrouper(s, c, dimension)
+        groupes = await self.regrouper(s, c, dimension, droits)
         cle: dict[TriRegroupement, Callable[[EmployeeRegroupementReponse], Any]] = {
             TriRegroupement.EFFECTIF: lambda g: g.effectif,
             TriRegroupement.EN_POSTE: lambda g: g.actifs,
@@ -376,10 +957,16 @@ class ServiceEmployee:
         return sorted(stable, key=cle[tri], reverse=not croissant)
 
     async def sorties_mois(
-        self, s: AsyncSession, periode: int, *, avec_paie: bool = False, filtres: EmployeeSortiesRecherche | None = None
+        self,
+        s: AsyncSession,
+        periode: int,
+        *,
+        avec_montants: bool = False,
+        filtres: EmployeeSortiesRecherche | None = None,
     ) -> EmployeeSortiesMoisReponse:
-        """Départs du mois avec l'affectation du dernier bulletin ; salaire, jours, montant et observation ne sont
-        rendus qu'avec `avec_paie` (droit `PAIE_READ`). Les filtres portent sur ce que l'écran affiche."""
+        """Départs du mois avec l'affectation du dernier bulletin ; salaire et montant ne sont rendus qu'avec
+        `avec_montants` (lecture de la Rémunération) ; jours et observation sont visibles de tous. Les filtres portent
+        sur ce que l'écran affiche."""
         async with s.begin():
             rows = (
                 await s.execute(
@@ -419,8 +1006,8 @@ class ServiceEmployee:
                     date_embauche=employe.date_embauche,
                     anciennete_mois=anciennete_mois(employe.date_embauche, periode),
                     statut_actuel=employe.statut,
-                    salaire=employe.salaire if avec_paie else None,
-                    type_salaire=employe.type_salaire if avec_paie else None,
+                    salaire=employe.salaire if avec_montants else None,
+                    type_salaire=employe.type_salaire if avec_montants else None,
                     fonction_id=dernier.fonction_id if dernier else employe.fonction_id,
                     fonction=dernier.fonction if dernier else fonction_fiche,
                     chantier_id=dernier.chantier_id if dernier else None,
@@ -429,9 +1016,9 @@ class ServiceEmployee:
                     equipe_id=dernier.equipe_id if dernier else None,
                     equipe=dernier.equipe if dernier else None,
                     derniere_paie=dernier.periode if dernier else None,
-                    jours_travailles=dernier.jours if dernier and avec_paie else None,
-                    montant_dernier_bulletin=dernier.montant if dernier and avec_paie else None,
-                    observation=dernier.observation if dernier and avec_paie else None,
+                    jours_travailles=dernier.jours if dernier else None,
+                    montant_dernier_bulletin=dernier.montant if dernier and avec_montants else None,
+                    observation=dernier.observation if dernier else None,
                 )
             )
         return EmployeeSortiesMoisReponse(
@@ -443,101 +1030,283 @@ class ServiceEmployee:
         s: AsyncSession,
         periode: int,
         *,
-        avec_paie: bool = False,
+        avec_montants: bool = False,
         filtres: EmployeeEntrantsRecherche | None = None,
     ) -> EmployeeEntrantsMoisReponse:
         """Entrants du mois : payés ce mois-ci, pas le mois civil précédent (voir `mouvements.py`)."""
-        return await entrants_mois(s, periode, filtres, avec_paie=avec_paie)
+        return await entrants_mois(s, periode, filtres, avec_montants=avec_montants)
 
     @staticmethod
-    def modele_import() -> BytesIO:
-        """Classeur vierge aux six en-têtes de l'import."""
-        classeur = Workbook()
-        feuille = cast(Worksheet, classeur.active)
-        feuille.title = "Employés"
-        feuille.append(list(ENTETES_IMPORT))
-        for colonne in "ABCDEF":
-            feuille.column_dimensions[colonne].width = 5000 / 256
-        sortie = BytesIO()
-        classeur.save(sortie)
-        sortie.seek(0)
-        return sortie
+    async def modele_import(s: AsyncSession, droits: DroitsEmploye) -> BytesIO:
+        """Classeur à remplir, avec les fonctions et les chantiers ouverts en listes déroulantes ; les colonnes de
+        salaire n'y sont que pour qui peut modifier la rémunération."""
+        fonctions = list(await s.scalars(select(Fonction.libelle).order_by(Fonction.libelle)))
+        chantiers = list(await s.scalars(select(Chantier.code).where(Chantier.actif).order_by(Chantier.code)))
+        return generer_modele(fonctions, chantiers, avec_remuneration=droits.ecrit(Groupe.REMUNERATION))
 
-    async def importer(self, s: AsyncSession, contenu: bytes) -> EmployeeImportReponse:
-        erreurs: list[EmployeeLigneIgnoree] = []
-        nouveaux: list[Employee] = []
+    @staticmethod
+    def _lire_import(contenu: bytes, droits: DroitsEmploye) -> list[tuple[Any, ...]]:
+        """Les lignes de la feuille de saisie, en-têtes vérifiés ; les colonnes de salaire suivent le droit."""
         try:
-            feuille = load_workbook(BytesIO(contenu), read_only=True, data_only=True).active
-            lignes = list(feuille.iter_rows(values_only=True)) if feuille is not None else []
+            classeur = load_workbook(BytesIO(contenu), read_only=True, data_only=True)
+            # Le modèle porte aussi des feuilles d'aide : seule la feuille de saisie est lue.
+            saisie = FEUILLE_SAISIE if FEUILLE_SAISIE in classeur.sheetnames else classeur.sheetnames[0]
+            lignes = list(classeur[saisie].iter_rows(values_only=True))
         except Exception as exc:
             raise ErreurImportEmployee(
                 "Fichier Excel illisible : le fichier n'est pas un classeur Excel (.xlsx) valide."
             ) from exc
         if not lignes:
             raise ErreurImportEmployee("Fichier vide.")
-        if len(lignes[0]) < len(ENTETES_IMPORT):
-            raise ErreurImportEmployee(
-                f"Format de fichier invalide : {len(ENTETES_IMPORT)} colonnes attendues "
-                f"({', '.join(ENTETES_IMPORT)}), {len(lignes[0])} trouvée(s)."
+        # Salaire et Type de salaire sont facultatifs : un fichier sans ces deux colonnes est accepté de tous.
+        attendus = entetes_import(droits.ecrit(Groupe.REMUNERATION))
+        sans_salaire = entetes_import(False)
+        if all(texte_affiche(v) is None for v in lignes[0][len(sans_salaire) :]):
+            attendus = sans_salaire
+        verifier_entetes(lignes[0], attendus)
+        # Une valeur posée sous une colonne sans en-tête n'est pas lue.
+        return [ligne[: len(attendus)] for ligne in lignes]
+
+    async def _planifier(
+        self,
+        s: AsyncSession,
+        lignes: list[tuple[Any, ...]],
+        droits: DroitsEmploye,
+        permis: PermisImport,
+        confirmer_mineurs: bool | None,
+    ) -> _PlanImport:
+        """Classe chaque ligne sans rien écrire : nouvelle fiche, retour d'un ancien employé (réembauche), mise à jour
+        d'un employé en poste, ou ligne ignorée avec sa raison. `confirmer_mineurs` à `None` (vérification) garde les
+        mineurs en les signalant ; `False` les ignore ; `True` les accepte."""
+        avec_remuneration = droits.ecrit(Groupe.REMUNERATION)
+        libelles = dict((await s.execute(select(Fonction.id, Fonction.libelle))).all())
+        plan = _PlanImport(
+            fonctions={cle(libelle): identifiant for identifiant, libelle in libelles.items()},
+            chantiers={cle(x.code): x for x in await s.scalars(select(Chantier))},
+        )
+        codes = {x.id: x.code for x in plan.chantiers.values()}
+        employes = {cin_canonique(x.cin): x for x in await s.scalars(select(Employee))}
+        vus: set[str] = set()
+
+        def ignorer(numero: int, cin: str | None, nom: str | None, raison: str, code: CodeLigneImport | None = None):
+            plan.erreurs.append(
+                EmployeeLigneIgnoree(numero_ligne=numero, cin=cin, nom_prenom=nom, raison=raison, code=code)
             )
-        async with s.begin():
-            fonctions = {
-                cle(libelle): identifiant
-                for identifiant, libelle in (await s.execute(select(Fonction.id, Fonction.libelle))).all()
-            }
-            chantiers = {
-                cle(code): identifiant
-                for identifiant, code in (
-                    await s.execute(select(Chantier.id, Chantier.code).where(Chantier.actif.is_(True)))
-                ).all()
-            }
-            cins = {cin_canonique(x) for x in (await s.execute(select(Employee.cin))).scalars()}
-            vus: set[str] = set()
-            total = 0
-            for numero, valeurs in enumerate(lignes[1:], 2):
-                # `estLigneVide` : une ligne sans valeur n'est pas comptée
-                if all(texte_affiche(v) is None for v in valeurs):
+
+        for numero, valeurs in enumerate(lignes[1:], 2):
+            # `estLigneVide` : une ligne sans valeur n'est pas comptée
+            if all(texte_affiche(v) is None for v in valeurs):
+                continue
+            plan.total += 1
+            embauche, nom, cin, fonction, chantier, naissance, salaire_saisi, type_saisi = [*valeurs, *[None] * 8][:8]
+            if not avec_remuneration:
+                salaire_saisi = type_saisi = None
+            salaire = salaire_cellule(salaire_saisi)
+            type_texte = (texte_affiche(type_saisi) or "").strip().upper()
+            embauche, naissance = date_cellule(embauche), date_cellule(naissance)
+            nom, fonction, chantier = texte_affiche(nom), texte_affiche(fonction), texte_affiche(chantier)
+            cin = cin_canonique(cin) or None
+            existant = employes.get(cin or "")
+            raison = _raison_ligne(nom, cin, naissance, embauche, fonction, chantier) or _raison_reference(
+                cin or "", vus, salaire, salaire_saisi, type_texte, fonction or "", chantier or "", plan, permis
+            )
+            if raison is None and existant is not None and existant.statut == EmployeeStatut.INACTIF:
+                if not permis.reembaucher:
+                    raison = "Ancien employé (sorti) : le réembaucher demande le droit « Réembaucher »"
+                else:
+                    dernier, est_sortie = await self._dernier_mois_connu(s, existant.id)
+                    if dernier is not None and mois(cast(date, embauche)) <= dernier:
+                        quoi = "le mois de sortie" if est_sortie else "le dernier mois payé"
+                        raison = f"Ancien employé : la date d'embauche doit être après {_en_clair(dernier)}, {quoi}"
+            if raison is not None:
+                ignorer(numero, cin, nom, raison)
+                continue
+            ligne = _LigneImport(
+                numero=numero,
+                nom=(nom or "").strip(),
+                cin=cast(str, cin),
+                naissance=cast(date, naissance),
+                embauche=cast(date, embauche),
+                fonction=(fonction or "").strip(),
+                chantier=(chantier or "").strip(),
+                salaire=salaire,
+                type_salaire=TypeSalaire(type_texte) if type_texte else None,
+            )
+            # Un retour garde la date de naissance de sa fiche : c'est elle qui fait l'âge.
+            retour = existant is not None and existant.statut == EmployeeStatut.INACTIF
+            ne_le = existant.date_naissance if existant is not None and retour else ligne.naissance
+            if age_a_l_embauche(ne_le, ligne.embauche) < AGE_MINIMUM:
+                ignorer(numero, ligne.cin, ligne.nom, AGE_INSUFFISANT)
+                continue
+            changements: list[EmployeeImportChangement] = []
+            if existant is not None and existant.statut == EmployeeStatut.ACTIF:
+                changements = _changements(existant, ligne, libelles, codes)
+                if not changements:
+                    vus.add(ligne.cin)
+                    plan.inchanges += 1
                     continue
-                total += 1
-                embauche, nom, cin, fonction, chantier, naissance = (
-                    valeurs[i] if i < len(valeurs) else None for i in range(6)
-                )
-                embauche, naissance = date_cellule(embauche), date_cellule(naissance)
-                nom, fonction, chantier = texte_affiche(nom), texte_affiche(fonction), texte_affiche(chantier)
-                cin = cin_canonique(cin) or None
-                raison = _raison_ligne(nom, cin, naissance, embauche, fonction, chantier)
-                cle_cin = cin or ""
-                if raison is None and not cin_valide(cle_cin):
-                    raison = CIN_REGLE
-                elif raison is None and cle_cin in vus:
-                    raison = "CIN en doublon dans le fichier"
-                elif raison is None and cle_cin in cins:
-                    raison = "Un employé existe déjà avec ce CIN (à modifier depuis l'écran Employés)"
-                elif raison is None and cle(fonction) not in fonctions:
-                    raison = f"Fonction introuvable : {(fonction or '').strip()}"
-                elif raison is None and cle(chantier) not in chantiers:
-                    raison = f"Chantier introuvable ou clôturé : {(chantier or '').strip()}"
-                if raison:
-                    erreurs.append(EmployeeLigneIgnoree(numero_ligne=numero, cin=cin, nom_prenom=nom, raison=raison))
+                if not permis.modifier:
+                    refus = "Employé en poste : mettre sa fiche à jour demande le droit « Modifier »"
+                    ignorer(numero, ligne.cin, ligne.nom, refus)
                     continue
-                vus.add(cle_cin)
-                nouveaux.append(
-                    Employee(
-                        nom_prenom=(nom or "").strip(),
-                        cin=cle_cin,
-                        date_naissance=cast(date, naissance),
-                        date_embauche=cast(date, embauche),
-                        fonction_id=fonctions[cle(fonction)],
-                        chantier_id=chantiers[cle(chantier)],
+                if ligne.embauche != existant.date_embauche:
+                    try:
+                        await self._verifier_nouvelle_embauche(s, existant, ligne.embauche)
+                    except DateEmbaucheIncoherente as erreur:
+                        ignorer(numero, ligne.cin, ligne.nom, erreur.message)
+                        continue
+            age = age_a_l_embauche(ne_le, ligne.embauche)
+            ages_changes = (
+                existant is None
+                or existant.statut == EmployeeStatut.INACTIF
+                or ((ligne.naissance, ligne.embauche) != (existant.date_naissance, existant.date_embauche))
+            )
+            if ages_changes and age < AGE_MAJORITE:
+                if confirmer_mineurs is False:
+                    ignorer(
+                        numero,
+                        ligne.cin,
+                        ligne.nom,
+                        f"Moins de 18 ans à l'embauche ({age} ans)",
+                        CodeLigneImport.MINEUR,
                     )
+                    continue
+                if confirmer_mineurs is None:
+                    plan.mineurs.append(_vue(ligne, existant, age=age))
+            vus.add(ligne.cin)
+            cle_fonction, cle_chantier = cle(ligne.fonction), cle(ligne.chantier)
+            if cle_fonction not in plan.fonctions:
+                plan.fonctions_a_creer.setdefault(cle_fonction, ligne.fonction)
+            site = plan.chantiers.get(cle_chantier)
+            if site is None:
+                plan.chantiers_a_creer.setdefault(cle_chantier, ligne.chantier)
+            elif (
+                not site.actif
+                and site not in plan.a_reactiver
+                and not (
+                    existant is not None and existant.statut == EmployeeStatut.ACTIF and site.id == existant.chantier_id
                 )
-            if not erreurs:
-                s.add_all(nouveaux)
+            ):
+                # Un employé en poste qui reste sur son chantier clôturé ne le rouvre pas.
+                plan.a_reactiver.append(site)
+            if existant is None:
+                plan.nouveaux.append(ligne)
+            elif existant.statut == EmployeeStatut.INACTIF:
+                plan.retours.append((ligne, existant))
+            else:
+                plan.mises_a_jour.append((ligne, existant, changements))
+        return plan
+
+    async def analyser_import(
+        self, s: AsyncSession, contenu: bytes, droits: DroitsEmploye, permis: PermisImport
+    ) -> EmployeeImportAnalyse:
+        """Vérification de l'assistant : ce que l'import fera, sans rien écrire."""
+        lignes = self._lire_import(contenu, droits)
+        async with s.begin():
+            plan = await self._planifier(s, lignes, droits, permis, None)
+            sorties = {
+                x.id: (
+                    await s.execute(select(func.max(EmployeeSortie.periode)).where(EmployeeSortie.employee_id == x.id))
+                ).scalar()
+                for _, x in plan.retours
+            }
+        return EmployeeImportAnalyse(
+            total_lignes=plan.total,
+            nouveaux=[_vue(ligne, None) for ligne in plan.nouveaux],
+            retours=[_vue(ligne, x, periode_sortie=sorties[x.id]) for ligne, x in plan.retours],
+            mises_a_jour=[_vue(ligne, x, changements=c) for ligne, x, c in plan.mises_a_jour],
+            inchanges=plan.inchanges,
+            mineurs=plan.mineurs,
+            fonctions_a_creer=sorted(plan.fonctions_a_creer.values(), key=str.casefold),
+            chantiers_a_creer=sorted(plan.chantiers_a_creer.values(), key=str.casefold),
+            chantiers_a_reactiver=sorted((x.code for x in plan.a_reactiver), key=str.casefold),
+            lignes_ignorees=plan.erreurs,
+        )
+
+    async def importer(
+        self,
+        s: AsyncSession,
+        contenu: bytes,
+        droits: DroitsEmploye,
+        permis: PermisImport,
+        *,
+        nom_fichier: str | None = None,
+        confirmer_mineurs: bool = False,
+    ) -> EmployeeImportReponse:
+        """Enregistre en une transaction les lignes valides : fonctions et chantiers manquants créés, chantiers
+        clôturés réactivés, nouvelles fiches, anciens employés réembauchés, fiches en poste mises à jour. Les autres
+        lignes sont ignorées avec leur raison, sans bloquer le reste (KAN-331). Inscrit au journal des opérations."""
+        lignes = self._lire_import(contenu, droits)
+        action = self._auditeur.auditer(s, "EMPLOYE_IMPORT", TypeOperation.CREATE, "Employee")
+        async with s.begin(), action as cible:
+            cible.perimetre.update(decrire_fichier(nom_fichier, contenu))
+            plan = await self._planifier(s, lignes, droits, permis, confirmer_mineurs)
+            fonctions_creees = [Fonction(libelle=libelle) for libelle in plan.fonctions_a_creer.values()]
+            chantiers_crees = [Chantier(code=code, designation=code) for code in plan.chantiers_a_creer.values()]
+            s.add_all([*fonctions_creees, *chantiers_crees])
+            await s.flush()
+            plan.fonctions |= {cle(x.libelle): x.id for x in fonctions_creees}
+            plan.chantiers |= {cle(x.code): x for x in chantiers_crees}
+            for site in plan.a_reactiver:
+                site.actif = True
+            nouveaux = [
+                Employee(
+                    nom_prenom=ligne.nom,
+                    cin=ligne.cin,
+                    date_naissance=ligne.naissance,
+                    date_embauche=ligne.embauche,
+                    fonction_id=plan.fonctions[cle(ligne.fonction)],
+                    chantier_id=plan.chantiers[cle(ligne.chantier)].id,
+                    salaire=ligne.salaire,
+                )
+                for ligne in plan.nouveaux
+            ]
+            for x, ligne in zip(nouveaux, plan.nouveaux, strict=True):
+                if ligne.type_salaire is not None:
+                    x.type_salaire = ligne.type_salaire
+            s.add_all(nouveaux)
+            for ligne, x in plan.retours:
+                _, chantier_avant, equipe_avant = await self._avant_la_sortie(s, x.id)
+                chantier_id = plan.chantiers[cle(ligne.chantier)].id
+                x.date_embauche = ligne.embauche
+                x.fonction_id = plan.fonctions[cle(ligne.fonction)]
+                x.chantier_id = chantier_id
+                x.equipe_id = equipe_avant if chantier_avant == chantier_id else None
+                x.statut = EmployeeStatut.ACTIF
+                _appliquer_remuneration(x, ligne)
+            for ligne, x, _ in plan.mises_a_jour:
+                x.nom_prenom = ligne.nom
+                x.date_naissance = ligne.naissance
+                x.date_embauche = ligne.embauche
+                x.fonction_id = plan.fonctions[cle(ligne.fonction)]
+                x.chantier_id = plan.chantiers[cle(ligne.chantier)].id
+                _appliquer_remuneration(x, ligne)
+            await s.flush()
+            reactives = [x.code for x in plan.a_reactiver]
+            cible.perimetre.update(
+                {
+                    "totalLignes": plan.total,
+                    "crees": len(nouveaux),
+                    "reembauches": [x.id for _, x in plan.retours],
+                    "misAJour": [x.id for _, x, _ in plan.mises_a_jour],
+                    "fonctionsCreees": [x.libelle for x in fonctions_creees],
+                    "chantiersCrees": [x.code for x in chantiers_crees],
+                    "chantiersReactives": reactives,
+                    "lignesIgnorees": len(plan.erreurs),
+                }
+            )
+            cible.nombre_elements = len(nouveaux) + len(plan.retours) + len(plan.mises_a_jour)
         return EmployeeImportReponse(
-            total_lignes=total,
-            crees=len(nouveaux) if not erreurs else 0,
-            ignores=len(erreurs),
-            lignes_ignorees=erreurs,
+            total_lignes=plan.total,
+            crees=len(nouveaux),
+            reembauches=len(plan.retours),
+            mis_a_jour=len(plan.mises_a_jour),
+            inchanges=plan.inchanges,
+            fonctions_creees=[x.libelle for x in fonctions_creees],
+            chantiers_crees=[x.code for x in chantiers_crees],
+            chantiers_reactives=reactives,
+            ignores=len(plan.erreurs),
+            lignes_ignorees=plan.erreurs,
         )
 
     async def _obtenir(self, s: AsyncSession, i: int) -> Employee:

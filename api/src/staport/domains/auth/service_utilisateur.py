@@ -186,6 +186,56 @@ class ServiceUtilisateur:
             cible.identifiant = admin.id
             return admin.id
 
+    async def desactiver_comptes_employe(self, session: AsyncSession, employee_id: int) -> list[str]:
+        """Sortie d'un employé (dans sa transaction) : ses comptes actifs sont désactivés et leurs sessions coupées. Le
+        dernier compte administrateur actif reste actif."""
+        comptes = await repository.comptes_de_l_employe(session, employee_id, actif=True)
+        touches: list[Utilisateur] = []
+        for compte in comptes:
+            if any(r.nom == SYSTEM_ADMIN for r in compte.roles) and not await repository.autre_admin_actif(
+                session, SYSTEM_ADMIN, compte.id
+            ):
+                continue
+            compte.actif = False
+            incrementer_version(compte)
+            touches.append(compte)
+        await session.flush()
+        for compte in touches:
+            await self._auth.revoquer_sessions_sans_transaction(session, compte.id)
+        return sorted(c.username for c in touches)
+
+    async def reactiver_comptes_employe(self, session: AsyncSession, employee_id: int) -> list[str]:
+        """Annulation d'une sortie, ou réembauche sur demande (dans sa transaction) : les comptes désactivés de
+        l'employé sont réactivés."""
+        comptes = await repository.comptes_de_l_employe(session, employee_id, actif=False)
+        for compte in comptes:
+            compte.actif = True
+            incrementer_version(compte)
+        await session.flush()
+        return sorted(c.username for c in comptes)
+
+    async def comptes_desactives_employe(self, session: AsyncSession, employee_id: int) -> list[str]:
+        """Réembauche : les comptes désactivés de l'employé, proposés à la réactivation (case décochée par défaut)."""
+        return sorted(c.username for c in await repository.comptes_de_l_employe(session, employee_id, actif=False))
+
+    async def comptes_lies_employe(self, session: AsyncSession, employee_id: int) -> list[str]:
+        """Suppression d'une fiche : les comptes liés, annoncés avant d'être détachés."""
+        actifs = await repository.comptes_de_l_employe(session, employee_id, actif=True)
+        inactifs = await repository.comptes_de_l_employe(session, employee_id, actif=False)
+        return sorted(c.username for c in [*actifs, *inactifs])
+
+    async def detacher_comptes_employe(self, session: AsyncSession, employee_id: int) -> list[str]:
+        """Suppression d'une fiche créée par erreur (dans sa transaction) : ses comptes restent, sans employé lié."""
+        comptes = [
+            *await repository.comptes_de_l_employe(session, employee_id, actif=True),
+            *await repository.comptes_de_l_employe(session, employee_id, actif=False),
+        ]
+        for compte in comptes:
+            compte.employee_id = None
+            incrementer_version(compte)
+        await session.flush()
+        return sorted(c.username for c in comptes)
+
     async def _verifier_employe(self, session: AsyncSession, employee_id: int | None) -> None:
         if employee_id is not None and not await repository.employe_existe(session, employee_id):
             raise ReferenceInvalide(f"Employé introuvable avec l'id : {employee_id}")

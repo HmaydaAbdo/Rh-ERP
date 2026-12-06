@@ -43,7 +43,8 @@ CATALOGUE: tuple[Indicateur, ...] = (
     ),
     Indicateur("employe.effectif", "Employés", "Effectif des fiches Employé", "EMPLOYEE_READ"),
     Indicateur("employe.en-poste", "Employés en poste", "Part des fiches Employé en poste", "EMPLOYEE_READ"),
-    Indicateur("employe.age-moyen", "Âge moyen", "Âge moyen des employés en poste", "EMPLOYEE_READ"),
+    # L'âge vient de la date de naissance : il suit la lecture des Données personnelles (KAN-338).
+    Indicateur("employe.age-moyen", "Âge moyen", "Âge moyen des employés en poste", "EMPLOYEE_PERSONNEL_READ"),
     Indicateur(
         "employe.anciennete-moyenne",
         "Ancienneté moyenne",

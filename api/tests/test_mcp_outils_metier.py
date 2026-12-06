@@ -150,7 +150,7 @@ OUTILS_PORTES: dict[str, tuple[tuple[str, ...], dict[str, Any]]] = {
     "employe_fiche": (("EMPLOYEE_READ",), {"id": 1}),
     "employes_compter": (("EMPLOYEE_READ",), {}),
     "employes_regrouper": (("EMPLOYEE_READ",), {"dimension": "CHANTIER"}),
-    "employes_sorties": (("EMPLOYEE_READ",), {"periode": S2}),
+    "employes_sorties": (("SORTIE_READ",), {"periode": S2}),
     "employe_parcours": (("PAIE_READ",), {"id": 1}),
     "paie_indicateurs": (("PAIE_READ",), {"periode": S2}),
     "paie_periodes": (("PAIE_READ",), {}),
@@ -252,13 +252,13 @@ def test_la_recherche_d_employes_rend_les_champs_de_l_ecran_et_le_salaire_avec_l
     }
 
 
-def test_sans_la_paie_le_salaire_est_omis_et_le_tri_par_salaire_refuse(
+def test_sans_la_remuneration_le_salaire_est_omis_et_le_tri_par_salaire_refuse(
     plateforme: Plateforme,
     creer_utilisateur: Fabrique,
     connecter: Callable[[str, str], dict[str, Any]],
     donnees: Donnees,
 ) -> None:
-    jeton = _sans(plateforme, creer_utilisateur, connecter, "PAIE_READ")
+    jeton = _sans(plateforme, creer_utilisateur, connecter, "EMPLOYEE_REMUNERATION_READ")
     resultat = _donnees(_appel(plateforme, jeton, "employes_rechercher", fonctionIds=donnees.fonctions))
     assert resultat["salaireVisible"] is False and resultat["total"] == 4
     assert all("salaire" not in e and "typeSalaire" not in e for e in resultat["employes"])

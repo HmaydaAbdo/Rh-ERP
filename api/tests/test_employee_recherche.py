@@ -1,6 +1,7 @@
 """Filtres de la recherche d'employés, règles de saisie et modification."""
 
 import uuid
+from datetime import date
 from typing import Any
 
 import pytest
@@ -37,6 +38,8 @@ def jeu(plateforme: Plateforme, connecter: Any) -> dict[str, Any]:
             "chantierId": chantier["id"],
             "equipeId": equipe_id,
             "statut": "ACTIF",
+            "salaire": 4000,
+            "typeSalaire": "MENSUEL",
         }
 
     def creer(nom: str, cin: str, equipe_id: int | None) -> dict[str, Any]:
@@ -48,15 +51,10 @@ def jeu(plateforme: Plateforme, connecter: Any) -> dict[str, Any]:
     avec = creer(noms["avec"], f"CIN{suffixe}1", equipe["id"])
     sans = creer(noms["sans"], f"CIN{suffixe}2", None)
     sorti = creer(noms["sorti"], f"CIN{suffixe}3", None)
-    modif = client.put(
-        f"/employees/{sorti['id']}",
+    modif = client.post(
+        f"/employees/{sorti['id']}/sortie",
         headers=entetes,
-        json={
-            **corps(noms["sorti"], sorti["cin"], None),
-            "version": sorti["version"],
-            "chantierId": None,
-            "statut": "INACTIF",
-        },
+        json={"version": sorti["version"], "periode": date.today().strftime("%Y-%m"), "motif": "Démission"},
     )
     assert modif.status_code == 200, modif.text
     return {
@@ -101,24 +99,29 @@ def test_la_zone_unique_cherche_le_nom_ou_le_cin_dans_n_importe_quel_ordre(jeu: 
     assert _noms(jeu, recherche=f"sans {motif}") == {n["sans"]}  # mots inversés
     assert _noms(jeu, recherche=f"  {motif}   {cin_sans}  ") == {n["sans"]}  # nom et CIN ensemble, espaces multiples
     assert _noms(jeu, recherche=motif) == set(n.values())
-    assert _noms(jeu, recherche="   ") >= set(n.values())  # vide : sans effet
+
+    def total(**criteres: Any) -> int:
+        page = jeu["client"].post("/employees/search", headers=jeu["entetes"], json=criteres)
+        return page.json()["page"]["totalElements"]
+
+    # Vide : sans effet. Les totaux se comparent, la première page ne contient pas forcément ces trois fiches.
+    assert total(recherche="   ") == total() >= len(n)
     assert _noms(jeu, recherche="100%") == set()  # les jokers sont échappés
 
 
 def test_saisie_invalide_refusee(jeu: dict[str, Any]) -> None:
     base = jeu["corps"]("Invalide", f"CININV{uuid.uuid4().hex[:6].upper()}", None)
     for variante in (
-        {"typeSalaire": "MENSUEL"},  # type sans salaire
+        {"salaire": None},  # type sans salaire
         {"dateNaissance": "2999-01-01"},  # naissance future
     ):
         reponse = jeu["client"].post("/employees", headers=jeu["entetes"], json={**base, **variante})
         assert reponse.status_code == 400, (variante, reponse.text)
-    modification = {**base, "version": jeu["avec"]["version"], "statut": "INACTIF"}  # un inactif n'a pas de chantier
-    reponse = jeu["client"].put(f"/employees/{jeu['avec']['id']}", headers=jeu["entetes"], json=modification)
-    assert reponse.status_code == 400, reponse.text
-    actif_sans_chantier = {**modification, "statut": "ACTIF", "chantierId": None}
+    actif_sans_chantier = {**base, "version": jeu["avec"]["version"], "statut": "ACTIF", "chantierId": None}
+    actif_sans_chantier["cin"] = jeu["avec"]["cin"]
     reponse = jeu["client"].put(f"/employees/{jeu['avec']['id']}", headers=jeu["entetes"], json=actif_sans_chantier)
     assert reponse.status_code == 400, reponse.text
+    assert reponse.json()["message"] == "Un employé en poste doit avoir un chantier."
 
 
 @pytest.mark.parametrize(
@@ -136,8 +139,20 @@ def test_le_type_de_salaire_se_deduit_du_montant_s_il_n_est_pas_choisi(
     jeu: dict[str, Any], salaire: int, type_attendu: str
 ) -> None:
     base = jeu["corps"]("Deduit", f"CINTYP{uuid.uuid4().hex[:6].upper()}", None)
-    reponse = jeu["client"].post("/employees", headers=jeu["entetes"], json={**base, "salaire": salaire})
-    assert reponse.status_code == 201, reponse.text
+    # Le type n'est pas demandé : il se déduit du montant à la création comme à la modification.
+    sans_type = {k: v for k, v in base.items() if k != "typeSalaire"}
+    sans_type["cin"] = f"CINSANS{uuid.uuid4().hex[:5].upper()}"
+    if salaire > 0:
+        deduit = jeu["client"].post("/employees", headers=jeu["entetes"], json={**sans_type, "salaire": salaire})
+        assert deduit.status_code == 201, deduit.text
+        assert deduit.json()["typeSalaire"] == type_attendu
+    cree = jeu["client"].post("/employees", headers=jeu["entetes"], json=base).json()
+    modification = {k: v for k, v in base.items() if k != "typeSalaire"} | {
+        "salaire": salaire,
+        "version": cree["version"],
+    }
+    reponse = jeu["client"].put(f"/employees/{cree['id']}", headers=jeu["entetes"], json=modification)
+    assert reponse.status_code == 200, reponse.text
     assert reponse.json()["typeSalaire"] == type_attendu
 
 
@@ -151,10 +166,10 @@ def test_l_utilisateur_peut_choisir_le_type_de_salaire_a_la_creation_et_a_la_mod
     assert reponse.status_code == 201, reponse.text
     cree = reponse.json()
     assert cree["typeSalaire"] == "JOURNALIER"  # le choix explicite l'emporte sur la déduction
-    modification = {**base, "version": cree["version"], "statut": "ACTIF", "salaire": 5500}
+    modification = {**base, "version": cree["version"], "statut": "ACTIF", "salaire": 5500, "typeSalaire": None}
     reponse = jeu["client"].put(f"/employees/{cree['id']}", headers=jeu["entetes"], json=modification)
     assert reponse.status_code == 200, reponse.text
-    assert reponse.json()["typeSalaire"] == "MENSUEL"  # sans choix : redéduit du montant
+    assert reponse.json()["typeSalaire"] == "MENSUEL"  # type vidé : redéduit du montant
 
 
 def test_references_inconnues_et_doublon_de_cin_refuses(jeu: dict[str, Any]) -> None:

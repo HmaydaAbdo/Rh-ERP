@@ -54,7 +54,7 @@ def test_la_base_construit_le_schema_et_les_donnees_de_reference(creer_base: Cal
     moteur = create_engine(url)
     with moteur.connect() as c:
         version = c.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert version == "0015_fonctions_fautes_frappe"
+        assert version == "0018_sortie_import_paie"
         tables = set(c.execute(text("SELECT tablename FROM pg_tables WHERE schemaname='public'")).scalars())
         assert {"employe", "paie", "heures_supp", "audit_journal", "permission", "role"} <= tables
         titulaires = c.execute(
@@ -115,8 +115,7 @@ def test_deploiement_sur_base_neuve_et_relance_sont_idempotents(
     moteur = create_engine(url)
     with moteur.connect() as connexion:
         assert (
-            connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0015_fonctions_fautes_frappe"
+            connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0018_sortie_import_paie"
         )
         assert connexion.execute(text("SELECT count(*) FROM role")).scalar_one() > 0
         assert connexion.execute(
@@ -199,8 +198,7 @@ def test_une_base_de_production_restauree_monte_a_la_derniere_revision_et_perd_l
     moteur = create_engine(url)
     with moteur.connect() as connexion:
         assert (
-            connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0015_fonctions_fautes_frappe"
+            connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0018_sortie_import_paie"
         )
         assert connexion.execute(text("SELECT to_regclass('public.flyway_schema_history')")).scalar_one() is None
         # Les rôles existants sont conservés ; seul CHARGE_RH (révision 0010) s'ajoute.
@@ -570,7 +568,7 @@ def test_la_revision_0012_ajoute_la_declaration_cnss_et_la_permission_des_docume
                 "JOIN permission p ON p.id = rp.permission_id WHERE p.code = 'DOCUMENT_ADMIN_EDITER' ORDER BY r.nom"
             )
         ).scalars()
-        assert list(titulaires) == ["CHARGE_RH", "SYSTEM_ADMIN"]
+        assert list(titulaires) == ["CHARGE_RH", "PAIE_MANAGER", "SYSTEM_ADMIN"]
         for table in ("employe", "employe_aud"):
             colonnes = set(
                 c.execute(

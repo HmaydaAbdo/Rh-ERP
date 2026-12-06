@@ -30,6 +30,9 @@ const EMPLOYE: Employee = {
   matriculeCnss: null, dateDeclarationCnss: null, civilite: null
 };
 
+/** Consulter, avec les données personnelles et la CNSS, sans la rémunération : le chargé RH (KAN-338). */
+const LECTURE = ['EMPLOYEE_READ', 'EMPLOYEE_PERSONNEL_READ', 'EMPLOYEE_CNSS_READ'];
+
 describe('EmployeeDetailComponent', () => {
   const service = { getById: vi.fn() };
   const audit = { historique: vi.fn() };
@@ -62,7 +65,7 @@ describe('EmployeeDetailComponent', () => {
 
   it('annonce le chargement avant de présenter l’identité', () => {
     const reponse = new Subject<Employee>();
-    const { fixture, page } = afficher(['EMPLOYEE_READ'], EMPLOYE, reponse);
+    const { fixture, page } = afficher(LECTURE, EMPLOYE, reponse);
     expect(page.querySelector('[role="status"]')?.textContent).toContain('Chargement');
     expect(page.textContent).not.toContain('Ali Alaoui');
 
@@ -75,7 +78,7 @@ describe('EmployeeDetailComponent', () => {
   });
 
   it('affiche une erreur de lecture avec retour et réessai', () => {
-    const { fixture, page } = afficher(['EMPLOYEE_READ'], EMPLOYE, throwError(() => new Error('indisponible')));
+    const { fixture, page } = afficher(LECTURE, EMPLOYE, throwError(() => new Error('indisponible')));
     expect(page.querySelector('[role="alert"]')?.textContent).toContain('Impossible de charger l’employé');
     expect(page.querySelector('a[href="/employees"]')).not.toBeNull();
 
@@ -89,7 +92,7 @@ describe('EmployeeDetailComponent', () => {
   });
 
   it('montre l’identité, la situation actuelle, l’ancienneté et l’âge', () => {
-    const { page } = afficher(['EMPLOYEE_READ']);
+    const { page } = afficher(LECTURE);
 
     expect(service.getById).toHaveBeenCalledWith(9);
     expect(page.querySelector('h1')?.textContent).toBe('Ali Alaoui');
@@ -98,36 +101,45 @@ describe('EmployeeDetailComponent', () => {
     expect(valeurs(page)).toEqual(['MACON', 'C196', 'Sans équipe', '5 ans et 11 mois depuis le 02/11/2020', '36 ans né le 07/03/1990', 'Non déclaré']);
   });
 
-  it('montre l’équipe, puis le salaire et le parcours à qui peut lire la paie seulement', () => {
+  it('montre l’équipe, puis le salaire et le parcours à qui peut lire la rémunération et la paie seulement', () => {
     const employe: Employee = { ...EMPLOYE, equipe: { id: 5, code: 'OP', libelle: 'Opérateurs' }, salaire: 120, typeSalaire: 'JOURNALIER' };
 
-    const sans = afficher(['EMPLOYEE_READ'], employe).page;
+    const sans = afficher(LECTURE, employe).page;
     expect(valeurs(sans)[2]).toBe('OP — Opérateurs');
     expect(valeurs(sans).some((v) => v?.includes('par jour'))).toBe(false);
     expect(sans.querySelector('app-paie-parcours')).toBeNull();
     expect(paie.parcours).not.toHaveBeenCalled();
 
     TestBed.resetTestingModule();
-    const avec = afficher(['EMPLOYEE_READ', 'PAIE_READ'], employe).page;
+    const avec = afficher([...LECTURE, 'EMPLOYEE_REMUNERATION_READ', 'PAIE_READ'], employe).page;
     expect(valeurs(avec)[3]?.replace(/\s+/g, ' ')).toBe('120 par jour');
     expect(avec.querySelector('app-paie-parcours')).not.toBeNull();
     expect(paie.parcours).toHaveBeenCalledWith(9);
   });
 
   it('signale un employé sorti', () => {
-    const { page } = afficher(['EMPLOYEE_READ'], { ...EMPLOYE, statut: 'INACTIF' });
+    const { page } = afficher(LECTURE, { ...EMPLOYE, statut: 'INACTIF' });
 
     expect(page.querySelector('stp-badge')?.textContent?.trim()).toBe('Sorti');
   });
 
-  it('propose « Modifier » seulement à qui peut écrire', () => {
-    expect(afficher(['EMPLOYEE_READ', 'EMPLOYEE_WRITE']).page.querySelector('a[href="/employees/9/edit"]')).not.toBeNull();
+  it('propose « Sortie » à un employé en poste, « Annuler la sortie » à un employé sorti, avec le droit de sortie', () => {
+    const boutons = (page: HTMLElement) => Array.from(page.querySelectorAll('button')).map((b) => b.textContent?.trim());
+    expect(boutons(afficher([...LECTURE, 'EMPLOYEE_SORTIE']).page)).toContain('Sortie');
     TestBed.resetTestingModule();
-    expect(afficher(['EMPLOYEE_READ']).page.querySelector('a[href="/employees/9/edit"]')).toBeNull();
+    expect(boutons(afficher([...LECTURE, 'EMPLOYEE_SORTIE'], { ...EMPLOYE, statut: 'INACTIF' }).page)).toContain('Annuler la sortie');
+    TestBed.resetTestingModule();
+    expect(boutons(afficher(LECTURE).page)).not.toContain('Sortie');
+  });
+
+  it('propose « Modifier » seulement à qui peut écrire', () => {
+    expect(afficher(['EMPLOYEE_READ', 'EMPLOYEE_UPDATE']).page.querySelector('a[href="/employees/9/edit"]')).not.toBeNull();
+    TestBed.resetTestingModule();
+    expect(afficher(LECTURE).page.querySelector('a[href="/employees/9/edit"]')).toBeNull();
   });
 
   it('ne propose l’historique qu’avec la permission d’audit', () => {
-    const sans = afficher(['EMPLOYEE_READ']);
+    const sans = afficher(LECTURE);
     expect(sans.page.textContent).not.toContain('Historique');
     TestBed.resetTestingModule();
 

@@ -5,6 +5,8 @@ from typing import Any
 from conftest import ADMIN, Plateforme
 from openpyxl import Workbook, load_workbook
 
+from staport.domains.employee.modele_fiches import ENTETES_IMPORT
+
 
 def _auth(connecter: Any) -> dict[str, str]:
     return {"Authorization": f"Bearer {connecter(*ADMIN)['accessToken']}"}
@@ -14,7 +16,7 @@ def _xlsx(rows: list[list[Any]]) -> bytes:
     workbook = Workbook()
     sheet = workbook.active
     assert sheet is not None
-    sheet.append(["Date d'embauche", "Nom & prénom", "CIN", "Fonction", "Chantier", "Date de naissance"])
+    sheet.append([*ENTETES_IMPORT])
     for row in rows:
         sheet.append(row)
     flux = BytesIO()
@@ -22,7 +24,7 @@ def _xlsx(rows: list[list[Any]]) -> bytes:
     return flux.getvalue()
 
 
-def test_import_employee_xlsx_est_atomique(plateforme: Plateforme, connecter: Any) -> None:
+def test_import_employee_xlsx_enregistre_les_lignes_valides(plateforme: Plateforme, connecter: Any) -> None:
     headers = _auth(connecter)
     fonction = plateforme.client.post("/functions", headers=headers, json={"libelle": "Conducteur import"}).json()
     chantier = plateforme.client.post(
@@ -31,7 +33,7 @@ def test_import_employee_xlsx_est_atomique(plateforme: Plateforme, connecter: An
         json={"code": "IMP-1", "designation": "Chantier import", "nature": "AO", "afficherSurCarte": False},
     ).json()
     assert fonction["id"] and chantier["id"]
-    valide = _xlsx([[date(2024, 1, 2), "Ali Import", "CINIMP1", "Conducteur import", "IMP-1", date(1990, 1, 2)]])
+    valide = _xlsx([[date(2024, 1, 2), "Ali Import", "CINIMP1", "Conducteur import", "IMP-1", date(1990, 1, 2), 4000]])
     resultat = plateforme.client.post(
         "/employees/import",
         headers=headers,
@@ -39,22 +41,24 @@ def test_import_employee_xlsx_est_atomique(plateforme: Plateforme, connecter: An
     )
     assert resultat.status_code == 200, resultat.text
     assert resultat.json()["crees"] == 1
-    invalide = _xlsx(
+    # KAN-331 : un CIN connu met la fiche à jour, une fonction inconnue est créée, une ligne invalide est ignorée seule.
+    melange = _xlsx(
         [
-            [date(2024, 1, 2), "Dup", "CINIMP1", "Conducteur import", "IMP-1", date(1990, 1, 2)],
-            [date(2024, 1, 2), "Erreur", "CINIMP2", "Inconnue", "IMP-1", date(1990, 1, 2)],
+            [date(2024, 1, 2), "Ali Import Modifie", "CINIMP1", "Conducteur import", "IMP-1", date(1990, 1, 2), 4000],
+            [date(2024, 1, 2), "Nouveau", "CINIMP2", "Inconnue IMP", "IMP-1", date(1990, 1, 2), 4000],
+            [date(2024, 1, 2), None, "CINIMP3", "Conducteur import", "IMP-1", date(1990, 1, 2), 4000],
         ]
     )
-    rejet = plateforme.client.post(
+    resultat = plateforme.client.post(
         "/employees/import",
         headers=headers,
-        files={
-            "file": ("employes.xlsx", invalide, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-        },
+        files={"file": ("employes.xlsx", melange, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
     )
-    assert rejet.status_code == 400, rejet.text
-    assert rejet.json()["crees"] == 0 and rejet.json()["ignores"] == 2 and rejet.json()["totalLignes"] == 2
-    assert [ligne["numeroLigne"] for ligne in rejet.json()["lignesIgnorees"]] == [2, 3]
+    assert resultat.status_code == 200, resultat.text
+    corps = resultat.json()
+    assert (corps["crees"], corps["misAJour"], corps["ignores"], corps["totalLignes"]) == (1, 1, 1, 3)
+    assert corps["fonctionsCreees"] == ["Inconnue IMP"]
+    assert [ligne["numeroLigne"] for ligne in corps["lignesIgnorees"]] == [4]
 
 
 def test_import_employee_fichier_illisible_ou_incomplet_est_un_400_avec_message(
@@ -80,21 +84,33 @@ def test_import_employee_fichier_illisible_ou_incomplet_est_un_400_avec_message(
     assert illisible.json()["message"].startswith("Fichier Excel illisible : ")
     assert incomplet.status_code == 400
     assert incomplet.json()["message"] == (
-        "Format de fichier invalide : 6 colonnes attendues (Date d'embauche, Nom & prénom, CIN, Fonction, "
-        "Chantier, Date de naissance), 3 trouvée(s)."
+        "En-têtes non conformes au modèle : colonne D « Fonction » manquante ; colonne E « Chantier » manquante ; "
+        "colonne F « Date de naissance » manquante. Téléchargez le modèle Excel et reprenez-le."
     )
 
 
-def test_modele_import_employes_a_les_six_entetes(plateforme: Plateforme, connecter: Any) -> None:
+def test_modele_import_employes_a_ses_entetes(plateforme: Plateforme, connecter: Any) -> None:
     jeton = connecter(*ADMIN)["accessToken"]
     reponse = plateforme.client.get("/employees/import/modele", headers={"Authorization": f"Bearer {jeton}"})
 
     assert reponse.status_code == 200
     assert reponse.headers["content-disposition"] == "attachment; filename=Modele_Import_Employes.xlsx"
-    feuille = load_workbook(BytesIO(reponse.content)).worksheets[0]
-    assert feuille.title == "Employés"
+    classeur = load_workbook(BytesIO(reponse.content))
+    assert classeur.sheetnames == ["Employés", "Mode d'emploi", "Listes"]
+    feuille = classeur["Employés"]
+    assert feuille.freeze_panes == "A2"
+    assert {str(v.sqref)[0] for v in feuille.data_validations.dataValidation} >= {"A", "F", "G", "H"}
     assert [[c.value for c in ligne] for ligne in feuille.iter_rows()] == [
-        ["Date d'embauche", "Nom & prénom", "CIN", "Fonction", "Chantier", "Date de naissance"]
+        [
+            "Date d'embauche",
+            "Nom & prénom",
+            "CIN",
+            "Fonction",
+            "Chantier",
+            "Date de naissance",
+            "Salaire",
+            "Type de salaire",
+        ]
     ]
 
 
@@ -115,6 +131,8 @@ def test_la_reponse_imbrique_fonction_chantier_et_equipe(plateforme: Plateforme,
         "fonctionId": fonction["id"],
         "chantierId": chantier["id"],
         "statut": "ACTIF",
+        "salaire": 4000,
+        "typeSalaire": "MENSUEL",
     }
     cree = plateforme.client.post("/employees", headers=entetes, json=corps)
     assert cree.status_code == 201, cree.text
@@ -143,8 +161,8 @@ def _sortie_attendue(identifiant: int, nom: str, cin: str, motif: str, fonction_
         "dateEmbauche": "2024-01-02",
         "ancienneteMois": 878,
         "statutActuel": "ACTIF",
-        "salaire": None,
-        "typeSalaire": None,
+        "salaire": 4000,
+        "typeSalaire": "MENSUEL",
         "fonctionId": fonction_id,
         "fonction": "Sortie fonction",
         "chantierId": None,
@@ -179,6 +197,8 @@ def test_sorties_du_mois_nomment_l_employe_et_comptent_les_motifs(plateforme: Pl
             "dateEmbauche": "2024-01-02",
             "fonctionId": fonction["id"],
             "chantierId": chantier["id"],
+            "salaire": 4000,
+            "typeSalaire": "MENSUEL",
         }
         ids.append(plateforme.client.post("/employees", headers=entetes, json=corps).json()["id"])
     with plateforme.moteur.begin() as c:
@@ -204,3 +224,12 @@ def test_sorties_du_mois_nomment_l_employe_et_comptent_les_motifs(plateforme: Pl
     }
     assert vide.json() == {"periode": "2097-04", "nombre": 0, "parMotif": {}, "sorties": []}
     assert invalide.status_code == 400
+
+
+def test_une_cellule_numerique_sous_un_ne_donne_pas_de_date() -> None:
+    """KAN-340 : 0 ou une fraction est une heure pour openpyxl, pas une date ; la ligne signale la date absente."""
+    from staport.domains.employee.service import date_cellule
+
+    assert date_cellule(0) is None
+    assert date_cellule(0.5) is None
+    assert date_cellule(45000) == date(2023, 3, 15)

@@ -31,7 +31,7 @@
           @if (employee.salaire !== null) {
             {{ employee.salaire | number: '1.0-0' }} <span class="text-muted text-xs">{{ employee.typeSalaire === 'JOURNALIER' ? '/ jour' : '/ mois' }}</span>
           } @else {
-            -
+            <stp-badge value="À compléter" severity="warning"></stp-badge>
           }
         }
         @case ('dateEmbauche') {
@@ -48,9 +48,19 @@
       @if (canWrite()) {
         <button stp-button variant="text" icon="pencil" iconOnly type="button" [attr.aria-label]="'Modifier l’employé ' + employee.nomPrenom" (click)="onEdit(employee)"></button>
       }
+      @if (peutSortir() && employee.statut === 'ACTIF') {
+        <button stp-button variant="text" icon="log-out" iconOnly type="button" [attr.aria-label]="'Sortie de l’employé ' + employee.nomPrenom" (click)="onSortie(employee)"></button>
+      }
+      @if (peutReembaucher() && employee.statut === 'INACTIF') {
+        <button stp-button variant="text" icon="user-check" iconOnly type="button" [attr.aria-label]="'Réembaucher ' + employee.nomPrenom" (click)="onReembauche(employee)"></button>
+      }
       @if (canDelete()) {
-        <button stp-button variant="danger-text" icon="trash-2" iconOnly type="button" [loading]="deletingId() === employee.id" [attr.aria-label]="'Supprimer l’employé ' + employee.nomPrenom" (click)="onDelete(employee)"></button>
+        <button stp-button variant="danger-text" icon="trash-2" iconOnly type="button" [attr.aria-label]="'Supprimer l’employé ' + employee.nomPrenom" (click)="onDelete(employee)"></button>
       }
     </ng-template>
   </app-collection-table>
 </div>
+
+<app-employee-sortie [employee]="aSortir()" [(open)]="sortieOuverte" (sorti)="fetchPage()" />
+<app-employee-reembauche [employee]="aSortir()" [(open)]="reembaucheOuverte" (reembauche)="fetchPage()" />
+<app-employee-suppression [employee]="aSortir()" [(open)]="suppressionOuverte" (supprime)="fetchPage()" (sorti)="fetchPage()" />

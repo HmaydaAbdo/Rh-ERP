@@ -328,10 +328,11 @@ def test_creation_rejette_les_references_inexistantes_avec_les_messages_du_contr
         assert reponse.json()["message"] == message
 
 
-def test_le_bulletin_cree_l_equipe_de_l_actif_fait_revenir_l_inactif_sans_depart_posterieur(
+def test_le_bulletin_cree_l_equipe_de_l_actif_et_demande_la_reembauche_de_l_inactif_paye_apres_son_dernier_mois(
     plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu, equipe: int
 ) -> None:
-    """La fiche reprend l'état du dernier bulletin : l'inactif revient, sauf si un départ est postérieur au bulletin."""
+    """La fiche reprend l'état du dernier bulletin ; un inactif payé après son dernier mois demande d'abord la
+    réembauche (KAN-329), et le bulletin d'avant un départ postérieur est son dernier salaire."""
     entetes = _entetes(connecter)
     with plateforme.moteur.begin() as c:
         c.execute(
@@ -356,10 +357,10 @@ def test_le_bulletin_cree_l_equipe_de_l_actif_fait_revenir_l_inactif_sans_depart
     )
 
     assert actif.status_code == 201, actif.text
-    assert revenu.status_code == 201, revenu.text
+    assert revenu.status_code == 428, revenu.text
     assert reste_sorti.status_code == 201, reste_sorti.text
     assert _equipe_employe(plateforme, jeu.employes[0]) == equipe
-    assert _equipe_employe(plateforme, jeu.employes[1]) == equipe
+    assert _equipe_employe(plateforme, jeu.employes[1]) is None
     assert _equipe_employe(plateforme, jeu.employes[2]) is None
 
 

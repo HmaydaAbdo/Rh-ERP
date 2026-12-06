@@ -13,7 +13,7 @@ from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Pt
 from docx.styles.style import ParagraphStyle
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 from sqlalchemy import text
 
 from staport.domains.employee.attestation import APOSTROPHE, Attestation, construire_docx
@@ -52,6 +52,8 @@ def _employe(plateforme: Plateforme, jeu: Jeu, suffixe: str, **champs: Any) -> d
         "dateEmbauche": "2024-06-01",
         "fonctionId": jeu.fonction["id"],
         "chantierId": jeu.chantier["id"],
+        "salaire": 4000,
+        "typeSalaire": "MENSUEL",
         **champs,
     }
     reponse = plateforme.client.post("/employees", headers=jeu.entetes, json=corps)
@@ -128,7 +130,9 @@ def test_une_ligne_repetee_a_l_identique_est_un_doublon_sans_effet(plateforme: P
     assert fiche["matriculeCnss"] == matricule
 
 
-def test_l_import_cnss_est_atomique_et_explique_chaque_ligne_refusee(plateforme: Plateforme, jeu: Jeu) -> None:
+def test_l_import_cnss_enregistre_les_lignes_valides_et_explique_chaque_ligne_ignoree(
+    plateforme: Plateforme, jeu: Jeu
+) -> None:
     a, b = _employe(plateforme, jeu, "C"), _employe(plateforme, jeu, "D")
     matricule = _matricule()
     contenu = _classeur(
@@ -143,14 +147,23 @@ def test_l_import_cnss_est_atomique_et_explique_chaque_ligne_refusee(plateforme:
 
     reponse = _importer(plateforme, jeu, contenu)
 
-    assert reponse.status_code == 400
+    assert reponse.status_code == 200, reponse.text
+    assert (reponse.json()["misAJour"], reponse.json()["ignores"]) == (1, 4)
     raisons = {ligne["numeroLigne"]: ligne["raison"] for ligne in reponse.json()["lignesIgnorees"]}
     assert raisons[3] == f"Matricule CNSS en doublon dans le fichier (CIN {a['cin']})"
     assert raisons[4] == "Aucun employé avec ce CIN"
     assert raisons[5].startswith("Le CIN ne contient")
     assert raisons[6] == "CIN en doublon dans le fichier"
     fiche = plateforme.client.get(f"/employees/{a['id']}", headers=jeu.entetes).json()
-    assert fiche["matriculeCnss"] is None  # rien n'est écrit
+    assert fiche["matriculeCnss"] == matricule  # la ligne valide est enregistrée, sans attendre les autres (KAN-331)
+
+
+def test_le_modele_cnss_porte_les_colonnes_attendues(plateforme: Plateforme, jeu: Jeu) -> None:
+    modele = plateforme.client.get("/employees/import/cnss/modele", headers=jeu.entetes)
+
+    assert modele.status_code == 200, modele.text
+    entete = [c.value for c in next(load_workbook(BytesIO(modele.content)).worksheets[0].iter_rows(max_row=1))]
+    assert entete == ["CIN", "Nom & prénom", "Matricule CNSS", "Date de déclaration"]
 
 
 def test_un_fichier_sans_les_colonnes_cnss_est_refuse(plateforme: Plateforme, jeu: Jeu) -> None:
@@ -181,6 +194,8 @@ def test_un_matricule_cnss_ne_peut_appartenir_qu_a_une_fiche(plateforme: Platefo
             "fonctionId": jeu.fonction["id"],
             "chantierId": jeu.chantier["id"],
             "matriculeCnss": matricule,
+            "salaire": 4000,
+            "typeSalaire": "MENSUEL",
         },
     )
     assert doublon.status_code == 409, doublon.text
@@ -318,19 +333,20 @@ def test_l_attestation_se_telecharge_et_garde_la_civilite_choisie(
             == 1
         )
 
-    # Le chargé RH ne modifie pas une fiche par l'écran Employés.
-    interdit = plateforme.client.put(f"/employees/{declare['id']}", headers=charge_rh, json={})
+    # Le chargé RH gère les fiches (KAN-338), sans voir ni changer la rémunération.
+    fiche = plateforme.client.get(f"/employees/{declare['id']}", headers=charge_rh).json()
+    assert fiche["salaire"] is None and fiche["typeSalaire"] is None
+    interdit = plateforme.client.put(
+        f"/employees/{declare['id']}", headers=charge_rh, json={"version": fiche["version"], "salaire": 9000}
+    )
     assert interdit.status_code == 403
 
 
 def test_un_employe_sorti_n_a_pas_d_attestation_de_travail(plateforme: Plateforme, jeu: Jeu) -> None:
     sorti = _employe(plateforme, jeu, "I", matriculeCnss=_matricule(), dateDeclarationCnss="2024-06-01")
-    modification = {k: sorti[k] for k in ("nomPrenom", "cin", "dateNaissance", "dateEmbauche", "version")} | {
-        "fonctionId": jeu.fonction["id"],
-        "chantierId": None,
-        "statut": "INACTIF",
-    }
-    assert plateforme.client.put(f"/employees/{sorti['id']}", headers=jeu.entetes, json=modification).status_code == 200
+    sortie = {"version": sorti["version"], "periode": date.today().strftime("%Y-%m"), "motif": "Fin de contrat"}
+    enregistree = plateforme.client.post(f"/employees/{sorti['id']}/sortie", headers=jeu.entetes, json=sortie)
+    assert enregistree.status_code == 200, enregistree.text
 
     reponse = plateforme.client.post(
         f"/employees/{sorti['id']}/attestation-travail", headers=jeu.entetes, json={"civilite": "MONSIEUR"}

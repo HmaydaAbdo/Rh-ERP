@@ -10,8 +10,8 @@ sidebar_position: 3
 
 | Endpoint | Permission requise |
 |---|---|
-| `POST /paie` | `PAIE_WRITE` **et** `EMPLOYEE_WRITE` (l'équipe choisie met aussi à jour la fiche Employé) |
-| `PUT /paie/{id}` | `PAIE_WRITE` **et** `EMPLOYEE_WRITE` (l'équipe choisie met aussi à jour la fiche Employé) |
+| `POST /paie` | `PAIE_WRITE` **et** `EMPLOYEE_UPDATE` (l'équipe choisie met aussi à jour la fiche Employé) |
+| `PUT /paie/{id}` | `PAIE_WRITE` **et** `EMPLOYEE_UPDATE` (l'équipe choisie met aussi à jour la fiche Employé) |
 | `GET /paie/{id}` | `PAIE_READ` |
 | `POST /paie/search` | `PAIE_READ` |
 | `POST /paie/options/chantiers` | `PAIE_READ` |
@@ -22,7 +22,7 @@ sidebar_position: 3
 | `POST /paie/effectifs` | `PAIE_READ` (mouvements de l'Analytique des employés, affichés seulement avec cette permission) |
 | `GET /paie/employes/{id}/parcours` | `PAIE_READ` |
 | `POST /paie/import/analyse` | `PAIE_IMPORT` **et** `PAIE_READ` (l'analyse montre les salaires des fiches) |
-| `POST /paie/import/corrections` | `PAIE_IMPORT` **et** `EMPLOYEE_WRITE` **et** `PAIE_READ` (met à jour ou crée des fiches employés) |
+| `POST /paie/import/corrections` | `PAIE_IMPORT` **et** `EMPLOYEE_UPDATE` **et** `PAIE_READ` (met à jour ou crée des fiches employés) |
 | `POST /paie/import` | `PAIE_IMPORT` |
 | `GET /paie/import/modele` | `PAIE_IMPORT` |
 | `GET /paie/periodes` | `PAIE_READ` |
@@ -43,7 +43,7 @@ sidebar_position: 3
 > Quand un mois est choisi, les menus Chantier et Équipe utilisent les endpoints Paie paginés ci-dessus (`PAIE_READ`) pour
 > respecter le périmètre des bulletins de ce mois et les chantiers choisis ; sans mois, ils interrogent les référentiels voisins.
 > La création et la modification manuelles d'un bulletin mettent aussi à jour l'équipe de la fiche Employé; elles exigent donc
-> `PAIE_WRITE` et `EMPLOYEE_WRITE`.
+> `PAIE_WRITE` et `EMPLOYEE_UPDATE`.
 
 ## Frontend
 
@@ -51,11 +51,11 @@ sidebar_position: 3
 |---|---|
 | Lien sidebar « Paie » | `PAIE_READ` (`NAV_ITEMS`, `core/navigation/nav-items.ts`) |
 | Routes `/paie`, `/paie/cartes`, `/paie/analytique` et `/paie/:id` | `authGuard` + `permissionGuard` (`PAIE_READ`) — les trois vues partagent la barre de filtres (sélecteurs visibles selon `CHANTIER_READ`, `FUNCTION_READ`, `EQUIPE_READ`) ; pour un mois choisi, les menus Chantiers/Équipes paginent via `/paie/options/chantiers` et `/paie/options/equipes` (`PAIE_READ`), et leurs options sont cherchées dans le périmètre mois/chantier ; sans mois ils utilisent les référentiels voisins. La vue Cartes appelle également `/paie/periodes/search` et `/paie/chantiers/search`, Analytique `/paie/analytique`, et la barre `/paie/periodes` pour griser les mois sans paie |
-| Routes `/paie/new` et `/paie/:id/edit` | `authGuard` + `permissionGuard` (`PAIE_WRITE` et `EMPLOYEE_WRITE`) |
-| Boutons « Nouveau bulletin » et « Modifier » (liste, détail) | `PAIE_WRITE` et `EMPLOYEE_WRITE` — `canWrite()` |
+| Routes `/paie/new` et `/paie/:id/edit` | `authGuard` + `permissionGuard` (`PAIE_WRITE` et `EMPLOYEE_UPDATE`) |
+| Boutons « Nouveau bulletin » et « Modifier » (liste, détail) | `PAIE_WRITE` et `EMPLOYEE_UPDATE` — `canWrite()` |
 | Boutons « Importer » / « Modèle Excel » | `PAIE_IMPORT` et `PAIE_READ` — `canImport()` (l'assistant commence par l'analyse) |
 | Assistant d'import : « Rouvrir le chantier » (chantier clôturé cité par le fichier) | `CHANTIER_READ` **et** `CHANTIER_WRITE` — `peutRouvrir()` ; il lit puis met à jour le chantier par `GET` / `PUT /chantiers/{id}` ; sans ces droits, l'assistant invite à corriger le fichier |
-| Assistant d'import : « Mettre à jour la fiche », « Tout mettre à jour », « Créer l'employé » | `EMPLOYEE_WRITE` — `peutCorriger()` ; sans elle, l'assistant invite à corriger le fichier |
+| Assistant d'import : « Mettre à jour la fiche », « Tout mettre à jour », « Créer l'employé » | `EMPLOYEE_UPDATE` — `peutCorriger()` ; sans elle, l'assistant invite à corriger le fichier |
 | Bouton « Exporter » (assistant d'export, Excel et PDF) | `PAIE_EXPORT` — `canExport()` ; l'assistant lit aussi `/paie/periodes`, `/paie/chantiers` et `/paie/materiel` (`PAIE_READ`) |
 | Bouton « Supprimer » (liste) | `PAIE_DELETE` — `canDelete()` |
 | Bouton de suppression en groupe sur chaque carte de la vue Cartes (mois, chantier, équipe, fonction ; pas pour « Sans équipe ») | `PAIE_PURGE` — `canPurge()` |

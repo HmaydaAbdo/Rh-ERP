@@ -30,7 +30,7 @@ describe('EntrantListComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        fournirPermissions(['EMPLOYEE_READ']).providers,
+        fournirPermissions(['ENTRANT_READ']).providers,
         EntrantEtat,
         { provide: EntrantService, useValue: service },
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: parametres.value }, queryParamMap: parametres.asObservable() } }

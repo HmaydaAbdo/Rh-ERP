@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from staport.domains.employee.droits import DroitsEmploye
 from staport.domains.mcp.outils_employe import colonnes_employes
 from staport.domains.mcp.surfaces import CATALOGUE_ERP, CLE_OPERATIONS, Colonne, avec_surface, surface
 
@@ -56,10 +57,11 @@ def test_le_resultat_garde_ses_champs_et_la_legende_vient_de_la_periode() -> Non
     assert avec_surface({"groupes": LIGNES[:2]}, "x", "T", "groupes", COLONNES) == {"groupes": LIGNES[:2]}
 
 
-def test_le_salaire_n_est_une_colonne_que_pour_qui_voit_la_paie() -> None:
-    avec = {c.cle for c in colonnes_employes(True)}
-    sans = {c.cle for c in colonnes_employes(False)}
+def test_une_colonne_n_existe_que_pour_qui_lit_son_groupe() -> None:
+    tout = DroitsEmploye.de({"EMPLOYEE_READ", "EMPLOYEE_PERSONNEL_READ", "EMPLOYEE_REMUNERATION_READ"})
+    avec = {c.cle for c in colonnes_employes(tout)}
+    sans = {c.cle for c in colonnes_employes(DroitsEmploye.de({"EMPLOYEE_READ"}))}
 
-    assert {"salaire", "typeSalaire"} <= avec
-    assert not {"salaire", "typeSalaire"} & sans
+    assert {"salaire", "typeSalaire", "dateNaissance"} <= avec
+    assert not {"salaire", "typeSalaire", "dateNaissance"} & sans
     assert sans <= avec

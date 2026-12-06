@@ -51,11 +51,14 @@ sidebar_position: 13
 | | `CHANTIER_DELETE` | Supprimer | V4 |
 | | `CHANTIER_SYNC` | Déclencher la synchronisation avec l'ERP | V4 |
 | Employé | `EMPLOYEE_READ` | Consulter | V4 |
-| | `EMPLOYEE_WRITE` | Créer, modifier | V4 |
+| | `EMPLOYEE_CREATE` · `EMPLOYEE_UPDATE` · `EMPLOYEE_SORTIE` · `EMPLOYEE_REEMBAUCHE` | Créer, modifier, sortie, réembaucher | `0016_droits_employes` (KAN-338, remplace `EMPLOYEE_WRITE`) |
+| | `EMPLOYEE_IDENTITE_WRITE` · `EMPLOYEE_EMPLOI_WRITE` · `EMPLOYEE_PERSONNEL_READ/WRITE` · `EMPLOYEE_REMUNERATION_READ/WRITE` · `EMPLOYEE_CNSS_READ/WRITE` | Lecture et écriture par groupe de champs ([droits Employé](../employee/droits.md)) | `0016_droits_employes` |
+| | `EMPLOYEE_CNSS_IMPORT` | Importer les déclarations CNSS | `0016_droits_employes` |
+| | `ENTRANT_READ` · `ENTRANT_EXPORT` · `SORTIE_READ` · `SORTIE_EXPORT` | Écrans Entrants et STC / Sortie : consulter, exporter en PDF | `0016_droits_employes` |
 | | `EMPLOYEE_DELETE` | Supprimer | V4 |
 | | `EMPLOYEE_IMPORT` | Importer depuis Excel (et télécharger le modèle) | V4 |
-| | `EMPLOYEE_EXPORT` | Générer les PDF des mouvements (sortants, entrants, entrées et sorties du mois) ; accordée à `SYSTEM_ADMIN` et aux rôles qui ont `PAIE_EXPORT` | V5 (`0005_permission_employee_export`) |
-| | `DOCUMENT_ADMIN_EDITER` | Imprimer les documents administratifs (attestation de travail) ; accordée à `SYSTEM_ADMIN` et `CHARGE_RH` | `0012_documents_administratifs` (KAN-320) |
+| | `EMPLOYEE_EXPORT` | Générer le PDF « Mouvements du mois » de l'écran Employés (les PDF des écrans Entrants et STC / Sortie ont leurs propres permissions depuis `0016`) ; accordée à `SYSTEM_ADMIN` et aux rôles qui ont `PAIE_EXPORT` | V5 (`0005_permission_employee_export`) |
+| | `DOCUMENT_ADMIN_EDITER` | Imprimer les documents administratifs (attestation de travail) ; accordée à `SYSTEM_ADMIN` et `CHARGE_RH`, puis à `PAIE_MANAGER` (`0016`) | `0012_documents_administratifs` (KAN-320) |
 | Fonction | `FUNCTION_READ` | Consulter | V4 |
 | | `FUNCTION_WRITE` | Créer, modifier | V4 |
 | | `FUNCTION_DELETE` | Supprimer | V4 |
@@ -77,7 +80,7 @@ sidebar_position: 13
 | | `ROLE_MANAGE` | Gérer les rôles et consulter le catalogue des permissions | V4 |
 | Paramètres | `PARAMETRE_READ` | Consulter les valeurs et métadonnées des paramètres de fonctionnement | V16 |
 | | `PARAMETRE_WRITE` | Modifier les valeurs des paramètres de fonctionnement | V16 |
-| Carte | `CARTE_READ` | Consulter la carte des chantiers (distincte de `CHANTIER_READ`) | V28 |
+| Carte | `CARTE_READ` | Consulter la carte des chantiers (distincte de `CHANTIER_READ`) ; ouverte à `SYSTEM_ADMIN`, `PAIE_MANAGER`, `CHARGE_RH` et `DIRECTION` (`0016`) | V28 |
 | Assistant IA | `IA_UTILISER` | Obtenir le jeton délégué de l'assistant IA et faire appeler les outils MCP en son nom ; relue à chaque appel ([ia.md](../../ia/vue-d-ensemble.md)) | V36 |
 | Audit | `AUDIT_READ` | Consulter le journal d'audit et l'historique des enregistrements (données personnelles et montants : réservée à l'administrateur à l'installation) | V12 |
 
@@ -90,11 +93,11 @@ Certains écrans appellent plusieurs domaines ; un rôle doit alors porter **tou
 | Saisir un bulletin (`PAIE_WRITE`) | `EMPLOYEE_READ`, `FUNCTION_READ`, `CHANTIER_READ`, `EQUIPE_READ` | Les sélecteurs interrogent les domaines concernés; contrat Équipe dans le [dossier Équipe](../equipe/index.md#permissions) |
 | Filtrer la liste Paie par fonction, chantier ou équipe | `FUNCTION_READ`, `CHANTIER_READ`, `EQUIPE_READ` | **Sans la permission correspondante, le sélecteur n'est pas proposé**; voir le contrat Équipe dans le [dossier Équipe](../equipe/index.md#permissions) |
 | Voir le bouton « Historique » d'un bulletin ou d'un employé | `AUDIT_READ` | Il appelle `/logs/historique/...` |
-| Saisir un employé (`EMPLOYEE_WRITE`) | `FUNCTION_READ`, `CHANTIER_READ` | Sélecteurs fonction et chantier |
+| Saisir un employé (`EMPLOYEE_CREATE`, `EMPLOYEE_UPDATE`) | `FUNCTION_READ`, `CHANTIER_READ` | Sélecteurs fonction et chantier |
 | Associer un employé à un compte (`USER_MANAGE`) | `EMPLOYEE_READ` | Sélecteur d'employé |
 | Exporter (`PAIE_EXPORT`) | `PAIE_READ` | L'assistant d'export lit les mois, chantiers et tableaux matériel (`/paie/periodes`, `/paie/chantiers`, `/paie/materiel`) |
 | Importer (Paie, Employé) | Aucune | Les référentiels sont résolus par le serveur (appels de service, pas HTTP) |
-| Importer Heures supplémentaires (`HEURES_SUP_IMPORT`) | `PAIE_READ`, `EMPLOYEE_READ`, `CHANTIER_READ` ; pour corriger/créer une fiche : `EMPLOYEE_WRITE` | Le wizard lit le mois de paie, les employés et le chantier ; la fonction vient du fichier et suit la correction de l'import Paie |
+| Importer Heures supplémentaires (`HEURES_SUP_IMPORT`) | `PAIE_READ`, `EMPLOYEE_READ`, `CHANTIER_READ` ; pour corriger/créer une fiche : `EMPLOYEE_UPDATE` | Le wizard lit le mois de paie, les employés et le chantier ; la fonction vient du fichier et suit la correction de l'import Paie |
 
 ---
 
@@ -103,9 +106,9 @@ Certains écrans appellent plusieurs domaines ; un rôle doit alors porter **tou
 | Rôle | Permissions |
 |---|---|
 | `SYSTEM_ADMIN` | Les 32 |
-| `PAIE_MANAGER` | Les 24 permissions métier (tout sauf `USER_MANAGE`, `ROLE_MANAGE`, `AUDIT_READ`, `CARTE_READ`, `IA_UTILISER`, `PAIE_RESTORE` et `PARAMETRE_*`) |
+| `PAIE_MANAGER` | Les 24 permissions métier (tout sauf `USER_MANAGE`, `ROLE_MANAGE`, `AUDIT_READ`, `CARTE_READ`, `IA_UTILISER`, `PAIE_RESTORE` et `PARAMETRE_*`) ; depuis `0016_droits_employes` : tous les droits Employés sauf `EMPLOYEE_DELETE`, plus `CARTE_READ` et `DOCUMENT_ADMIN_EDITER` |
 | `DIRECTION` (V28) | `CARTE_READ` seulement ; le Président et les directeurs |
-| `CHARGE_RH` (révision `0010_role_charge_rh`) | Consultation seule, pour le chargé RH du département RH : `EMPLOYEE_READ`, `FUNCTION_READ`, `CHANTIER_READ`, `EQUIPE_READ`, `PAIE_READ`, `HEURES_SUP_READ`, `EMPLOYEE_EXPORT`, `PAIE_EXPORT`, `ACCUEIL_READ`, `ACCUEIL_WRITE`, `IA_UTILISER`, puis `DOCUMENT_ADMIN_EDITER` (révision `0012`, impression des documents administratifs) ; aucune écriture, aucun import, aucune suppression, ni administration, audit, paramètres ou carte (décision du propriétaire, 2026-11-25). La révision crée aussi le compte `rania.atik` (Rania Atik), sans mot de passe utilisable : elle choisit le sien par « Mot de passe oublié » |
+| `CHARGE_RH` (révision `0010_role_charge_rh`) | Consultation seule, pour le chargé RH du département RH : `EMPLOYEE_READ`, `FUNCTION_READ`, `CHANTIER_READ`, `EQUIPE_READ`, `PAIE_READ`, `HEURES_SUP_READ`, `EMPLOYEE_EXPORT`, `PAIE_EXPORT`, `ACCUEIL_READ`, `ACCUEIL_WRITE`, `IA_UTILISER`, puis `DOCUMENT_ADMIN_EDITER` (révision `0012`, impression des documents administratifs) ; aucune écriture, aucun import, aucune suppression, ni administration, audit, paramètres ou carte (décision du propriétaire, 2026-11-25). Depuis `0016_droits_employes` (2026-12-04, KAN-338) : la gestion des fiches Employés sans suppression ni rémunération, Entrants et STC / Sortie, et `CARTE_READ`. La révision crée aussi le compte `rania.atik` (Rania Atik), sans mot de passe utilisable : elle choisit le sien par « Mot de passe oublié » |
 
 D'autres rôles se créent depuis l'écran **Rôles** (`/admin/roles`), sans toucher au code.
 
@@ -129,10 +132,11 @@ dans ce test, dans ce tableau et dans le fichier du domaine.
 | Carte | `GET /chantiers/carte` | `CARTE_READ` |
 | Équipe | `POST /equipes/import` · `GET /equipes/import/modele` | `EQUIPE_IMPORT` |
 | | Voir les autres routes dans le [dossier Équipe](../equipe/index.md#permissions) | `EQUIPE_READ` · `EQUIPE_WRITE` · `EQUIPE_DELETE` |
-| Employé | `POST /employees` · `PUT /employees/{id}` | `EMPLOYEE_WRITE` |
+| Employé | `POST /employees` · `PUT /employees/{id}` | `EMPLOYEE_CREATE` / `EMPLOYEE_UPDATE` et l'écriture de chaque groupe ([droits Employé](../employee/droits.md)) |
 | | `GET /employees/{id}` · `POST /employees/search` | `EMPLOYEE_READ` |
 | | `DELETE /employees/{id}` | `EMPLOYEE_DELETE` |
-| | `POST /employees/import` · `GET /employees/import/modele` | `EMPLOYEE_IMPORT` |
+| | `POST /employees/import` | `EMPLOYEE_IMPORT` et les écritures de la création ; `POST /employees/import/cnss` : `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` |
+| | `GET /employees/import/modele` | `EMPLOYEE_IMPORT` |
 | Paie | `POST /paie` · `PUT /paie/{id}` | `PAIE_WRITE` |
 | | `GET /paie/{id}` · `POST /paie/search` · `GET /paie/periodes` · `GET /paie/chantiers` · `GET /paie/materiel` | `PAIE_READ` |
 | | `DELETE /paie/{id}` | `PAIE_DELETE` |

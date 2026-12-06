@@ -7,7 +7,7 @@ export const ENTRANT_ROUTES: Routes = [
   {
     path: '',
     canActivate: [permissionGuard],
-    data: { permission: 'EMPLOYEE_READ' },
+    data: { permission: 'ENTRANT_READ' },
     loadComponent: () => import('./vues/entrant-vues.component').then((m) => m.EntrantVuesComponent),
     children: [
       { path: '', loadComponent: () => import('./list/entrant-list.component').then((m) => m.EntrantListComponent) },

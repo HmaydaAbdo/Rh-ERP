@@ -53,6 +53,7 @@ def test_le_salaire_d_une_fiche_employe_est_arrondi() -> None:
             "fonctionId": 1,
             "chantierId": 1,
             "salaire": 4500.555,
+            "typeSalaire": "MENSUEL",
         }
     )
     assert employe.salaire == Decimal("4501")

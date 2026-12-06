@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
-import { NotificationService } from '../../../shared/ui/feedback/feedback.service';
+import { ConfirmDialogService, NotificationService } from '../../../shared/ui/feedback/feedback.service';
 import { fournirSignalForms } from '../../../shared/forms/signal-forms.config';
 import { ChantierReferenceService } from '../../../shared/reference-data/chantier-reference.service';
 import { FunctionReferenceService } from '../../../shared/reference-data/function-reference.service';
@@ -43,9 +43,25 @@ const EMPLOYE: Employee = {
   matriculeCnss: null, dateDeclarationCnss: null, civilite: null
 };
 
+/** Le chargé RH : toute la gestion des fiches, sans la Rémunération (KAN-338). */
+const GESTION_SANS_REMUNERATION = [
+  'EMPLOYEE_READ',
+  'EMPLOYEE_CREATE',
+  'EMPLOYEE_UPDATE',
+  'EMPLOYEE_IDENTITE_WRITE',
+  'EMPLOYEE_EMPLOI_WRITE',
+  'EMPLOYEE_PERSONNEL_READ',
+  'EMPLOYEE_PERSONNEL_WRITE',
+  'EMPLOYEE_CNSS_READ',
+  'EMPLOYEE_CNSS_WRITE'
+];
+const TOUT = [...GESTION_SANS_REMUNERATION, 'EMPLOYEE_REMUNERATION_READ', 'EMPLOYEE_REMUNERATION_WRITE'];
+
 describe('EmployeeFormComponent', () => {
   let fixture: ComponentFixture<EmployeeFormComponent>;
-  let service: { getById: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
+  let service: {
+    getById: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; search: ReturnType<typeof vi.fn>;
+  };
   let navigation: ReturnType<typeof vi.spyOn>;
   const racine = () => fixture.nativeElement as HTMLElement;
   const erreurs = () => Array.from(racine().querySelectorAll('[role="alert"]')).map((e) => e.textContent);
@@ -57,11 +73,12 @@ describe('EmployeeFormComponent', () => {
     fixture.detectChanges();
   }
 
-  async function afficher(id?: string, permissions: string[] = ['EMPLOYEE_WRITE'], reponse = of(EMPLOYE)): Promise<void> {
+  async function afficher(id?: string, permissions: string[] = TOUT, reponse = of(EMPLOYE)): Promise<void> {
     service = {
       getById: vi.fn().mockReturnValue(reponse),
       create: vi.fn().mockReturnValue(of({ id: 15 })),
-      update: vi.fn().mockReturnValue(of({ id: 9 }))
+      update: vi.fn().mockReturnValue(of({ id: 9 })),
+      search: vi.fn().mockReturnValue(of({ content: [] }))
     };
     TestBed.configureTestingModule({
       providers: [
@@ -80,7 +97,7 @@ describe('EmployeeFormComponent', () => {
         } },
         { provide: EmployeeService, useValue: service },
         { provide: FunctionReferenceService, useValue: referentiel(FONCTIONS) },
-        { provide: ChantierReferenceService, useValue: referentiel(CHANTIERS) }
+        { provide: ChantierReferenceService, useValue: { ...referentiel(CHANTIERS), avecClotures: referentiel(CHANTIERS) } }
       ]
     });
     navigation = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -89,7 +106,17 @@ describe('EmployeeFormComponent', () => {
   }
 
   async function envoyer(): Promise<void> {
-    soumettre(racine());
+    if (fixture.componentInstance['form']().valid()) {
+      void fixture.componentInstance['enregistrer']();
+    } else {
+      soumettre(racine());
+    }
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const confirmation = TestBed.inject(ConfirmDialogService).request();
+      const enregistre = service.create.mock.calls.length > 0 || service.update.mock.calls.length > 0;
+      expect(confirmation !== null || enregistre || erreurs().length > 0).toBe(true);
+    });
     await stabiliser();
   }
 
@@ -100,6 +127,7 @@ describe('EmployeeFormComponent', () => {
     saisir(racine(), 'input#dateEmbauche', '2018-05-14');
     formulaire().fonctionId().value.set(3);
     formulaire().chantierId().value.set(4);
+    formulaire().salaire().value.set(5500);
     await stabiliser();
   }
 
@@ -129,6 +157,17 @@ describe('EmployeeFormComponent', () => {
         'Le chantier est obligatoire.'
       ]);
       expect(document.activeElement?.id).toBe('nomPrenom');
+    });
+
+    it('crée sans salaire même avec le droit sur la rémunération : il sera complété ensuite', async () => {
+      await afficher();
+      await remplir();
+      formulaire().salaire().value.set(null);
+      await stabiliser(); // le type proposé suit le salaire effacé
+
+      await envoyer();
+
+      expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ salaire: null, typeSalaire: null }));
     });
 
     it('limite le nom à 150 caractères et le CIN à 30', async () => {
@@ -189,8 +228,8 @@ describe('EmployeeFormComponent', () => {
         fonctionId: 3,
         chantierId: 4,
         equipeId: null,
-        salaire: null,
-        typeSalaire: null,
+        salaire: 5500,
+        typeSalaire: 'MENSUEL',
         matriculeCnss: null, dateDeclarationCnss: null, civilite: null
       });
       expect(TestBed.inject(NotificationService).notifications()[0].summary).toBe('Employé créé');
@@ -228,20 +267,137 @@ describe('EmployeeFormComponent', () => {
     });
   });
 
-  describe('équipe et salaire', () => {
-    it('ne propose le salaire qu’à qui peut lire la paie', async () => {
+  describe('règles de l’embauche', () => {
+    const confirmation = () => TestBed.inject(ConfirmDialogService);
+
+    it('refuse une date d’embauche future et un employé de moins de 15 ans', async () => {
       await afficher();
+      await remplir();
+      const demain = new Date();
+      demain.setDate(demain.getDate() + 1);
+      formulaire().dateEmbauche().value.set(demain);
+      await envoyer();
+      expect(erreurs()).toContain('La date d’embauche ne peut pas être future.');
+
+      formulaire().dateEmbauche().value.set(new Date(2018, 4, 14));
+      formulaire().dateNaissance().value.set(new Date(2003, 4, 15));
+      await envoyer();
+      expect(erreurs()).toContain('L’employé doit avoir au moins 15 ans à la date d’embauche.');
+      expect(service.create).not.toHaveBeenCalled();
+    });
+
+    it('demande confirmation pour un mineur puis la transmet à l’API', async () => {
+      await afficher();
+      await remplir();
+      formulaire().dateNaissance().value.set(new Date(2001, 0, 1));
+
+      await envoyer();
+      expect(confirmation().request()?.header).toBe('Embauche d’un mineur');
+      expect(service.create).not.toHaveBeenCalled();
+
+      confirmation().accept();
+      // La suite de la soumission s'enchaîne en promesses natives, que whenStable ne suit pas.
+      await new Promise((suite) => setTimeout(suite));
+      await stabiliser();
+      expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ confirmerMineur: true }));
+    });
+
+    it('n’envoie rien quand la confirmation est refusée', async () => {
+      await afficher();
+      await remplir();
+      formulaire().dateNaissance().value.set(new Date(2001, 0, 1));
+      await envoyer();
+
+      confirmation().reject();
+      await stabiliser();
+
+      expect(service.create).not.toHaveBeenCalled();
+    });
+
+    it('applique l’âge minimum à une date de naissance changée sur une fiche existante', async () => {
+      await afficher('9');
+      formulaire().dateNaissance().value.set(new Date(2015, 0, 1));
+
+      await envoyer();
+
+      expect(erreurs()).toContain('L’employé doit avoir au moins 15 ans à la date d’embauche.');
+      expect(service.update).not.toHaveBeenCalled();
+    });
+
+    it('demande à réactiver un chantier clôturé choisi sur une fiche existante', async () => {
+      await afficher('9', [...TOUT, 'CHANTIER_WRITE']);
+      vi.spyOn(TestBed.inject(ChantierReferenceService), 'fetchById').mockReturnValue(of({ id: 4, code: 'C168', actif: false }) as never);
+      formulaire().chantierId().value.set(4);
+
+      await envoyer();
+      expect(confirmation().request()?.header).toBe('Chantier clôturé');
+
+      confirmation().accept();
+      await new Promise((suite) => setTimeout(suite));
+      await stabiliser();
+      expect(service.update).toHaveBeenCalledWith(9, expect.objectContaining({ chantierId: 4, reactiverChantier: true }));
+    });
+
+    it('interdit la création sans les droits d’embauche', async () => {
+      await afficher(undefined, ['EMPLOYEE_READ', 'EMPLOYEE_CREATE']);
+
+      expect(racine().textContent).toContain('demande le droit de créer et de modifier l’identité');
+      expect((racine().querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
+    });
+  });
+
+  describe('équipe et salaire', () => {
+    it('verrouille le salaire d’une fiche existante sans le droit de modifier la rémunération', async () => {
+      await afficher('7', [...GESTION_SANS_REMUNERATION, 'EMPLOYEE_REMUNERATION_READ']);
+
+      expect(formulaire().salaire().disabled()).toBe(true);
+      expect(formulaire().typeSalaire().disabled()).toBe(true);
+      expect(racine().textContent).toContain('Changer le salaire demande le droit de modifier la rémunération.');
+    });
+
+    it('grise les groupes non modifiables et ne les envoie pas', async () => {
+      await afficher('9', ['EMPLOYEE_READ', 'EMPLOYEE_UPDATE', 'EMPLOYEE_IDENTITE_WRITE', 'EMPLOYEE_PERSONNEL_READ']);
+
+      expect(formulaire().dateEmbauche().disabled()).toBe(true);
+      expect(formulaire().dateNaissance().disabled()).toBe(true);
+      expect(racine().querySelector('#salaire')).toBeNull();
+      expect(racine().querySelector('#matriculeCnss')).toBeNull();
+      formulaire().nomPrenom().value.set('Ali Alaoui Corrigé');
+      await envoyer();
+
+      expect(service.update).toHaveBeenCalledWith(9, { version: 0, nomPrenom: 'Ali Alaoui Corrigé', cin: 'AB123', civilite: null });
+    });
+
+    it('signale au gestionnaire de paie une fiche dont le salaire est à compléter', async () => {
+      await afficher('9');
+
+      expect(racine().textContent).toContain('Salaire à compléter');
+    });
+
+    it('laisse modifier le salaire avec le droit de modifier la rémunération', async () => {
+      await afficher('7', TOUT);
+
+      expect(formulaire().salaire().disabled()).toBe(false);
+      expect(formulaire().typeSalaire().disabled()).toBe(false);
+    });
+
+    it('crée sans salaire pour qui ne modifie pas la rémunération : la paie le complétera', async () => {
+      await afficher(undefined, GESTION_SANS_REMUNERATION);
       expect(racine().querySelector('#equipeId')).not.toBeNull();
       expect(racine().querySelector('#salaire')).toBeNull();
+      expect(racine().textContent).toContain('Le salaire sera complété par le gestionnaire de paie.');
+      await remplir();
+      await envoyer();
+      expect(service.create).toHaveBeenCalledWith(expect.not.objectContaining({ salaire: expect.anything() }));
 
       TestBed.resetTestingModule();
-      await afficher(undefined, ['EMPLOYEE_WRITE', 'PAIE_READ']);
+      await afficher(undefined, TOUT);
       expect(racine().querySelector('#salaire')).not.toBeNull();
       expect(racine().querySelector('#typeSalaire')).not.toBeNull();
     });
 
     it('propose le type d’après le salaire, que l’utilisateur peut modifier, puis envoie l’équipe, le salaire et le type', async () => {
-      await afficher(undefined, ['EMPLOYEE_WRITE', 'PAIE_READ']);
+      await afficher(undefined, TOUT);
       await remplir();
       formulaire().salaire().value.set(120);
 
@@ -259,9 +415,19 @@ describe('EmployeeFormComponent', () => {
   });
 
   describe('modification', () => {
+    it('refuse d’effacer un salaire saisi', async () => {
+      await afficher('9', TOUT, of({ ...EMPLOYE, salaire: 5500, typeSalaire: 'MENSUEL' as const }));
+      formulaire().salaire().value.set(null);
+      await stabiliser();
+      await envoyer();
+
+      expect(erreurs()).toContain('Un salaire saisi ne peut pas être effacé.');
+      expect(service.update).not.toHaveBeenCalled();
+    });
+
     it('attend la fiche avant de proposer le formulaire de modification', async () => {
       const reponse = new Subject<Employee>();
-      await afficher('9', ['EMPLOYEE_WRITE'], reponse);
+      await afficher('9', GESTION_SANS_REMUNERATION, reponse);
       expect(racine().querySelector('form')).toBeNull();
       expect(racine().querySelector('[role="status"]')?.textContent).toContain('Chargement');
 
@@ -274,7 +440,7 @@ describe('EmployeeFormComponent', () => {
     });
 
     it('annonce l’échec de lecture, interdit une saisie vide et permet de réessayer', async () => {
-      await afficher('9', ['EMPLOYEE_WRITE'], throwError(() => new Error('indisponible')));
+      await afficher('9', GESTION_SANS_REMUNERATION, throwError(() => new Error('indisponible')));
       expect(racine().querySelector('form')).toBeNull();
       expect(racine().querySelector('[role="alert"]')?.textContent).toContain('Impossible de charger l’employé');
 
@@ -287,7 +453,7 @@ describe('EmployeeFormComponent', () => {
       expect(service.update).not.toHaveBeenCalled();
     });
 
-    it('charge l’employé de l’adresse dans tous les champs, y compris le statut', async () => {
+    it('charge l’employé de l’adresse dans tous les champs', async () => {
       await afficher('9');
 
       expect(service.getById).toHaveBeenCalledWith(9);
@@ -297,33 +463,73 @@ describe('EmployeeFormComponent', () => {
       expect((racine().querySelector('input#dateEmbauche') as HTMLInputElement).value).toBe('2020-11-02');
       expect((racine().querySelector('input#fonctionId') as HTMLInputElement).value).toBe('MACON');
       expect((racine().querySelector('input#chantierId') as HTMLInputElement).value).toBe('C196 · Marrakech');
-      expect((racine().querySelector('input#statut') as HTMLInputElement).value).toBe('En poste');
       expect(formulaire()().dirty()).toBe(false);
     });
 
-    it('enregistre les changements avec le statut', async () => {
+    it('montre le titulaire d’un CIN déjà pris au lieu de demander une confirmation', async () => {
       await afficher('9');
+      service.search.mockReturnValue(of({ content: [{ ...EMPLOYE, id: 12, nomPrenom: 'Sara Idrissi', cin: 'AB999', statut: 'INACTIF' }] }));
       saisir(racine(), '#cin', 'AB999');
-      formulaire().statut().value.set('INACTIF');
-      await stabiliser();
-      expect(racine().querySelector('#chantierId')).toBeNull();
-      expect(racine().querySelector('#equipeId')).toBeNull();
 
       await envoyer();
+      await new Promise((suite) => setTimeout(suite));
+      await stabiliser();
+
+      expect(racine().textContent).toContain('Le CIN AB999 appartient déjà à Sara Idrissi (Sorti).');
+      expect(TestBed.inject(ConfirmDialogService).request()).toBeFalsy();
+      expect(service.update).not.toHaveBeenCalled();
+    });
+
+    it('demande confirmation avant d’effacer un matricule CNSS enregistré', async () => {
+      await afficher('9', [...TOUT, 'EMPLOYEE_CNSS_READ', 'EMPLOYEE_CNSS_WRITE'], of({ ...EMPLOYE, matriculeCnss: '123456' }));
+      formulaire().matriculeCnss().value.set('');
+
+      await envoyer();
+      await new Promise((suite) => setTimeout(suite));
+
+      expect(TestBed.inject(ConfirmDialogService).request()?.header).toBe('Matricule CNSS');
+      expect(service.update).not.toHaveBeenCalled();
+    });
+
+    it('montre le titulaire d’un matricule CNSS déjà pris au lieu de demander une confirmation', async () => {
+      await afficher('9', [...TOUT, 'EMPLOYEE_CNSS_READ', 'EMPLOYEE_CNSS_WRITE'], of({ ...EMPLOYE, matriculeCnss: '123456' }));
+      service.search.mockReturnValue(of({ content: [{ ...EMPLOYE, id: 12, nomPrenom: 'Sara Idrissi', matriculeCnss: '654321' }] }));
+      formulaire().matriculeCnss().value.set('654321');
+
+      await envoyer();
+      await new Promise((suite) => setTimeout(suite));
+      await stabiliser();
+
+      expect(racine().textContent).toContain('Le matricule CNSS 654321 appartient déjà à Sara Idrissi');
+      expect(TestBed.inject(ConfirmDialogService).request()).toBeFalsy();
+      expect(service.update).not.toHaveBeenCalled();
+    });
+
+    it('enregistre les changements sans le statut, qui suit l’action Sortie', async () => {
+      await afficher('9');
+      expect(racine().querySelector('#statut')).toBeNull();
+      saisir(racine(), '#cin', 'AB999');
+
+      await envoyer();
+      await new Promise((suite) => setTimeout(suite));
+      expect(TestBed.inject(ConfirmDialogService).request()?.header).toBe('Changement de CIN');
+      TestBed.inject(ConfirmDialogService).accept();
+      await new Promise((suite) => setTimeout(suite));
+      await stabiliser();
 
       expect(service.update).toHaveBeenCalledWith(9, {
+        confirmerCin: true,
         version: 0,
         nomPrenom: 'Ali Alaoui',
         cin: 'AB999',
         dateNaissance: '1990-03-07',
         dateEmbauche: '2020-11-02',
         fonctionId: 1,
-        chantierId: null,
+        chantierId: 2,
         equipeId: null,
         salaire: null,
         typeSalaire: null,
-        matriculeCnss: null, dateDeclarationCnss: null, civilite: null,
-        statut: 'INACTIF'
+        matriculeCnss: null, dateDeclarationCnss: null, civilite: null
       });
       expect(TestBed.inject(NotificationService).notifications()[0].summary).toBe('Employé modifié');
       expect(navigation).toHaveBeenCalledWith(['/employees', 9]);

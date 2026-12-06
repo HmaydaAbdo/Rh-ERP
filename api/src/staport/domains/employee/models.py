@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 
-from sqlalchemy import BigInteger, Date, ForeignKey, Identity, Integer, Numeric, String
+from sqlalchemy import BigInteger, Boolean, Date, ForeignKey, Identity, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from staport.platform.base_de_donnees import Base, version_suivante
@@ -70,3 +70,9 @@ class EmployeeSortie(Base):
     employee_id: Mapped[int] = mapped_column(ForeignKey("employe.id"), nullable=False)
     periode: Mapped[int] = mapped_column(Integer, nullable=False)
     motif: Mapped[str] = mapped_column(String(255), nullable=False)
+    # Période close par la sortie (révision 0017) : vides pour les départs plus anciens dont on ne les connaît pas.
+    date_embauche: Mapped[date | None] = mapped_column(Date)
+    chantier_id: Mapped[int | None] = mapped_column(ForeignKey("chantier.id", ondelete="SET NULL"))
+    equipe_id: Mapped[int | None] = mapped_column(ForeignKey("equipe.id", ondelete="SET NULL"))
+    # Départ enregistré par un import de paie (révision 0018) : la suppression du mois l'efface avec lui (KAN-340).
+    import_paie: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")

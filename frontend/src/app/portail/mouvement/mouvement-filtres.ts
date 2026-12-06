@@ -24,7 +24,7 @@ export function lireMouvementFiltres(params: ParamMap, periodeParDefaut: string)
   const periode = params.get('periode') ?? '';
   return {
     periode: PERIODE.test(periode) ? periode : periodeParDefaut,
-    employes: { ...lireFiltres(params), statut: null },
+    employes: { ...lireFiltres(params), statut: null, salaireACompleter: false },
     valeurs: (params.get('valeurs') ?? '')
       .split(',')
       .map((valeur) => valeur.trim())
@@ -35,7 +35,7 @@ export function lireMouvementFiltres(params: ParamMap, periodeParDefaut: string)
 /** Les filtres sous forme de paramètres d'URL : `null` retire un paramètre vide de l'URL. */
 export function versParametresMouvement(filtres: MouvementFiltres): Params {
   return {
-    ...versParametres({ ...filtres.employes, statut: null }),
+    ...versParametres({ ...filtres.employes, statut: null, salaireACompleter: false }),
     periode: filtres.periode,
     valeurs: filtres.valeurs.length > 0 ? filtres.valeurs.join(',') : null
   };
@@ -43,7 +43,7 @@ export function versParametresMouvement(filtres: MouvementFiltres): Params {
 
 /** Le corps envoyé à l'API, pour la liste comme pour le PDF : ce que l'écran montre est ce que le PDF contient. */
 export function versRequete(filtres: MouvementFiltres, cle: 'motifs' | 'types'): MouvementRequete {
-  return { periode: filtres.periode, ...versCriteres({ ...filtres.employes, statut: null }), ...(filtres.valeurs.length > 0 ? { [cle]: filtres.valeurs } : {}) };
+  return { periode: filtres.periode, ...versCriteres({ ...filtres.employes, statut: null, salaireACompleter: false }), ...(filtres.valeurs.length > 0 ? { [cle]: filtres.valeurs } : {}) };
 }
 
 /** Mois courant au format `aaaa-MM`, celui de l'API : le mois affiché par défaut. */

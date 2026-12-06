@@ -480,11 +480,14 @@ class PaieImportDepart(ModeleApi):
 
 
 class PaieImportRetour(ModeleApi):
-    """Un employé inactif présent dans le fichier : l'import le repasse ACTIF."""
+    """Un employé sorti présent dans le fichier pour un mois postérieur à sa sortie : l'import le réembauche, avec la
+    nouvelle date d'embauche confirmée à l'étape « Retours » (proposée au 1er du mois importé, KAN-329)."""
 
     employe_id: int
     cin: str
     nom_prenom: str
+    periode_sortie: PeriodePaie | None = None
+    date_embauche_proposee: date | None = None
 
 
 class PaieImportDecisionEquipe(ModeleApi):
@@ -506,10 +509,19 @@ class PaieImportDepartConfirme(ModeleApi):
     sans_motif: bool = False
 
 
+class PaieImportRetourConfirme(ModeleApi):
+    """Un retour confirmé : la nouvelle date d'embauche (après la sortie, au plus tard dans le mois importé)."""
+
+    employe_id: int
+    date_embauche: date
+
+
 class PaieImportDeparts(ModeleApi):
-    """Les départs confirmés à l'import : un départ proposé par l'analyse et absent d'ici n'est pas enregistré."""
+    """Les départs et les retours confirmés à l'import : un départ proposé par l'analyse et absent d'ici n'est pas
+    enregistré ; un retour non confirmé refuse l'import (sa ligne est à retirer du fichier)."""
 
     departs: list[PaieImportDepartConfirme] = Field(default_factory=lambda: [])
+    retours: list[PaieImportRetourConfirme] = Field(default_factory=lambda: [])
 
 
 class PaieImportChantierCloture(ModeleApi):

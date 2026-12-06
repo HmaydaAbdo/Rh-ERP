@@ -67,7 +67,7 @@ def _entrant(nom: str, chantier: str, **champs: Any) -> EmployeeEntrantReponse:
     return EmployeeEntrantReponse.model_validate(base | champs)
 
 
-def _mouvements(avec_paie: bool = True, comparable: bool = True) -> Mouvements:
+def _mouvements(avec_montants: bool = True, comparable: bool = True) -> Mouvements:
     sortants = [
         _sortie("<script>alert(1)</script>", "C108"),
         _sortie("Zoe Sans", None, motif="ABANDON", derniere_paie=None, montant_dernier_bulletin=None),
@@ -89,7 +89,7 @@ def _mouvements(avec_paie: bool = True, comparable: bool = True) -> Mouvements:
         ),
         effectif=120,
         filtres=[("Mois", "2026-03"), ("Nom", "a")],
-        avec_paie=avec_paie,
+        avec_montants=avec_montants,
     )
 
 
@@ -139,11 +139,12 @@ def test_les_lignes_se_trient_par_ordre_alphabetique_et_non_par_chantier() -> No
     assert [e.nom_prenom for e in entrants] == ["Adam", "Mia", "Zoe"]
 
 
-def test_le_pdf_masque_les_montants_sans_droit_de_paie() -> None:
-    html = mouvements_pdf.construire_html(_mouvements(avec_paie=False), MAINTENANT)
+def test_le_pdf_masque_les_montants_sans_la_remuneration() -> None:
+    html = mouvements_pdf.construire_html(_mouvements(avec_montants=False), MAINTENANT)
 
-    for interdit in ("Montant (DH)", "Masse entrante", "Masse sortante", "Observation", "Jours"):
+    for interdit in ("Montant (DH)", "Masse entrante", "Masse sortante"):
         assert interdit not in html, interdit
+    assert "Jours" in html and "Observation" in html, "données de présence, visibles de tous"
 
 
 def test_le_pdf_explique_des_entrants_indisponibles_et_un_perimetre_vide() -> None:
@@ -159,7 +160,7 @@ def test_le_pdf_explique_des_entrants_indisponibles_et_un_perimetre_vide() -> No
         ),
         effectif=None,
         filtres=[],
-        avec_paie=True,
+        avec_montants=True,
     )
     html = mouvements_pdf.construire_html(vide, MAINTENANT)
     assert "Entrants — mars 2026" in html and "Aucun mouvement pour ce périmètre." in html
@@ -266,7 +267,9 @@ def test_l_export_pdf_exige_le_droit_dedie_et_taise_la_paie_sans_paie_read(
     refuse = {"Authorization": f"Bearer {connecter('sans-export-mv', mdp)['accessToken']}"}
     assert plateforme.client.post("/employees/mouvements-mois/pdf", headers=refuse, json=corps).status_code == 403
 
-    _id, mdp = creer_utilisateur(roles=("SYSTEM_ADMIN",), refusees=("PAIE_READ",), username="sans-paie-export-mv")
+    _id, mdp = creer_utilisateur(
+        roles=("SYSTEM_ADMIN",), refusees=("EMPLOYEE_REMUNERATION_READ",), username="sans-paie-export-mv"
+    )
     sans_paie = {"Authorization": f"Bearer {connecter('sans-paie-export-mv', mdp)['accessToken']}"}
     reponse = plateforme.client.post("/employees/mouvements-mois/pdf", headers=sans_paie, json=corps)
     assert reponse.status_code == 200, reponse.text

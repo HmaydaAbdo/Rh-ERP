@@ -58,7 +58,7 @@ describe('PaieActionsComponent', () => {
         expect(boutons()).not.toContain('Nouveau bulletin');
 
         fixture.destroy();
-        await creer(['PAIE_EXPORT', 'PAIE_IMPORT', 'PAIE_READ', 'PAIE_WRITE', 'EMPLOYEE_WRITE']);
+        await creer(['PAIE_EXPORT', 'PAIE_IMPORT', 'PAIE_READ', 'PAIE_WRITE', 'EMPLOYEE_UPDATE']);
         const libelles = boutons();
         expect(libelles).toContain('Exporter');
         expect(libelles).toContain('Importer');
@@ -66,7 +66,7 @@ describe('PaieActionsComponent', () => {
     });
 
     it('dans la conversation, « Nouveau bulletin » demande le formulaire en fenêtre au lieu de naviguer (KAN-310)', async () => {
-        await creer(['PAIE_EXPORT', 'PAIE_IMPORT', 'PAIE_READ', 'PAIE_WRITE', 'EMPLOYEE_WRITE']);
+        await creer(['PAIE_EXPORT', 'PAIE_IMPORT', 'PAIE_READ', 'PAIE_WRITE', 'EMPLOYEE_UPDATE']);
         fixture.componentRef.setInput('integree', true);
         fixture.detectChanges();
 

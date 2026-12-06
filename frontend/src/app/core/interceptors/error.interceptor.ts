@@ -10,6 +10,9 @@ interface ApiErrorResponse {
 
 /** La restauration de session au démarrage est silencieuse : un visiteur sans session n'a pas à voir « Erreur ». */
 const APPELS_SILENCIEUX = ['auth/refresh'];
+/** HTTP 428 : une étape manque (par exemple réembaucher avant un bulletin) et l'écran la propose sur place ; ce n'est pas une
+ * erreur à afficher (conventions/frontend.md, « L'action se termine là où elle commence »). */
+const ETAPE_A_PROPOSER = 428;
 
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const notifications = inject(NotificationService);
@@ -17,7 +20,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (silencieux) {
+      if (silencieux || error.status === ETAPE_A_PROPOSER) {
         return throwError(() => error);
       }
 

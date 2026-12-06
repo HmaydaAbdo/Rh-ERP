@@ -20,7 +20,7 @@ const PRETE: PaieImportAnalyse = {
     { employeId: 1, cin: 'AB1', nomPrenom: 'ALI', motif: 'STC' },
     { employeId: 2, cin: 'CD2', nomPrenom: 'OMAR', motif: null }
   ],
-  retours: [{ employeId: 3, cin: 'EF3', nomPrenom: 'ZAHRA' }],
+  retours: [{ employeId: 3, cin: 'EF3', nomPrenom: 'ZAHRA', periodeSortie: '2026-06', dateEmbaucheProposee: '2026-10-01' }],
   controlesPeriode: [],
   blocagesPeriode: [],
   pret: true
@@ -42,7 +42,7 @@ describe('PaieImportStore', () => {
     service = { analyserImport: vi.fn(), corrigerImport: vi.fn(), importer: vi.fn() };
     chantiers = { getById: vi.fn(), changerStatut: vi.fn() };
     TestBed.configureTestingModule({
-      providers: [PaieImportStore, fournirPermissions(['PAIE_IMPORT', 'PAIE_READ', 'EMPLOYEE_WRITE', 'CHANTIER_READ', 'CHANTIER_WRITE']).providers,
+      providers: [PaieImportStore, fournirPermissions(['PAIE_IMPORT', 'PAIE_READ', 'EMPLOYEE_UPDATE', 'CHANTIER_READ', 'CHANTIER_WRITE']).providers,
         { provide: PaieService, useValue: service }, { provide: ChantierService, useValue: chantiers }]
     });
     store = TestBed.inject(PaieImportStore);
@@ -150,7 +150,7 @@ describe('PaieImportStore', () => {
 
     store.importer(() => undefined);
 
-    expect(service.importer).toHaveBeenCalledWith(fichier, '2026-10', [{ employeId: 1, motif: 'STC', sansMotif: false }], false, [], true);
+    expect(service.importer).toHaveBeenCalledWith(fichier, '2026-10', [{ employeId: 1, motif: 'STC', sansMotif: false }], false, [], true, [{ employeId: 3, dateEmbauche: '2026-10-01' }]);
   });
 
   it('confirme sans motif un départ déduit de l’absence, mais jamais un STC ou une sortie du fichier', () => {
@@ -242,6 +242,18 @@ describe('PaieImportStore', () => {
     expect(store.etape()).toBe('departs'); // OMAR est coché sans motif
     store.saisirDepart(2, { coche: false });
     store.suivant();
+    expect(store.etape()).toBe('retours');
+
+    // Un retour décoché refuse sa ligne (à retirer du fichier) ; une date avant la sortie est refusée aussi.
+    store.saisirRetour(3, { coche: false });
+    store.suivant();
+    expect(store.etape()).toBe('retours');
+    store.saisirRetour(3, { coche: true, date: new Date(2026, 5, 15) });
+    expect(store.erreurRetour(3)).toContain('suivre la sortie');
+    store.suivant();
+    expect(store.etape()).toBe('retours');
+    store.saisirRetour(3, { date: new Date(2026, 9, 1) });
+    store.suivant();
     expect(store.etape()).toBe('recap');
   });
 
@@ -282,7 +294,7 @@ describe('PaieImportStore', () => {
 
     store.importer(importe);
 
-    expect(service.importer).toHaveBeenCalledWith(fichier, '2026-10', [{ employeId: 1, motif: 'STC', sansMotif: false }], false, [], false);
+    expect(service.importer).toHaveBeenCalledWith(fichier, '2026-10', [{ employeId: 1, motif: 'STC', sansMotif: false }], false, [], false, [{ employeId: 3, dateEmbauche: '2026-10-01' }]);
     expect(store.etat()).toBe('termine');
     expect(store.bilan()?.crees).toBe(2);
     expect(importe).toHaveBeenCalledTimes(1);

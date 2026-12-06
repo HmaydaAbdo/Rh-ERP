@@ -1,8 +1,9 @@
 """Outils MCP du domaine Employé et de l'accueil.
 
-Le salaire et son type ne sont rendus qu'avec `PAIE_READ`
-(règle de l'API) ; le CIN et les dates le sont avec `EMPLOYEE_READ`. Aucune écriture : les lectures ne sont pas
-auditées, le span du décorateur `@outil` les diagnostique. Les chiffres viennent des services du domaine.
+Chaque groupe de champs suit la déclaration unique `employee/droits.py`, comme l'API : la date de naissance (et les
+âges), le salaire et la déclaration CNSS ne sont rendus qu'à qui lit leur groupe ; un champ non lisible est absent.
+Aucune écriture : les lectures ne sont pas auditées, le span du décorateur `@outil` les diagnostique. Les chiffres
+viennent des services du domaine.
 """
 
 from collections.abc import Callable
@@ -17,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from staport.domains.auth.composition import ContexteAuth
 from staport.domains.common.pagination import Pagination
+from staport.domains.employee.droits import DroitsEmploye, Groupe
 from staport.domains.employee.models import EmployeeStatut
 from staport.domains.employee.schemas import (
     DimensionEmployes,
@@ -39,6 +41,7 @@ from staport.domains.mcp.formats import (
     Statut,
     StatutEmploye,
     ascendant,
+    droits_employe,
     ids,
     mois,
     nombre_de,
@@ -57,7 +60,7 @@ AUCUNE_PAIE = "Aucune paie n'est encore importée."
 
 
 class TriEmploye(StrEnum):
-    """Critère de tri d'une recherche d'employés ; SALAIRE n'est permis qu'avec le droit de voir la paie."""
+    """Critère de tri d'une recherche d'employés ; SALAIRE et DATE_NAISSANCE suivent la lecture de leur groupe."""
 
     NOM = "NOM"
     CIN = "CIN"
@@ -95,26 +98,28 @@ def _mois_ou_nul(periode: int | None) -> str | None:
     return None if periode is None else afficher_periode(periode)
 
 
-def _fiche(employe: EmployeeReponse, voit_paie: bool) -> dict[str, Any]:
-    """Une fiche Employé pour l'assistant."""
+def _fiche(employe: EmployeeReponse, droits: DroitsEmploye) -> dict[str, Any]:
+    """Une fiche Employé pour l'assistant : les champs d'un groupe non lisible n'y figurent pas."""
     fonction, chantier, equipe = employe.fonction, employe.chantier, employe.equipe
     fiche: dict[str, Any] = {
         "id": employe.id,
         "nomPrenom": employe.nom_prenom,
         "cin": employe.cin,
-        "dateNaissance": employe.date_naissance.isoformat(),
         "dateEmbauche": employe.date_embauche.isoformat(),
         "statut": _libelle_statut(employe.statut),
         "fonction": {"id": fonction.id, "libelle": fonction.libelle},
         "chantier": None if chantier is None else {"id": chantier.id, "code": chantier.code},
         "equipe": None if equipe is None else {"id": equipe.id, "code": equipe.code},
-        "matriculeCnss": employe.matricule_cnss,
-        "dateDeclarationCnss": None
-        if employe.date_declaration_cnss is None
-        else employe.date_declaration_cnss.isoformat(),
         "civilite": None if employe.civilite is None else employe.civilite.value,
     }
-    if voit_paie:
+    if droits.lit(Groupe.PERSONNEL):
+        fiche["dateNaissance"] = None if employe.date_naissance is None else employe.date_naissance.isoformat()
+    if droits.lit(Groupe.CNSS):
+        fiche["matriculeCnss"] = employe.matricule_cnss
+        fiche["dateDeclarationCnss"] = (
+            None if employe.date_declaration_cnss is None else employe.date_declaration_cnss.isoformat()
+        )
+    if droits.lit(Groupe.REMUNERATION):
         fiche["salaire"] = None if employe.salaire is None else float(employe.salaire)
         fiche["typeSalaire"] = None if employe.type_salaire is None else employe.type_salaire.value
     return fiche
@@ -150,9 +155,9 @@ C_PARCOURS = (
 C_ACCUEIL = (Colonne("code", "Code"), Colonne("libelle", "Libellé"), Colonne("description", "Description"))
 
 
-def colonnes_employes(voit_paie: bool) -> tuple[Colonne, ...]:
-    """Le salaire n'est une colonne que pour qui voit la paie : l'outil ne rend pas ce champ aux autres."""
-    colonnes = (
+def colonnes_employes(droits: DroitsEmploye) -> tuple[Colonne, ...]:
+    """Une colonne par champ lisible : l'outil ne rend pas les autres."""
+    colonnes = [
         Colonne("nomPrenom", "Nom et prénom"),
         Colonne("cin", "CIN"),
         Colonne("statut", "Statut"),
@@ -160,11 +165,12 @@ def colonnes_employes(voit_paie: bool) -> tuple[Colonne, ...]:
         Colonne("chantier.code", "Chantier"),
         Colonne("equipe.code", "Équipe"),
         Colonne("dateEmbauche", "Date d'embauche"),
-        Colonne("dateNaissance", "Date de naissance"),
-    )
-    if not voit_paie:
-        return colonnes
-    return (*colonnes, Colonne("salaire", "Salaire", "montant"), Colonne("typeSalaire", "Type de salaire"))
+    ]
+    if droits.lit(Groupe.PERSONNEL):
+        colonnes.append(Colonne("dateNaissance", "Date de naissance"))
+    if droits.lit(Groupe.REMUNERATION):
+        colonnes += [Colonne("salaire", "Salaire", "montant"), Colonne("typeSalaire", "Type de salaire")]
+    return tuple(colonnes)
 
 
 def enregistrer(
@@ -184,11 +190,12 @@ def enregistrer(
         annotations=LECTURE_SEULE,
         description=(
             "Trouve des employés par nom (partiel), CIN (partiel) et/ou par chantier, équipe, fonction ou statut ; au "
-            "moins un critère est obligatoire. Rend, pour chaque employé : id, nom et prénom, CIN, dates de naissance "
-            "et d'embauche, statut (EN_POSTE ou SORTI), fonction, chantier et équipe actuels, et le salaire seulement "
-            "si l'utilisateur a le droit de voir la paie (`salaireVisible`). Résultats paginés avec le nombre total ; "
+            "moins un critère est obligatoire. Rend, pour chaque employé : id, nom et prénom, CIN, date d'embauche, "
+            "statut (EN_POSTE ou SORTI), fonction, chantier et équipe actuels ; la date de naissance et le salaire "
+            "seulement si l'utilisateur a le droit de les voir (`salaireVisible`), sinon ils sont absents. "
+            "Résultats paginés avec le nombre total ; "
             "parcourir toutes les pages pour une réponse complète. Triable (`tri` : NOM par défaut, CIN, "
-            "DATE_EMBAUCHE, DATE_NAISSANCE, SALAIRE si la paie est visible ; `sens` ASC ou DESC) et paginable "
+            "DATE_EMBAUCHE, DATE_NAISSANCE et SALAIRE si ces champs sont visibles ; `sens` ASC ou DESC) et paginable "
             "(`page`) : « les cinq derniers embauchés » se demande avec tri DATE_EMBAUCHE, sens DESC, limite 5. Pour "
             "seulement compter ou répartir des employés, préférer `employes_compter` ou `employes_regrouper`. Citer "
             "les libellés (fonction, chantier, équipe) tels que rendus, jamais de mémoire : un champ absent du "
@@ -225,8 +232,8 @@ def enregistrer(
         tri: Annotated[
             TriEmploye | None,
             Field(
-                description="Critère de tri : NOM (défaut), CIN, DATE_EMBAUCHE, DATE_NAISSANCE ou SALAIRE (réservé "
-                "aux utilisateurs qui voient la paie)."
+                description="Critère de tri : NOM (défaut), CIN, DATE_EMBAUCHE, DATE_NAISSANCE (réservé à qui voit "
+                "les données personnelles) ou SALAIRE (réservé à qui voit la rémunération)."
             ),
         ] = None,
         sens: Sens = None,
@@ -237,9 +244,13 @@ def enregistrer(
         statut_api = _statut_api(statut)
         if not (nom_recherche or cin_recherche or chantiers or equipes or fonctions or statut_api):
             raise ToolError("Préciser un nom, un CIN ou un périmètre (chantier, équipe, fonction, statut).")
-        voit_paie = voit_la_paie()
-        if tri is TriEmploye.SALAIRE and not voit_paie:
-            raise ToolError("Le tri par salaire est réservé aux utilisateurs qui voient la paie.")
+        droits = droits_employe()
+        if tri is TriEmploye.SALAIRE and not droits.lit(Groupe.REMUNERATION):
+            raise ToolError("Le tri par salaire est réservé aux utilisateurs qui voient la rémunération.")
+        if tri is TriEmploye.DATE_NAISSANCE and not droits.lit(Groupe.PERSONNEL):
+            raise ToolError(
+                "Le tri par date de naissance est réservé aux utilisateurs qui voient les données personnelles."
+            )
         critere = tri or TriEmploye.NOM
         croissant = ascendant(sens, SensTri.ASC if critere in (TriEmploye.NOM, TriEmploye.CIN) else SensTri.DESC)
         champ = TRI_EMPLOYE[critere]
@@ -254,9 +265,9 @@ def enregistrer(
         )
         async with fabrique()() as session:
             resultats = await contexte().employees.rechercher(
-                session, criteres, Pagination(page, limite, ordre), voit_paie
+                session, criteres, Pagination(page, limite, ordre), droits
             )
-        fiches = [_fiche(e, voit_paie) for e in resultats.content]
+        fiches = [_fiche(e, droits) for e in resultats.content]
         parametres = parametres_url(chantiers, equipes, fonctions)
         if nom_recherche:
             parametres["nom"] = nom_recherche
@@ -268,13 +279,13 @@ def enregistrer(
                 "rendus": len(fiches),
                 "page": resultats.page.number,
                 "employes": fiches,
-                "salaireVisible": voit_paie,
+                "salaireVisible": droits.lit(Groupe.REMUNERATION),
                 "vue": vue("employees", "tabulaire", _avec_statut(parametres, statut_api)),
             },
             "employes_rechercher",
             "Employés trouvés",
             "employes",
-            colonnes_employes(voit_paie),
+            colonnes_employes(droits),
         )
 
     @serveur.tool(
@@ -282,10 +293,10 @@ def enregistrer(
         title="Fiche d'un employé",
         annotations=LECTURE_SEULE,
         description=(
-            "Lit la fiche complète d'un employé à partir de son identifiant : CIN, dates de naissance et "
-            "d'embauche, fonction, chantier, équipe, statut, déclaration CNSS (matricule, date) et civilité, "
-            "et la liste de ses départs enregistrés (période et "
-            "motif) ; le salaire seulement avec le droit de voir la paie. Identifiant inconnu : le chercher d'abord "
+            "Lit la fiche d'un employé à partir de son identifiant : CIN, date d'embauche, fonction, chantier, "
+            "équipe, statut, civilité et la liste de ses départs enregistrés (période et motif) ; la date de "
+            "naissance, la déclaration CNSS (matricule, date) et le salaire seulement si l'utilisateur a le droit de "
+            "les voir, sinon ils sont absents. Identifiant inconnu : le chercher d'abord "
             "avec `employes_rechercher`. Pour l'historique mois par mois, utiliser `employe_parcours`. "
             "Rend un seul employé, sans pagination."
         ),
@@ -296,12 +307,12 @@ def enregistrer(
             int, Field(gt=0, description="Identifiant de l'employé (entier positif), rendu par `employes_rechercher`.")
         ],
     ) -> dict[str, Any]:
-        voit_paie = voit_la_paie()
+        droits = droits_employe()
         async with fabrique()() as session:
-            employe = await contexte().employees.lire(session, id, voit_paie)
+            employe = await contexte().employees.lire(session, id, droits)
             departs = await contexte().employees.departs(session, id)
         return {
-            "employe": _fiche(employe, voit_paie),
+            "employe": _fiche(employe, droits),
             "departs": [{"periode": afficher_periode(p), "motif": m.strip() or "NON_PRECISE"} for _, p, m in departs],
             "vue": vue("employees", "fiche", {"id": str(id)}),
         }
@@ -312,7 +323,8 @@ def enregistrer(
         annotations=LECTURE_SEULE,
         description=(
             "Compte les employés d'un périmètre (chantiers, équipes, fonctions, statut) : effectif total, en poste, "
-            "sortis, âge moyen et ancienneté moyenne en années, embauches des 12 derniers mois et répartition par "
+            "sortis, âge moyen (si l'utilisateur voit les données personnelles) et ancienneté moyenne en années, "
+            "embauches des 12 derniers mois et répartition par "
             "tranches d'âge et d'ancienneté. Mêmes chiffres que la vue Analytique des employés ; aucun salaire. État "
             "courant des fiches (issu du dernier mois de paie importé), pas un historique : pour l'évolution d'un mois "
             "à l'autre, utiliser `paie_mouvements`. Pour les chiffres d'un seul groupe, filtrer par identifiants. "
@@ -332,7 +344,7 @@ def enregistrer(
             fonction_ids=fonctions, chantier_ids=chantiers, equipe_ids=equipes, statut=statut_api
         )
         async with fabrique()() as session:
-            resultat = await contexte().employees.analytique(session, criteres)
+            resultat = await contexte().employees.analytique(session, criteres, droits_employe())
         parametres = _avec_statut(parametres_url(chantiers, equipes, fonctions), statut_api)
         return avec_surface(
             {
@@ -390,7 +402,7 @@ def enregistrer(
         )
         async with fabrique()() as session:
             groupes = await contexte().employees.regrouper_trie(
-                session, criteres, DimensionEmployes(dimension.value), critere, croissant
+                session, criteres, DimensionEmployes(dimension.value), critere, croissant, droits_employe()
             )
         parametres = _avec_statut(parametres_url(chantiers, equipes, fonctions), statut_api)
         return avec_surface(
@@ -421,7 +433,7 @@ def enregistrer(
             "Un mois par appel (`periode`, absent = dernier mois de paie importé) ; la liste est rendue en entier."
         ),
     )
-    @outil("employes_sorties", "EMPLOYEE_READ", nombre_de("employes"))
+    @outil("employes_sorties", "SORTIE_READ", nombre_de("employes"))
     async def employes_sorties(  # pyright: ignore[reportUnusedFunction]
         periode: Annotated[str | None, Field(pattern=PERIODE, description=PERIODE_DOC)] = None,
     ) -> dict[str, Any]:

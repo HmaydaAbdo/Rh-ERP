@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, cast
 
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,7 +15,7 @@ from staport.domains.common.optimiste import verifier_version
 from staport.domains.common.pagination import Pagination
 from staport.domains.common.schemas import Page, creer_page
 from staport.domains.employee.exceptions import EmployeeIntrouvable
-from staport.domains.employee.models import Employee
+from staport.domains.employee.models import Employee, EmployeeSortie, EmployeeStatut
 from staport.domains.equipe.models import Equipe
 from staport.domains.function.models import Fonction
 from staport.domains.heuresupp import ecouteur as ecouteur_heures_supp
@@ -32,9 +33,10 @@ from .exceptions import (
     PaieLiee,
     PeriodeInvalide,
     PeriodeObligatoire,
+    ReembaucheRequise,
     ReferenceInvalide,
 )
-from .fiche_employe import aligner_fiche
+from .fiche_employe import aligner_fiche, retirer_departs_du_mois_importe
 from .models import Paie
 from .periode import afficher_periode, mois_precedent
 from .schemas import (
@@ -338,6 +340,7 @@ class ServicePaie:
                 raise ReferenceInvalide(f"Employé introuvable avec l'id : {r.employee_id}")
             if await repository.existe(s, r.employee_id, r.periode):
                 raise PaieDejaExistante(r.employee_id, r.periode)
+            await self._verifier_retour(s, employe, r.periode)
             await self._verifier_references(s, r.equipe_id, r.fonction_id, r.chantier_id)
             x = Paie(**r.model_dump())
             s.add(x)
@@ -360,6 +363,21 @@ class ServicePaie:
             await aligner_fiche(s, x.employee_id, {x.periode})
             await ecouteur_heures_supp.paie_modifiee(s, x.id, x.observation)
             return rep((await repository.fiches(s, [x]))[0])
+
+    @staticmethod
+    async def _verifier_retour(s: AsyncSession, employe: Employee, periode: int) -> None:
+        """Un bulletin d'un mois postérieur à la sortie (ou, sans sortie connue, au dernier mois payé) demande d'abord
+        la réembauche ; celui du mois de la sortie reste accepté : c'est le dernier salaire."""
+        if employe.statut != EmployeeStatut.INACTIF:
+            return
+        depart = (
+            await s.execute(select(func.max(EmployeeSortie.periode)).where(EmployeeSortie.employee_id == employe.id))
+        ).scalar()
+        borne = depart
+        if borne is None:
+            borne = (await s.execute(select(func.max(Paie.periode)).where(Paie.employee_id == employe.id))).scalar()
+        if borne is not None and periode > borne:
+            raise ReembaucheRequise(employe.nom_prenom, depart)
 
     async def _verifier_references(
         self, s: AsyncSession, equipe_id: int | None, fonction_id: int, chantier_id: int
@@ -399,6 +417,8 @@ class ServicePaie:
             for bulletin in groupe:
                 await s.delete(bulletin)
             await s.flush()
+            for periode in sorted(periodes):
+                await retirer_departs_du_mois_importe(s, periode)
             for employee_id in sorted(employes):
                 await aligner_fiche(s, employee_id, periodes)
             cible.nombre_elements = len(groupe)

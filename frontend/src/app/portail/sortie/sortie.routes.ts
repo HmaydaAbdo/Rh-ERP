@@ -7,7 +7,7 @@ export const SORTIE_ROUTES: Routes = [
   {
     path: '',
     canActivate: [permissionGuard],
-    data: { permission: 'EMPLOYEE_READ' },
+    data: { permission: 'SORTIE_READ' },
     loadComponent: () => import('./vues/sortie-vues.component').then((m) => m.SortieVuesComponent),
     children: [
       { path: '', loadComponent: () => import('./list/sortie-list.component').then((m) => m.SortieListComponent) },

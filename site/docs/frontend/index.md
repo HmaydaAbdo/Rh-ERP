@@ -186,7 +186,7 @@ de rôle).
 | `/paie`, `/paie/cartes`, `/paie/analytique`, `/paie/:id` | Les trois vues (tabulaire, cartes, analytique) sous une coque commune avec une même barre de filtres pour les trois (dans l'URL, réinitialisée quand on change de vue), et le détail d'un bulletin | `PAIE_READ` |
 | `/paie/new`, `/paie/:id/edit` | Création, modification | `PAIE_WRITE` |
 | `/employees`, `/employees/:id` | Employés | `EMPLOYEE_READ` |
-| `/employees/new`, `/employees/:id/edit` | | `EMPLOYEE_WRITE` |
+| `/employees/new`, `/employees/:id/edit` | | `EMPLOYEE_CREATE`, `EMPLOYEE_UPDATE` |
 | `/chantiers`, `/chantiers/cartes`, `/chantiers/analytique`, `/chantiers/:id` | Chantiers | `CHANTIER_READ` |
 | `/chantiers/new`, `/chantiers/:id/edit` | | `CHANTIER_WRITE` |
 | `/carte` | Carte des chantiers (le Maroc, sans donnée de chantier pour l'instant — voir [../chantier/carte.md](../domaines/chantier/carte.md)) | `CARTE_READ` |

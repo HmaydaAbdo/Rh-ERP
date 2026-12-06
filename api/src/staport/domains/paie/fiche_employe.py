@@ -6,17 +6,20 @@ modification, suppression, restauration) :
 - un bulletin « STC » ou « sortie » constate un départ à son mois (`employe_sortie`, motif « STC » ou « Sortie ») ;
   la fiche est INACTIVE tant qu'un départ est postérieur ou égal au dernier bulletin, sans chantier ni équipe
   (contrainte `ck_employe_affectations_statut`) ;
-- sinon la fiche est ACTIVE et reprend fonction, chantier et équipe du dernier bulletin ; un employé sorti dont un
-  bulletin plus récent que son départ apparaît fait un retour (comme l'import : salaire repris) ;
-- un bulletin d'un mois plus ancien que le dernier ne change jamais la fiche.
+- sinon la fiche est ACTIVE et reprend fonction, chantier et équipe du dernier bulletin. Un employé sorti n'est jamais
+  remis en poste ici avec son ancienne date d'embauche : un retour passe par « Réembaucher » (KAN-329). Seul un employé
+  dont plus aucun départ ne reste (bulletin STC corrigé ou supprimé) redevient ACTIF ;
+- un bulletin d'un mois plus ancien que le dernier ne change jamais la fiche ; pour un employé réembauché, les
+  bulletins et les départs d'avant sa date d'embauche (période close) ne la changent pas non plus.
 """
 
 from collections.abc import Collection
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from staport.domains.employee.models import Employee, EmployeeSortie, EmployeeStatut
+from staport.domains.employee.periodes import mois
 
 from .models import Paie
 from .observation import est_stc_ou_sortie
@@ -44,7 +47,17 @@ async def aligner_fiche(s: AsyncSession, employee_id: int, periodes_touchees: Co
     periodes_depart = {d.periode for d in departs}
     for periode, motif in constates.items():
         if periode not in periodes_depart:
-            s.add(EmployeeSortie(employee_id=employee_id, periode=periode, motif=motif))
+            bulletin = next(b for b in bulletins if b.periode == periode)
+            s.add(
+                EmployeeSortie(
+                    employee_id=employee_id,
+                    periode=periode,
+                    motif=motif,
+                    date_embauche=employe.date_embauche,
+                    chantier_id=bulletin.chantier_id,
+                    equipe_id=bulletin.equipe_id,
+                )
+            )
             periodes_depart.add(periode)
     for depart in departs:
         if depart.periode not in periodes_touchees or depart.motif not in _MOTIFS_DU_BULLETIN:
@@ -58,15 +71,72 @@ async def aligner_fiche(s: AsyncSession, employee_id: int, periodes_touchees: Co
     if not bulletins:
         return
     dernier = max(bulletins, key=lambda b: b.periode)
+    pertinents = periodes_depart
+    if employe.statut == EmployeeStatut.ACTIF:
+        debut = mois(employe.date_embauche)
+        if dernier.periode < debut:  # réembauché sans bulletin de la nouvelle période : la fiche ne bouge pas
+            await s.flush()
+            return
+        pertinents = {periode for periode in periodes_depart if periode >= debut}
     employe.fonction_id = dernier.fonction_id
-    if any(periode >= dernier.periode for periode in periodes_depart):
+    reste_sorti = employe.statut == EmployeeStatut.INACTIF and bool(pertinents)
+    if reste_sorti or any(periode >= dernier.periode for periode in pertinents):
         employe.statut = EmployeeStatut.INACTIF
         employe.chantier_id = None
         employe.equipe_id = None
     else:
-        if employe.statut == EmployeeStatut.INACTIF:
-            employe.salaire = dernier.salaire_mensuel
-            employe.statut = EmployeeStatut.ACTIF
+        employe.statut = EmployeeStatut.ACTIF
         employe.chantier_id = dernier.chantier_id
         employe.equipe_id = dernier.equipe_id
+    await s.flush()
+
+
+async def retirer_departs_du_mois_importe(s: AsyncSession, periode: int) -> None:
+    """Le mois n'a plus aucun bulletin : les départs que son import avait enregistrés disparaissent avec lui (KAN-340).
+
+    L'employé d'un tel départ redevient « En poste » avec la date d'embauche, le chantier et l'équipe que le départ
+    avait clos (à défaut, ceux de son dernier bulletin), sauf si un départ plus récent reste ou si le chantier est
+    inconnu. Un départ saisi par les RH ou déduit d'un bulletin n'est jamais touché ici."""
+    await s.flush()
+    if await s.scalar(select(func.count()).select_from(Paie).where(Paie.periode == periode)):
+        return
+    departs = list(
+        (
+            await s.execute(
+                select(EmployeeSortie).where(EmployeeSortie.periode == periode, EmployeeSortie.import_paie.is_(True))
+            )
+        ).scalars()
+    )
+    for depart in departs:
+        await s.delete(depart)
+    await s.flush()
+    for depart in departs:
+        employe = await s.get(Employee, depart.employee_id)
+        if employe is None or employe.statut != EmployeeStatut.INACTIF:
+            continue
+        plus_recent = await s.scalar(
+            select(func.count())
+            .select_from(EmployeeSortie)
+            .where(EmployeeSortie.employee_id == employe.id, EmployeeSortie.periode > periode)
+        )
+        if plus_recent:
+            continue
+        chantier, equipe = depart.chantier_id, depart.equipe_id
+        if chantier is None:
+            dernier = (
+                await s.execute(
+                    select(Paie.chantier_id, Paie.equipe_id)
+                    .where(Paie.employee_id == employe.id, Paie.periode < periode)
+                    .order_by(Paie.periode.desc())
+                    .limit(1)
+                )
+            ).first()
+            if dernier is None:
+                continue
+            chantier, equipe = dernier
+        if depart.date_embauche is not None:
+            employe.date_embauche = depart.date_embauche
+        employe.statut = EmployeeStatut.ACTIF
+        employe.chantier_id = chantier
+        employe.equipe_id = equipe
     await s.flush()

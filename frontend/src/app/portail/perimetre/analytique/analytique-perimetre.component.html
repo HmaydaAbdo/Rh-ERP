@@ -233,8 +233,10 @@
 
   <ng-template #blocPaie>
     <!-- Paie -->
-    @if (!voitPaie()) {
+    @if (!voitDecomptesPaie()) {
       <p class="app-note-box">Les indicateurs de paie ne sont pas disponibles pour votre compte.</p>
+    } @else if (!voitPaie()) {
+      <p class="app-note-box">Les montants de la paie ne sont pas disponibles pour votre compte : seuls les mouvements sont affichés.</p>
     } @else if (moisCharges() && mois().length === 0 && !erreurMois()) {
       <p class="app-note-box" role="status">Aucun mois de paie n’est disponible.</p>
     } @else if (paie(); as a) {
@@ -313,27 +315,27 @@
           </section>
         }
 
-        @if (mouvements().length > 0) {
-          <section class="app-panel" aria-labelledby="pa-mouvements">
-            <h4 id="pa-mouvements">Mouvements mois par mois</h4>
-            <p class="app-help">
-              D’après la paie : chantier, équipe et fonction du bulletin du mois.
-              @if (noteMouvements(); as note) { {{ note }} }
-            </p>
-            <div class="app-panel-pair">
-              <div class="app-chart">
-                <stp-chart type="line" [ariaLabel]="'Employés payés sur ' + mouvements().length + ' mois ; le détail est dans le tableau des données.'" [data]="graphiqueEffectifPaye().data" [options]="graphiqueEffectifPaye().options"></stp-chart>
-              </div>
-              <div class="app-chart">
-                <stp-chart type="bar" ariaLabel="Entrées, sorties et mutations de chaque mois ; le détail est dans le tableau des données." [data]="graphiqueMouvements().data" [options]="graphiqueMouvements().options"></stp-chart>
-              </div>
-            </div>
-            <details class="app-data-details">
-              <summary>Voir les données</summary>
-              <stp-table label="Mouvements mois par mois" [value]="mouvements()" [columns]="colonnesMouvements" [paginated]="false" [reorderable]="false" [rowActionsVisible]="false"><ng-template stpCell let-l let-col="col">@switch (col.field) { @case ('periode') { {{ libellePeriode(l.periode) }} } @case ('entrees') { {{ l.entrees ?? '—' }} } @case ('mutations') { {{ l.mutations ?? '—' }} } @default { {{ l[col.field] }} } }</ng-template></stp-table>
-            </details>
-          </section>
-        }
+      </section>
+    }
+    @if (voitDecomptesPaie() && mouvements().length > 0) {
+      <section class="app-panel" aria-labelledby="pa-mouvements">
+        <h4 id="pa-mouvements">Mouvements mois par mois</h4>
+        <p class="app-help">
+          D’après la paie : chantier, équipe et fonction du bulletin du mois.
+          @if (noteMouvements(); as note) { {{ note }} }
+        </p>
+        <div class="app-panel-pair">
+          <div class="app-chart">
+            <stp-chart type="line" [ariaLabel]="'Employés payés sur ' + mouvements().length + ' mois ; le détail est dans le tableau des données.'" [data]="graphiqueEffectifPaye().data" [options]="graphiqueEffectifPaye().options"></stp-chart>
+          </div>
+          <div class="app-chart">
+            <stp-chart type="bar" ariaLabel="Entrées, sorties et mutations de chaque mois ; le détail est dans le tableau des données." [data]="graphiqueMouvements().data" [options]="graphiqueMouvements().options"></stp-chart>
+          </div>
+        </div>
+        <details class="app-data-details">
+          <summary>Voir les données</summary>
+          <stp-table label="Mouvements mois par mois" [value]="mouvements()" [columns]="colonnesMouvements" [paginated]="false" [reorderable]="false" [rowActionsVisible]="false"><ng-template stpCell let-l let-col="col">@switch (col.field) { @case ('periode') { {{ libellePeriode(l.periode) }} } @case ('entrees') { {{ l.entrees ?? '—' }} } @case ('mutations') { {{ l.mutations ?? '—' }} } @default { {{ l[col.field] }} } }</ng-template></stp-table>
+        </details>
       </section>
     }
 

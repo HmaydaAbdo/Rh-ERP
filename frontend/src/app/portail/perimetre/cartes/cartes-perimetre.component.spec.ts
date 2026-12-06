@@ -186,7 +186,7 @@ describe('CartesPerimetreComponent', () => {
     [...page.querySelectorAll<HTMLButtonElement>('.app-entity__body')].find((b) => b.textContent?.replace(/\s+/g, ' ').trim().startsWith(`Ouvrir ${titre}`)) ?? null;
 
   beforeEach(async () => {
-    permissions = (code) => ['CHANTIER_READ', 'EMPLOYEE_READ', 'PAIE_READ'].includes(code);
+    permissions = (code) => ['CHANTIER_READ', 'EMPLOYEE_READ', 'PAIE_READ', 'EMPLOYEE_REMUNERATION_READ'].includes(code);
     employes = {
       regrouper: vi.fn().mockReturnValue(of([{ id: 1, code: 'C168', libelle: 'Nador', effectif: 3, actifs: 2 }])),
       search: vi.fn().mockReturnValue(of({ content: [], page: { size: 24, number: 0, totalElements: 0, totalPages: 0 } }))
@@ -509,7 +509,7 @@ describe('CartesPerimetreComponent', () => {
   });
 
   it('centre les cartes Fonction sur la paie récente, retire les raccourcis redondants et trie par masse puis effectif', async () => {
-    permissions = (code) => ['FUNCTION_READ', 'PAIE_READ', 'EMPLOYEE_READ'].includes(code);
+    permissions = (code) => ['FUNCTION_READ', 'PAIE_READ', 'EMPLOYEE_READ', 'EMPLOYEE_REMUNERATION_READ'].includes(code);
     paie.analyser.mockImplementation((_criteres: { periode?: string }) => of(analyse([], [], [
       { id: 7, libelle: 'MACON', masse: 6000, effectif: 2, stc: 0, stcMontant: 0 },
       { id: 8, libelle: 'OPERATEUR', masse: 5000, effectif: 5, stc: 0, stcMontant: 0 },

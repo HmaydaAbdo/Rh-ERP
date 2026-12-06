@@ -35,53 +35,174 @@ MatriculeCnss = Annotated[str | None, BeforeValidator(_matricule_schema), AfterV
 """Matricule CNSS facultatif : espaces retirés, vide = absent, chiffres seulement."""
 
 
-class _EmployeeBase(ModeleApi):
+AGE_MINIMUM = 15
+AGE_MAJORITE = 18
+EMBAUCHE_FUTURE = "La date d'embauche ne peut pas être future."
+AGE_INSUFFISANT = f"L'employé doit avoir au moins {AGE_MINIMUM} ans à la date d'embauche."
+
+
+def age_a_l_embauche(naissance: date, embauche: date) -> int:
+    """Années entières révolues à la date d'embauche."""
+    return embauche.year - naissance.year - ((embauche.month, embauche.day) < (naissance.month, naissance.day))
+
+
+def _coherence_des_dates(naissance: date | None, declaration_cnss: date | None) -> None:
+    if naissance is not None and naissance >= date.today():
+        raise regle_metier("dateNaissance", "la date de naissance doit être passée")
+    if declaration_cnss is not None and declaration_cnss > date.today():
+        raise regle_metier("dateDeclarationCnss", "la date de déclaration CNSS ne peut pas être future")
+
+
+class EmployeeCreationRequete(ModeleApi):
+    """Une embauche : date d'embauche non future, 15 ans au moins à l'embauche.
+
+    Salaire : facultatif pour tous (sans lui, la fiche naît « Salaire à compléter ») et refusé à qui ne modifie pas la
+    rémunération. Le type n'est pas demandé : déduit du montant, sauf choix explicite. La déclaration CNSS demande le
+    droit de la modifier. Ces règles de droits sont dans le service."""
+
     nom_prenom: Annotated[NonVide, Field(max_length=150)]
     cin: Annotated[Cin, Field(max_length=30)]
     date_naissance: date
     date_embauche: date
     fonction_id: int
+    chantier_id: int
     equipe_id: int | None = None
-    salaire: Montant | None = Field(default=None, ge=0, max_digits=10, decimal_places=0)
-    # Facultatif : absent, le type se déduit du salaire ; présent, c'est le choix explicite de l'utilisateur.
-    type_salaire: TypeSalaire | None = None
-    # Déclaration CNSS et civilité (KAN-320) : facultatives ; absentes d'une modification, elles restent inchangées.
+    # Déclaration CNSS et civilité (KAN-320) : facultatives.
     matricule_cnss: MatriculeCnss = None
     date_declaration_cnss: date | None = None
     civilite: Civilite | None = None
+    salaire: Montant | None = Field(default=None, gt=0, max_digits=10, decimal_places=0)
+    type_salaire: TypeSalaire | None = None
+    # Confirmations explicites, exigées par le serveur et pas seulement par l'écran.
+    confirmer_mineur: bool = False
+    reactiver_chantier: bool = False
 
     @model_validator(mode="after")
-    def coherence(self):
+    def embauche(self):
+        _coherence_des_dates(self.date_naissance, self.date_declaration_cnss)
+        if self.date_embauche > date.today():
+            raise regle_metier("dateEmbauche", EMBAUCHE_FUTURE)
+        if age_a_l_embauche(self.date_naissance, self.date_embauche) < AGE_MINIMUM:
+            raise regle_metier("dateNaissance", AGE_INSUFFISANT)
         if self.salaire is None and self.type_salaire is not None:
             raise regle_metier("typeSansSalaire", "un type de salaire exige un salaire")
-        if self.date_naissance >= date.today():
-            raise regle_metier("dateNaissance", "la date de naissance doit être passée")
-        if self.date_declaration_cnss is not None and self.date_declaration_cnss > date.today():
-            raise regle_metier("dateDeclarationCnss", "la date de déclaration CNSS ne peut pas être future")
         return self
 
 
-class EmployeeCreationRequete(_EmployeeBase):
-    chantier_id: int
+class MotifSortie(StrEnum):
+    """Motifs choisis par les RH. La paie pose seule « STC », « Sortie » ou « Absent du fichier », sans cette liste."""
+
+    DEMISSION = "Démission"
+    FIN_CONTRAT = "Fin de contrat"
+    FIN_CHANTIER = "Fin de chantier"
+    LICENCIEMENT = "Licenciement"
+    RETRAITE = "Retraite"
+    DECES = "Décès"
+    STC = "STC"
+    AUTRE = "Autre"
 
 
-class EmployeeModificationRequete(_EmployeeBase):
+class EmployeeSortieRequete(ModeleApi):
+    """Sortie d'un employé en poste, au mois `AAAA-MM` ; « Autre » exige une précision."""
+
     version: int
-    chantier_id: int | None = None
-    statut: EmployeeStatut
+    periode: PeriodePaie
+    motif: MotifSortie
+    precision: Annotated[str | None, Field(max_length=200)] = None
 
     @model_validator(mode="after")
-    def affectations(self):
-        coherent = (
-            self.chantier_id is None and self.equipe_id is None
-            if self.statut is EmployeeStatut.INACTIF
-            else self.chantier_id is not None
-        )
-        if not coherent:
-            raise regle_metier(
-                "affectationsCoherentesAvecStatut",
-                "un employé actif doit avoir un chantier; un employé inactif ne garde ni chantier ni équipe",
-            )
+    def coherence(self):
+        self.precision = (self.precision or "").strip() or None
+        if self.motif == MotifSortie.AUTRE and self.precision is None:
+            raise regle_metier("precision", "précisez le motif de la sortie")
+        if self.motif != MotifSortie.AUTRE:
+            self.precision = None
+        return self
+
+    def libelle(self) -> str:
+        return f"Autre : {self.precision}" if self.motif == MotifSortie.AUTRE else self.motif.value
+
+
+class EmployeeSortieAnnulationRequete(ModeleApi):
+    version: int
+    # Le chantier d'avant la sortie a été clôturé depuis : le réactiver, comme à l'embauche.
+    reactiver_chantier: bool = False
+
+
+class EmployeeReembaucheRequete(ModeleApi):
+    """Réembaucher un employé sorti : nouvelle date d'embauche (après le mois de sortie, jamais future) et affectation.
+    Le salaire est facultatif : absent, le dernier connu est gardé ; le changer exige l'écriture de la Rémunération.
+    Les comptes de connexion liés ne sont réactivés que sur demande (`reactiver_comptes`)."""
+
+    version: int
+    date_embauche: date
+    fonction_id: int
+    chantier_id: int
+    equipe_id: int | None = None
+    salaire: Montant | None = Field(default=None, gt=0, max_digits=10, decimal_places=0)
+    confirmer_mineur: bool = False
+    reactiver_chantier: bool = False
+    reactiver_comptes: bool = False
+
+    @model_validator(mode="after")
+    def embauche(self):
+        if self.date_embauche > date.today():
+            raise regle_metier("dateEmbauche", EMBAUCHE_FUTURE)
+        return self
+
+
+class EmployeeReembauchePreparation(ModeleApi):
+    """Ce que la boîte « Réembaucher » préremplit : la sortie, l'affectation d'avant la sortie, le dernier salaire
+    (vide sans la lecture de la Rémunération) et les comptes de connexion désactivés."""
+
+    periode_sortie: PeriodePaie | None
+    motif_sortie: str | None
+    date_embauche_minimale: date | None
+    fonction_id: int
+    chantier_id: int | None
+    equipe_id: int | None
+    salaire: Montant | None
+    comptes: list[str]
+
+
+class EmployeeModificationRequete(ModeleApi):
+    """Modifier une fiche : un champ absent reste inchangé (un utilisateur qui ne voit pas un groupe ne peut pas en
+    renvoyer la valeur). Chaque champ envoyé et changé exige l'écriture de son groupe (`droits.py`). Le statut ne
+    change plus ici : un statut renvoyé à l'identique est accepté, un changement est refusé (actions Sortie, Annuler la
+    sortie, Réembaucher)."""
+
+    version: int
+    # Exigée quand une date changée donne moins de 18 ans à l'embauche, comme à la création.
+    confirmer_mineur: bool = False
+    # Affecter à un chantier clôturé le réactive : demandé explicitement, comme à la création.
+    reactiver_chantier: bool = False
+    # Les imports reconnaissent l'employé par son CIN : le remplacer se confirme.
+    confirmer_cin: bool = False
+    # L'attestation de travail dépend du matricule : le changer ou l'effacer se confirme.
+    confirmer_matricule_cnss: bool = False
+    nom_prenom: Annotated[NonVide | None, Field(max_length=150)] = None
+    cin: Annotated[Cin | None, Field(max_length=30)] = None
+    civilite: Civilite | None = None
+    date_embauche: date | None = None
+    fonction_id: int | None = None
+    chantier_id: int | None = None
+    equipe_id: int | None = None
+    statut: EmployeeStatut | None = None
+    date_naissance: date | None = None
+    salaire: Montant | None = Field(default=None, ge=0, max_digits=10, decimal_places=0)
+    # Facultatif : absent, le type se déduit du salaire ; présent, c'est le choix explicite de l'utilisateur.
+    type_salaire: TypeSalaire | None = None
+    matricule_cnss: MatriculeCnss = None
+    date_declaration_cnss: date | None = None
+
+    @model_validator(mode="after")
+    def coherence(self):
+        _coherence_des_dates(self.date_naissance, self.date_declaration_cnss)
+        for obligatoire in ("nom_prenom", "cin", "date_embauche", "fonction_id", "statut", "date_naissance"):
+            if obligatoire in self.model_fields_set and getattr(self, obligatoire) is None:
+                raise regle_metier(obligatoire, "ce champ ne peut pas être vidé")
+        if self.salaire is None and self.type_salaire is not None:
+            raise regle_metier("typeSansSalaire", "un type de salaire exige un salaire")
         return self
 
 
@@ -94,6 +215,10 @@ class EmployeeRecherche(ModeleApi):
     chantier_ids: list[int] | None = None
     equipe_ids: list[int] | None = None
     statut: EmployeeStatut | None = None
+    # Fiches sans salaire, à compléter par la paie : filtre réservé à la lecture de la Rémunération.
+    salaire_a_completer: bool | None = None
+    # Titulaire exact d'un matricule : filtre réservé à la lecture de la CNSS.
+    matricule_cnss: MatriculeCnss = None
 
 
 class FonctionResume(ModeleApi):
@@ -118,7 +243,8 @@ class EmployeeReponse(ModeleApi):
     version: int
     nom_prenom: str
     cin: str
-    date_naissance: date
+    # Vides quand l'appelant ne lit pas le groupe du champ (`droits.py`).
+    date_naissance: date | None
     date_embauche: date
     fonction: FonctionResume
     chantier: ChantierResume | None
@@ -235,7 +361,8 @@ class EmployeeSortiesMoisReponse(ModeleApi):
 
 
 class EmployeeEntrantReponse(ModeleApi):
-    """Un entrant du mois : payé ce mois-ci, pas le mois civil précédent. Les champs de paie exigent `PAIE_READ`."""
+    """Un entrant du mois : payé ce mois-ci, pas le mois civil précédent. Salaire et montant exigent la lecture de la
+    Rémunération."""
 
     employe_id: int
     nom_prenom: str
@@ -271,16 +398,69 @@ class EmployeeEntrantsMoisReponse(ModeleApi):
     entrants: list[EmployeeEntrantReponse]
 
 
+class CodeLigneImport(StrEnum):
+    """Ligne ignorée faute d'une confirmation que l'assistant demande (KAN-331)."""
+
+    MINEUR = "MINEUR"
+
+
 class EmployeeLigneIgnoree(ModeleApi):
     numero_ligne: int
     cin: str | None
     nom_prenom: str | None
     raison: str
+    code: CodeLigneImport | None = None
+
+
+class EmployeeImportChangement(ModeleApi):
+    """Une valeur de la fiche que la ligne du fichier remplace : « Fonction », de « Maçon » à « Chef d'équipe »."""
+
+    champ: str
+    avant: str | None
+    apres: str | None
+
+
+class EmployeeImportLigne(ModeleApi):
+    """Une ligne acceptée par la vérification. `employe_id` désigne la fiche existante (retour ou mise à jour) ;
+    `periode_sortie` est la dernière sortie d'un ancien employé ; `age` celui d'un mineur à l'embauche."""
+
+    numero_ligne: int
+    cin: str
+    nom_prenom: str
+    employe_id: int | None = None
+    date_embauche: date | None = None
+    periode_sortie: int | None = None
+    age: int | None = None
+    changements: list[EmployeeImportChangement] = Field(default_factory=list[EmployeeImportChangement])
+
+
+class EmployeeImportAnalyse(ModeleApi):
+    """Ce que l'import fera, lu avant toute écriture (KAN-331) : fiches créées, anciens employés réembauchés, fiches
+    mises à jour, fonctions et chantiers créés, chantiers clôturés réactivés, mineurs à confirmer, lignes ignorées."""
+
+    total_lignes: int
+    nouveaux: list[EmployeeImportLigne]
+    retours: list[EmployeeImportLigne]
+    mises_a_jour: list[EmployeeImportLigne]
+    inchanges: int
+    mineurs: list[EmployeeImportLigne]
+    fonctions_a_creer: list[str]
+    chantiers_a_creer: list[str]
+    chantiers_a_reactiver: list[str]
+    lignes_ignorees: list[EmployeeLigneIgnoree]
 
 
 class EmployeeImportReponse(ModeleApi):
+    """Résultat de l'import : les lignes valides sont enregistrées, les autres ignorées avec leur raison."""
+
     total_lignes: int
     crees: int
+    reembauches: int
+    mis_a_jour: int
+    inchanges: int
+    fonctions_creees: list[str]
+    chantiers_crees: list[str]
+    chantiers_reactives: list[str]
     ignores: int
     lignes_ignorees: list[EmployeeLigneIgnoree]
 
@@ -290,7 +470,7 @@ class AttestationTravailRequete(ModeleApi):
 
 
 class CnssImportReponse(ModeleApi):
-    """Import des déclarations CNSS : atomique, une ligne rejetée refuse tout le fichier."""
+    """Import des déclarations CNSS : les lignes valides sont enregistrées, les autres ignorées avec leur raison."""
 
     total_lignes: int
     mis_a_jour: int
@@ -299,3 +479,23 @@ class CnssImportReponse(ModeleApi):
     doublons: int
     ignores: int
     lignes_ignorees: list[EmployeeLigneIgnoree]
+
+
+class EmployeeSuppressionBilan(ModeleApi):
+    """Ce que la fenêtre « Supprimer » montre avant toute confirmation (KAN-330) : l'historique qui interdit la
+    suppression, et les comptes de connexion qui seront détachés d'une fiche créée par erreur."""
+
+    statut: EmployeeStatut
+    bulletins: int
+    heures_supp: int
+    sorties: int
+    comptes: list[str]
+    supprimable: bool
+
+
+class EmployeeSortieResultat(ModeleApi):
+    """La fiche après la sortie, son annulation ou la réembauche, et les comptes de connexion désactivés (ou
+    réactivés)."""
+
+    employe: EmployeeReponse
+    comptes: list[str]

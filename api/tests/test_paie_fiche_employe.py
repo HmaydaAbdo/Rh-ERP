@@ -158,10 +158,10 @@ def test_stc_enregistre_le_depart_puis_modification_et_suppression_le_defont(
     corps = {**_corps(jeu, 0), "version": bulletin["version"], "observation": None}
     assert plateforme.client.put(f"/paie/{bulletin['id']}", headers=entetes, json=corps).status_code == 200
     assert _departs(plateforme, jeu) == []
-    # Départ défait : l'employé revient en poste, avec le salaire du bulletin comme à l'import.
+    # Départ défait (plus aucun départ) : l'employé revient en poste ; le salaire de la fiche ne suit pas les bulletins.
     assert _fiche(plateforme, jeu)["statut"] == "ACTIF"
     assert _fiche(plateforme, jeu)["chantier"] == jeu.chantiers[0]
-    assert _fiche(plateforme, jeu)["salaire"] == 3000
+    assert _fiche(plateforme, jeu)["salaire"] == 1000
 
 
 def test_supprimer_le_dernier_bulletin_recalcule_la_fiche(
@@ -184,40 +184,21 @@ def test_supprimer_le_dernier_bulletin_recalcule_la_fiche(
     assert _fiche(plateforme, jeu)["chantier"] == jeu.chantiers[0]
 
 
-def test_retour_apres_depart_par_un_bulletin_plus_recent(
+def test_bulletin_apres_la_sortie_demande_la_reembauche(
     plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
 ) -> None:
+    """KAN-329 : plus de remise en poste silencieuse avec l'ancienne date ; l'écran propose « Réembaucher »."""
     entetes = _entetes(connecter)
     _creer(plateforme, entetes, jeu, 1, observation="STC")
     assert _fiche(plateforme, jeu)["statut"] == "INACTIF"
-    _creer(plateforme, entetes, jeu, 2, chantier=1, equipe=1)
-    assert _fiche(plateforme, jeu) == {
-        "statut": "ACTIF",
-        "fonction": jeu.fonctions[1],
-        "chantier": jeu.chantiers[1],
-        "equipe": jeu.equipes[1],
-        "salaire": 3001,
-    }
+    reponse = plateforme.client.post("/paie", headers=entetes, json=_corps(jeu, 2, chantier=1, equipe=1))
+    assert reponse.status_code == 428, reponse.text
+    assert "2088-01" in reponse.json()["message"] and "réembauchez" in reponse.json()["message"]
+    assert _fiche(plateforme, jeu)["statut"] == "INACTIF"
     assert _departs(plateforme, jeu) == [(208801, "STC")]
-
-
-def test_retour_reprend_le_salaire_et_deduit_le_type_du_montant(
-    plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
-) -> None:
-    entetes = _entetes(connecter)
-    _creer(plateforme, entetes, jeu, 1, observation="STC")
-    with plateforme.moteur.begin() as c:
-        c.execute(
-            text("UPDATE employe SET type_salaire = 'JOURNALIER' WHERE id = :e"), {"e": jeu.employe}
-        )  # donnée erronée
-    reponse = plateforme.client.post("/paie", headers=entetes, json=_corps(jeu, 2))
-    assert reponse.status_code == 201, reponse.text
-    assert _fiche(plateforme, jeu)["statut"] == "ACTIF"
     with plateforme.moteur.connect() as c:
-        salaire, type_salaire = c.execute(
-            text("SELECT salaire, type_salaire FROM employe WHERE id = :e"), {"e": jeu.employe}
-        ).one()
-    assert type_salaire == ("JOURNALIER" if salaire <= 500 else "MENSUEL")
+        bulletins = c.execute(text("SELECT count(*) FROM paie WHERE employee_id = :e"), {"e": jeu.employe}).scalar()
+    assert bulletins == 1
 
 
 def test_sorties_du_mois_detaillent_le_dernier_bulletin_et_taisent_la_paie_sans_droit(
@@ -247,12 +228,14 @@ def test_sorties_du_mois_detaillent_le_dernier_bulletin_et_taisent_la_paie_sans_
     assert sortie["montantDernierBulletin"] == 3001 and sortie["salaire"] == 1000
 
     _identifiant, mot_de_passe = creer_utilisateur(
-        roles=("SYSTEM_ADMIN",), refusees=("PAIE_READ",), username="sans-paie-sortie"
+        roles=("SYSTEM_ADMIN",), refusees=("EMPLOYEE_REMUNERATION_READ",), username="sans-paie-sortie"
     )
     sans_paie = {"Authorization": f"Bearer {connecter('sans-paie-sortie', mot_de_passe)['accessToken']}"}
     reponse = plateforme.client.post("/employees/sorties-mois", headers=sans_paie, json={"periode": "2088-02"})
     assert reponse.status_code == 200, reponse.text
     masquee = next(x for x in reponse.json()["sorties"] if x["employeId"] == jeu.employe)
     assert masquee["chantier"] == code and masquee["motif"] == "STC"
-    for champ in ("salaire", "typeSalaire", "joursTravailles", "montantDernierBulletin", "observation"):
+    # « Montants seulement » (KAN-338) : jours et observation restent visibles, salaire et montant non.
+    assert masquee["joursTravailles"] == 26 and masquee["observation"] == "STC"
+    for champ in ("salaire", "typeSalaire", "montantDernierBulletin"):
         assert masquee[champ] is None, champ

@@ -8,6 +8,7 @@ import json
 import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from datetime import date
 from io import BytesIO
 from typing import Any
 
@@ -89,15 +90,15 @@ def jeu(plateforme: Plateforme) -> Iterator[Jeu]:
         c.execute(text("DELETE FROM fonction WHERE id = :f"), {"f": fonction})
 
 
-def _classeur(jeu: Jeu, *, avec_retour: bool = True) -> bytes:
+def _classeur(jeu: Jeu, *, avec_retour: bool = True, observation_retour: str | None = None) -> bytes:
     classeur = Workbook()
     feuille = classeur.active
     assert feuille is not None
     for _ in range(3):
         feuille.append([])
-    lignes = [("A", None), ("B", "stc")]
+    lignes: list[tuple[str, str | None]] = [("A", None), ("B", "stc")]
     if avec_retour:
-        lignes.append(("D", None))
+        lignes.append(("D", observation_retour))
     for rang, observation in lignes:
         feuille.append(
             [
@@ -134,11 +135,29 @@ def _analyser(plateforme: Plateforme, entetes: dict[str, str], jeu: Jeu, contenu
     )
 
 
-def _importer(plateforme: Plateforme, entetes: dict[str, str], jeu: Jeu, contenu: bytes, departs: list[dict[str, Any]]):
+# Nouvelle date d'embauche d'un retour (KAN-329) : jamais future, au plus tard dans le mois importé (2099).
+EMBAUCHE_RETOUR = date.today().replace(day=1).isoformat()
+
+
+def _importer(
+    plateforme: Plateforme,
+    entetes: dict[str, str],
+    jeu: Jeu,
+    contenu: bytes,
+    departs: list[dict[str, Any]],
+    *,
+    retour: bool = True,
+):
+    """`retour` : le classeur contient la ligne de l'employé sorti, dont le retour est confirmé avec sa date."""
+    retours = [{"employeId": jeu.retour, "dateEmbauche": EMBAUCHE_RETOUR}] if retour else []
     return plateforme.client.post(
         "/paie/import",
         headers=entetes,
-        data={"periode": jeu.periode, "periode_confirmee": "true", "departs": json.dumps({"departs": departs})},
+        data={
+            "periode": jeu.periode,
+            "periode_confirmee": "true",
+            "departs": json.dumps({"departs": departs, "retours": retours}),
+        },
         files={"file": ("paie.xlsx", contenu, TYPE_XLSX)},
     )
 
@@ -169,7 +188,13 @@ def test_analyse_propose_les_departs_stc_et_absents_et_les_retours(
         {"employeId": jeu.absent, "cin": f"I{jeu.marque}C", "nomPrenom": "Import C", "motif": None},
     ]
     assert [r for r in analyse["retours"] if r["employeId"] in jeu.employes] == [
-        {"employeId": jeu.retour, "cin": f"I{jeu.marque}D", "nomPrenom": "Import D"}
+        {
+            "employeId": jeu.retour,
+            "cin": f"I{jeu.marque}D",
+            "nomPrenom": "Import D",
+            "periodeSortie": None,
+            "dateEmbaucheProposee": f"{jeu.periode}-01",
+        }
     ]
 
 
@@ -194,6 +219,9 @@ def test_import_enregistre_les_departs_confirmes_et_repasse_les_retours_actifs(
     assert _statut(plateforme, jeu.absent) == ("INACTIF", None)
     assert _statut(plateforme, jeu.retour)[0] == "ACTIF"
     assert _statut(plateforme, jeu.present)[0] == "ACTIF"
+    with plateforme.moteur.connect() as c:
+        embauche = c.execute(text("SELECT date_embauche FROM employe WHERE id = :e"), {"e": jeu.retour}).scalar_one()
+    assert embauche.isoformat() == EMBAUCHE_RETOUR  # réembauché avec la date confirmée, pas l'ancienne
     with plateforme.moteur.connect() as c:
         motifs = dict(
             c.execute(
@@ -267,8 +295,26 @@ def test_import_atomique_un_depart_deja_enregistre_annule_toute_l_importation(
     reponse = _importer(plateforme, _entetes(connecter), jeu, _classeur(jeu), [{"employeId": jeu.stc, "motif": "STC"}])
 
     assert reponse.status_code == 400, reponse.text
-    assert "Un départ est déjà enregistré pour cet employé ce mois-ci" in reponse.json()["message"]
+    # La sortie du mois déjà saisie par les RH reste acquise : l'analyse ne la repropose pas (KAN-328).
+    assert "n'a pas été proposé par l'analyse du fichier" in reponse.json()["message"]
     assert _bulletins(plateforme, jeu) == 0, "rollback multi-lignes : aucun bulletin ne doit rester"
+    assert _statut(plateforme, jeu.retour)[0] == "INACTIF"
+
+
+def test_un_retour_sans_date_d_embauche_refuse_l_import(
+    plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
+) -> None:
+    """KAN-329 : un retour non confirmé (ligne décochée) refuse tout l'import ; rien n'est écrit."""
+    reponse = plateforme.client.post(
+        "/paie/import",
+        headers=_entetes(connecter),
+        data={"periode": jeu.periode, "periode_confirmee": "true", "departs": json.dumps({"departs": []})},
+        files={"file": ("paie.xlsx", _classeur(jeu), TYPE_XLSX)},
+    )
+
+    assert reponse.status_code == 400, reponse.text
+    assert "Import D" in reponse.json()["message"] and "date d'embauche" in reponse.json()["message"]
+    assert _bulletins(plateforme, jeu) == 0
     assert _statut(plateforme, jeu.retour)[0] == "INACTIF"
 
 
@@ -316,7 +362,7 @@ def _importer_avec_equipes(
         "/paie/import",
         headers=entetes,
         data={"periode": jeu.periode, "periode_confirmee": "true", "equipes": json.dumps({"decisions": decisions})},
-        files={"file": ("paie.xlsx", _classeur(jeu), TYPE_XLSX)},
+        files={"file": ("paie.xlsx", _classeur(jeu, avec_retour=False), TYPE_XLSX)},
     )
 
 
@@ -447,7 +493,7 @@ def test_reimporter_un_mois_existant_est_refuse_sans_toucher_aux_bulletins_ni_au
 ) -> None:
     entetes = _entetes(connecter)
     premier = _classeur_mois(jeu, [("A", 26, 1000, None), ("B", 26, 1000, None)])
-    assert _importer(plateforme, entetes, jeu, premier, []).status_code == 200
+    assert _importer(plateforme, entetes, jeu, premier, [], retour=False).status_code == 200
     with plateforme.moteur.connect() as c:
         bulletin_a = c.execute(
             text("SELECT id FROM paie WHERE employee_id = :e AND periode = :p"),
@@ -469,7 +515,7 @@ def test_reimporter_un_mois_existant_est_refuse_sans_toucher_aux_bulletins_ni_au
         assert [c["code"] for c in analyse["blocagesPeriode"]] == ["MOIS_DEJA_IMPORTE"]
         assert "n'écrase jamais un bulletin" in analyse["blocagesPeriode"][0]["message"]
 
-        reponse = _importer(plateforme, entetes, jeu, corrige, [])
+        reponse = _importer(plateforme, entetes, jeu, corrige, [], retour=False)
 
         assert reponse.status_code == 400, reponse.text
         with plateforme.moteur.connect() as c:
@@ -492,3 +538,71 @@ def test_reimporter_un_mois_existant_est_refuse_sans_toucher_aux_bulletins_ni_au
     finally:
         with plateforme.moteur.begin() as c:
             c.execute(text("DELETE FROM heures_supp WHERE employee_id = :e"), {"e": jeu.present})
+
+
+def test_un_inactif_marque_stc_garde_son_bulletin_sans_depart_ni_retour(
+    plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
+) -> None:
+    """KAN-340 : le solde de tout compte d'un employé déjà sorti n'est ni un second départ ni un retour."""
+    entetes = _entetes(connecter)
+    contenu = _classeur(jeu, observation_retour="STC")
+    analyse = _analyser(plateforme, entetes, jeu, contenu).json()
+    assert jeu.retour not in [d["employeId"] for d in analyse["departs"]]
+    assert jeu.retour not in [r["employeId"] for r in analyse["retours"]]
+
+    reponse = _importer(plateforme, entetes, jeu, contenu, [{"employeId": jeu.stc, "motif": "STC"}], retour=False)
+
+    assert reponse.status_code == 200, reponse.text
+    assert reponse.json()["retours"] == 0
+    assert _statut(plateforme, jeu.retour) == ("INACTIF", None)
+    assert _bulletins(plateforme, jeu) == 3
+
+
+def test_aligner_la_fiche_d_un_inactif_ne_lui_donne_pas_de_chantier(
+    plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
+) -> None:
+    """KAN-340 : l'écart de salaire d'un inactif s'aligne sans violer la contrainte d'affectation (ni 500)."""
+    with plateforme.moteur.begin() as c:
+        c.execute(text("UPDATE employe SET salaire = 900 WHERE id = :e"), {"e": jeu.retour})
+
+    reponse = plateforme.client.post(
+        "/paie/import/corrections",
+        headers=_entetes(connecter),
+        data={"periode": jeu.periode, "corrections": json.dumps({"aligner": [{"employeId": jeu.retour}]})},
+        files={"file": ("paie.xlsx", _classeur(jeu), TYPE_XLSX)},
+    )
+
+    assert reponse.status_code == 200, reponse.text
+    assert _statut(plateforme, jeu.retour) == ("INACTIF", None)
+    with plateforme.moteur.connect() as c:
+        salaire = c.execute(text("SELECT salaire FROM employe WHERE id = :e"), {"e": jeu.retour}).scalar_one()
+    assert salaire == 1000
+
+
+def test_supprimer_le_mois_importe_efface_ses_departs_et_remet_les_fiches_en_poste(
+    plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
+) -> None:
+    """KAN-340 : supprimer tout le mois retire aussi les départs que son import avait enregistrés (STC et absents)."""
+    entetes = _entetes(connecter)
+    with plateforme.moteur.begin() as c:
+        c.execute(
+            text("INSERT INTO employe_sortie (employee_id, periode, motif) VALUES (:e, :p, 'Démission RH')"),
+            {"e": jeu.present, "p": jeu.periode_numerique - 1},
+        )
+    departs = [{"employeId": jeu.stc, "motif": "STC"}, {"employeId": jeu.absent, "motif": "Absent du fichier"}]
+    assert _importer(plateforme, entetes, jeu, _classeur(jeu), departs).status_code == 200
+
+    suppression = plateforme.client.post(
+        "/paie/suppression",
+        headers=entetes,
+        json={"criteres": {"periode": jeu.periode}, "nombreAttendu": 3},
+    )
+
+    assert suppression.status_code == 200, suppression.text
+    assert _statut(plateforme, jeu.stc) == ("ACTIF", jeu.chantier)
+    assert _statut(plateforme, jeu.absent) == ("ACTIF", jeu.chantier)
+    with plateforme.moteur.connect() as c:
+        restants = c.execute(
+            text("SELECT employee_id, motif FROM employe_sortie WHERE employee_id = ANY(:e)"), {"e": jeu.employes}
+        ).all()
+    assert [tuple(r) for r in restants] == [(jeu.present, "Démission RH")], "un départ saisi par les RH reste"

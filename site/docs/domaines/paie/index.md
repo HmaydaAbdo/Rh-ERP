@@ -58,11 +58,11 @@ règles détaillées suivent dans les sections suivantes.
 
 | Fonction | Routes | Permission | Audit |
 |---|---|---|---|
-| Saisie d'un bulletin | `POST /paie`, `PUT /paie/{id}` | `PAIE_WRITE` **et** `EMPLOYEE_WRITE` (le choix d'équipe met aussi à jour la fiche) | `PAIE_CREATION`, `PAIE_MODIFICATION` |
+| Saisie d'un bulletin | `POST /paie`, `PUT /paie/{id}` | `PAIE_WRITE` **et** `EMPLOYEE_UPDATE` (le choix d'équipe met aussi à jour la fiche) | `PAIE_CREATION`, `PAIE_MODIFICATION` |
 | Lecture, recherche, options | `GET /paie/{id}`, `POST /paie/search`, `/paie/options/chantiers`, `/paie/options/equipes`, `/paie/periodes`, `/paie/periodes/search`, `/paie/chantiers`, `/paie/chantiers/search`, `/paie/materiel` | `PAIE_READ` | — |
 | Suppression | `DELETE /paie/{id}` ; groupée `POST /paie/suppression` | `PAIE_DELETE` ; `PAIE_PURGE` | `PAIE_SUPPRESSION`, `PAIE_SUPPRESSION_GROUPE` |
 | Restauration | `POST /paie/restauration/{idEntreeAudit}` | `PAIE_RESTORE` | `PAIE_RESTAURATION_GROUPE` |
-| Assistant d'import | `POST /paie/import/analyse`, `/paie/import/corrections`, `/paie/import` ; `GET /paie/import/modele` | `PAIE_IMPORT` (+ `PAIE_READ` pour l'analyse, + `EMPLOYEE_WRITE` pour les corrections des fiches) | `PAIE_IMPORT`, `PAIE_IMPORT_CORRECTION` |
+| Assistant d'import | `POST /paie/import/analyse`, `/paie/import/corrections`, `/paie/import` ; `GET /paie/import/modele` | `PAIE_IMPORT` (+ `PAIE_READ` pour l'analyse, + `EMPLOYEE_UPDATE` pour les corrections des fiches) | `PAIE_IMPORT`, `PAIE_IMPORT_CORRECTION` |
 | Export Excel | `POST /paie/export` | `PAIE_EXPORT` | `PAIE_EXPORT_EXCEL` |
 | Rapport PDF | `POST /paie/report/pdf` | `PAIE_EXPORT` | `PAIE_RAPPORT_PDF` |
 | Parcours d'un employé | `GET /paie/employes/{id}/parcours` | `PAIE_READ` | — |
@@ -134,7 +134,7 @@ il n'écrit, n'importe, ne supprime et ne restaure rien, et n'exécute aucun SQL
 | `paie_mouvements` | Tous les mois : effectif, variation, entrées, plus payés, sorties, mutations, avec le champ `definitions` à citer | `PAIE_READ` | `MCP_PAIE_MOUVEMENTS` |
 | `paie_qualite` | Bulletins sans équipe, sans observation, tranches de salaire total | `PAIE_READ` | `MCP_PAIE_QUALITE` |
 | `paie_bulletins_rechercher` | Bulletins d'un mois par nom, CIN ou périmètre (pages de 20 avec total et pages suivantes accessibles) : jours, primes, salaire total, observation | `PAIE_READ` | `MCP_PAIE_BULLETINS_RECHERCHER` |
-| `paie_afficher_vue` | Affiche dans la conversation la vraie page de la paie (sélecteur de vue Tabulaire, Cartes, Analytique, barre de filtres et vue), réglée sur un mois, un périmètre et une vue de départ (`vue`) : l'utilisateur filtre et change de vue ensuite lui-même, sans rappeler l'agent. Lecture seule pour l'agent (aucune suppression en groupe) ; les boutons **Importer** (assistant en fenêtre, règle « un import ajoute, il ne modifie jamais ») et **Exporter** de l'en-tête sont ceux de la page, avec les mêmes droits (`PAIE_IMPORT` + `PAIE_READ`, `PAIE_EXPORT`) et le même audit, et ce sont des clics de l'utilisateur : un import réussi recharge toutes les vues de la paie de la conversation. **Agrandir** ouvre la vraie page (`/paie`, `/paie/cartes` ou `/paie/analytique` selon la vue affichée) avec les mêmes filtres en paramètres d'URL ; la page montre alors « Retour à la conversation », et le retour du navigateur ramène aussi à la conversation, dont le fil est repris. **Nouveau bulletin** et **Modifier** (sur une ligne du tableau) ouvrent le formulaire de la page en fenêtre de dialogue, sans quitter la conversation (même composant, mêmes droits `PAIE_WRITE` + `EMPLOYEE_WRITE`, même audit) : focus piégé et rendu au bouton, Échap, confirmation avant de fermer une saisie non enregistrée, brouillon d'un nouveau bulletin gardé dans le navigateur (onglet seulement) ; un enregistrement recharge toutes les vues. Voir et supprimer un bulletin quittent la conversation et n'y sont pas. La surface A2UI (`VuePage`) ne porte que les filtres et la vue de départ ; les données et les droits sont ceux de la page | `PAIE_READ` | `MCP_PAIE_AFFICHER_VUE` |
+| `paie_afficher_vue` | Affiche dans la conversation la vraie page de la paie (sélecteur de vue Tabulaire, Cartes, Analytique, barre de filtres et vue), réglée sur un mois, un périmètre et une vue de départ (`vue`) : l'utilisateur filtre et change de vue ensuite lui-même, sans rappeler l'agent. Lecture seule pour l'agent (aucune suppression en groupe) ; les boutons **Importer** (assistant en fenêtre, règle « un import ajoute, il ne modifie jamais ») et **Exporter** de l'en-tête sont ceux de la page, avec les mêmes droits (`PAIE_IMPORT` + `PAIE_READ`, `PAIE_EXPORT`) et le même audit, et ce sont des clics de l'utilisateur : un import réussi recharge toutes les vues de la paie de la conversation. **Agrandir** ouvre la vraie page (`/paie`, `/paie/cartes` ou `/paie/analytique` selon la vue affichée) avec les mêmes filtres en paramètres d'URL ; la page montre alors « Retour à la conversation », et le retour du navigateur ramène aussi à la conversation, dont le fil est repris. **Nouveau bulletin** et **Modifier** (sur une ligne du tableau) ouvrent le formulaire de la page en fenêtre de dialogue, sans quitter la conversation (même composant, mêmes droits `PAIE_WRITE` + `EMPLOYEE_UPDATE`, même audit) : focus piégé et rendu au bouton, Échap, confirmation avant de fermer une saisie non enregistrée, brouillon d'un nouveau bulletin gardé dans le navigateur (onglet seulement) ; un enregistrement recharge toutes les vues. Voir et supprimer un bulletin quittent la conversation et n'y sont pas. La surface A2UI (`VuePage`) ne porte que les filtres et la vue de départ ; les données et les droits sont ceux de la page | `PAIE_READ` | `MCP_PAIE_AFFICHER_VUE` |
 | `paie_export_preparer` | Prépare le classeur Excel de paie et rend une référence de téléchargement (JWT RS256, 5 minutes, liée à l'utilisateur, aux mois et aux chantiers) ; le fichier est généré au téléchargement par `GET /paie/export/agent/{reference}`, qui exige la connexion de cet utilisateur et `PAIE_EXPORT` (404 sinon) | `PAIE_EXPORT` **et** `PAIE_READ` | aucune (préparation en lecture) |
 | `rapport_preparer` | Prépare le rapport PDF : vérifie chantiers, effectif et masse puis propose d'ouvrir l'assistant d'export réglé ; **ne génère aucun fichier** | `PAIE_EXPORT` **et** `PAIE_READ` | `MCP_RAPPORT_PREPARER` |
 
@@ -293,8 +293,9 @@ reçoit le fichier et refait l'analyse (`import_service.py`, lecture du classeur
 | 1. Fichier | — | Le mois est **imposé** : celui qui suit exactement le dernier mois importé (au tout premier import, l'utilisateur le choisit). |
 | 2. Contrôle | `POST /paie/import/analyse` | Analyse **sans rien enregistrer**. Quatre sortes de problèmes, chacune avec sa solution (ci-dessous). On corrige, on réimporte le fichier corrigé, et on recommence jusqu'à **zéro problème**. |
 | — | `POST /paie/import/corrections` | Depuis le contrôle : met à jour des fiches avec les valeurs du fichier, ou crée les employés des CIN inconnus. Renvoie la nouvelle analyse. (Rouvrir un chantier clôturé passe par `PUT /chantiers/{id}`, puis le fichier est réanalysé.) |
-| 3. Départs | — | Les employés qui quittent Staport, **tous cochés** : ceux marqués STC ou « sortie » dans le fichier (motif « STC » / « Sortie » prérempli) et les actifs **absents** du fichier (motif à saisir). Décoché = l'employé reste en poste. Les employés sortis présents dans le fichier sont annoncés comme **retours** (ils repassent en poste). |
-| 4. Import | `POST /paie/import` | Refait l'analyse : refus (`400`) si le fichier n'est pas prêt ou si un départ envoyé n'a pas été proposé. Sinon, en une transaction : les bulletins, les retours (ACTIF), les départs confirmés (INACTIF + départ du mois dans `employe_sortie`). Si un employé du fichier a déjà un bulletin ce mois-là, l'analyse bloque le mois (`MOIS_DEJA_IMPORTE`) : un import n'écrase jamais un bulletin. |
+| 3. Départs | — | Les employés qui quittent Staport, **tous cochés** : ceux marqués STC ou « sortie » dans le fichier (motif « STC » / « Sortie » prérempli) et les actifs **absents** du fichier (motif à saisir). Décoché = l'employé reste en poste. |
+| 4. Retours | — | Les employés sortis présents dans le fichier pour un mois postérieur à leur sortie (KAN-329) : chacun est **réembauché** à l'import avec l'affectation et le salaire de sa ligne. La nouvelle date d'embauche est demandée, proposée au 1er du mois importé (après la sortie, au plus tard dans le mois importé, jamais future). Décoché = ligne refusée : l'import attend qu'elle soit retirée du fichier. Un employé sorti après le mois importé n'est pas un retour : son bulletin s'enregistre seul. |
+| 5. Import | `POST /paie/import` | Refait l'analyse : refus (`400`) si le fichier n'est pas prêt, si un départ envoyé n'a pas été proposé ou si un retour n'a pas de date valide. Sinon, en une transaction : les bulletins, les retours (ACTIF, nouvelle date d'embauche), les départs confirmés (INACTIF + départ du mois dans `employe_sortie`, avec la date d'embauche, le chantier et l'équipe de la période). Si un employé du fichier a déjà un bulletin ce mois-là, l'analyse bloque le mois (`MOIS_DEJA_IMPORTE`) : un import n'écrase jamais un bulletin. |
 
 ### La fiche suit le dernier bulletin
 
@@ -303,9 +304,11 @@ fiche de l'employé sur son **dernier bulletin** (`fiche_employe.aligner_fiche`)
 ce bulletin. Une observation « STC » ou « sortie » enregistre le départ du mois (`employe_sortie`, motif « STC » ou
 « Sortie ») ; si ce départ est au dernier mois, la fiche passe à « sortie » (sans chantier ni équipe). Supprimer ou corriger
 le bulletin retire le départ qu'il avait créé (un départ saisi à la main avec un autre motif n'est jamais touché) et
-recalcule la fiche. Un bulletin postérieur à un départ remet l'employé en poste, ; le salaire de la fiche est alors repris du bulletin
-(et son type s'en déduit). Le salaire de la fiche n'est pas modifié par
-les autres bulletins.
+recalcule la fiche. Un employé sorti n'est jamais remis en poste ici avec son ancienne date d'embauche (KAN-329) : créer un
+bulletin d'un mois postérieur à sa sortie est refusé (`428`) et l'écran propose « Réembaucher » sur place, puis enregistre le
+bulletin ; le bulletin du mois de la sortie reste accepté (dernier salaire). Seul un employé dont plus aucun départ ne reste
+(bulletin STC corrigé ou supprimé) redevient « en poste ». Pour un employé réembauché, les bulletins et départs d'avant sa
+date d'embauche (période close) ne changent plus la fiche. Le salaire de la fiche n'est pas modifié par les bulletins.
 
 ### Les problèmes du contrôle
 
@@ -323,7 +326,7 @@ l'ERP, les équipes ont leur propre domaine). Une **fonction** inconnue est **cr
 chantier clôturé est **rouvert par l'import** pour qui a `CHANTIER_WRITE` (`chantiersARouvrir`). Les deux opérations ont lieu
 dans la transaction de l'import, sont tracées dans le journal d'audit (`fonctions_creees`, `chantiers_rouverts`) et comptées
 dans le bilan. Sans le droit, le comportement est le blocage décrit ci-dessus.
-Les corrections demandent `PAIE_IMPORT`, `EMPLOYEE_WRITE` et `PAIE_READ` ; sans `EMPLOYEE_WRITE`, l'assistant n'offre que de
+Les corrections demandent `PAIE_IMPORT`, `EMPLOYEE_UPDATE` et `PAIE_READ` ; sans `EMPLOYEE_UPDATE`, l'assistant n'offre que de
 corriger le fichier.
 
 Le bulletin reprend les valeurs du fichier après alignement avec la fiche Employé; son équipe est l'équipe enregistrée
@@ -375,7 +378,8 @@ Le **mois s'applique à tout le fichier** — c'est un paramètre de la requête
 - `PaieImportAnalyseDto` (analyse et corrections) : `periode`, `totalLignes`, `erreurs[]` (`numeroLigne`, `cin`,
   `nomPrenom`, `raison`), `cinInconnus[]` (ligne, CIN, nom, fonction, chantier, équipe, salaire), `ecarts[]` (`employeId`,
   ligne, CIN, nom de la fiche, `champs[]` = `champ`/`base`/`fichier`, `departs[]` (`employeId`,
-  CIN, nom, `motif` « STC »/« Sortie » ou `null`), `retours[]`, `pret`.
+  CIN, nom, `motif` « STC »/« Sortie » ou `null`), `retours[]` (employé, CIN, nom, `periodeSortie`, `dateEmbaucheProposee`), `pret`.
+  À l'import, le champ `departs` porte `{ departs: [...], retours: [{ employeId, dateEmbauche }] }`.
 - `PaieImportCorrectionsDto` (partie JSON `corrections`) : `aligner[]` (`employeId`),
   `creer[]` (`numeroLigne`, `dateNaissance`, `dateEmbauche`).
 - `PaieImportDepartsDto` (partie JSON `departs`, facultative) : `departs[]` (`employeId`, `motif`).
@@ -477,7 +481,7 @@ Les trois vues (tabulaire, cartes, analytique) sont les routes filles de `PaieVu
 **onglets de vue** soulignés (Tabulaire, Cartes, Analytique) posés sur un filet, puis, **à droite, au même niveau**, les trois
 **actions** du moins au plus important : **Exporter**, **Importer** (bouton fractionné dont le menu propose le **modèle Excel**,
 le fichier que l'import attend) et **Nouveau bulletin** (bouton plein) — les mêmes dans les trois vues, chacun avec sa permission
-(`PAIE_EXPORT`, `PAIE_IMPORT`, `PAIE_WRITE` et `EMPLOYEE_WRITE` pour la création/modification). Dessous, la **barre de filtres** ; dessous, le contenu de la vue. Dans le tabulaire,
+(`PAIE_EXPORT`, `PAIE_IMPORT`, `PAIE_WRITE` et `EMPLOYEE_UPDATE` pour la création/modification). Dessous, la **barre de filtres** ; dessous, le contenu de la vue. Dans le tabulaire,
 une **barre du tableau** porte le total (« 972 bulletins ») à gauche et l'outil **Colonnes** à droite. Un import réussi
 **recrée la vue affichée** (`PaieVuesComponent.rafraichirVue`) : elle recharge ses données et les mois de la barre.
 
@@ -621,7 +625,7 @@ glisser-déposer, sélecteur de colonnes visibles et pagination avec total de li
 Prime RD, Total, Obs, Chantier, Équipe, Période). Chaque colonne peut être réordonnée et masquée séparément.
 
 Accès via la barre latérale (`core/navigation/nav-items.ts`, entrée « Paie », permission `PAIE_READ`). Les boutons
-de création et modification demandent `PAIE_WRITE` et `EMPLOYEE_WRITE` car le choix d'équipe met aussi à jour la fiche Employé. Suppression, import et export sont conditionnés par `PAIE_DELETE` (un bulletin), `PAIE_PURGE` (suppression en groupe),
+de création et modification demandent `PAIE_WRITE` et `EMPLOYEE_UPDATE` car le choix d'équipe met aussi à jour la fiche Employé. Suppression, import et export sont conditionnés par `PAIE_DELETE` (un bulletin), `PAIE_PURGE` (suppression en groupe),
 `PAIE_IMPORT` et `PAIE_EXPORT` (voir [../rbac/paie.md](droits.md)). Les sélecteurs du formulaire et des
 filtres (employé, fonction, chantier, équipe) interrogent les autres domaines : un rôle qui saisit des bulletins
 doit aussi pouvoir les lire.
@@ -689,7 +693,7 @@ repérer la couche touchée et vérifier ses points de contrôle.
 
 | Couche | Ce qu'elle contient | À vérifier quand on la modifie |
 |---|---|---|
-| **Application** | `router.py` et ses services (saisie, suppression, restauration), assistant d'import (`/paie/import/*`), export Excel, rapport PDF, parcours d'un employé ; audit `PAIE_*` ; côté Angular `portail/paie/` | Un bulletin par employé et par mois ; l'affectation du mois reste dans le bulletin ; `PAIE_WRITE` **et** `EMPLOYEE_WRITE` pour la saisie ; import atomique et corrections des fiches ; suppression et restauration auditées |
+| **Application** | `router.py` et ses services (saisie, suppression, restauration), assistant d'import (`/paie/import/*`), export Excel, rapport PDF, parcours d'un employé ; audit `PAIE_*` ; côté Angular `portail/paie/` | Un bulletin par employé et par mois ; l'affectation du mois reste dans le bulletin ; `PAIE_WRITE` **et** `EMPLOYEE_UPDATE` pour la saisie ; import atomique et corrections des fiches ; suppression et restauration auditées |
 | **Analytique** | `POST /paie/analytique` (`PaieAnalytiqueDto`), `POST /paie/effectifs`, `/paie/periodes` : source unique des vues Cartes et Analytique de tous les domaines | Ne jamais recalculer une définition ailleurs (effectif, masse, STC, entrées, plus payés, sorties) ; comparaison indisponible plutôt que zéro ; dernier mois importé par défaut ; mêmes définitions que le rapport PDF et l'assistant |
 | **IA** | `paie_indicateurs`, `paie_periodes`, `paie_repartition`, `paie_evolution`, `paie_mouvements`, `paie_qualite`, `paie_bulletins_rechercher`, `paie_afficher_vue` (`PAIE_READ`), `rapport_preparer` (`PAIE_EXPORT` + `PAIE_READ`, ne génère aucun fichier) | Lecture seule ; `definitions` de `paie_mouvements` citées ; filtres `chantierIds` / `equipeIds` (`0` = sans équipe) / `fonctionIds` ; descriptions d'outils à jour ; chaque nombre vérifié contre les outils ; le modèle ne calcule rien |
 

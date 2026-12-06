@@ -3,7 +3,7 @@ import { expect, Page, test } from '@playwright/test';
 
 import { mockApi, page as pageDe } from './support/api-mock';
 
-const DROITS = ['EMPLOYEE_READ', 'EMPLOYEE_WRITE', 'FUNCTION_READ', 'CHANTIER_READ', 'PAIE_READ', 'PAIE_WRITE', 'EQUIPE_READ', 'USER_MANAGE', 'ROLE_MANAGE'];
+const DROITS = ['EMPLOYEE_READ', 'EMPLOYEE_CREATE', 'EMPLOYEE_UPDATE', 'EMPLOYEE_IDENTITE_WRITE', 'EMPLOYEE_EMPLOI_WRITE', 'EMPLOYEE_PERSONNEL_READ', 'EMPLOYEE_PERSONNEL_WRITE', 'EMPLOYEE_REMUNERATION_READ', 'EMPLOYEE_REMUNERATION_WRITE', 'EMPLOYEE_CNSS_READ', 'EMPLOYEE_CNSS_WRITE', 'FUNCTION_READ', 'CHANTIER_READ', 'PAIE_READ', 'PAIE_WRITE', 'EQUIPE_READ', 'USER_MANAGE', 'ROLE_MANAGE'];
 
 const FONCTIONS = pageDe([
   { id: 1, libelle: 'MACON' },
@@ -59,11 +59,13 @@ test.describe('Formulaires (Signal Forms)', () => {
       await choisir(page, 'Fonction', 'CHAUFFEUR');
       await choisir(page, 'Chantier', 'C168');
       await expect(page.getByRole('combobox', { name: 'Fonction' })).toHaveValue('CHAUFFEUR');
+      await page.locator('#salaire').fill('5500');
+      await expect(page.getByRole('combobox', { name: 'Type de salaire' })).toHaveValue('Mensuel'); // déduit du montant
       await page.getByRole('button', { name: 'Créer' }).click();
 
       await expect(page).toHaveURL(/\/employees\/15$/);
       expect(mock.bodies['POST /employees']).toEqual([
-        { nomPrenom: 'Zahra Idrissi', cin: 'CD456', dateNaissance: '1985-01-31', dateEmbauche: '2018-05-14', fonctionId: 3, chantierId: 4, equipeId: null, salaire: null, typeSalaire: null, matriculeCnss: null, dateDeclarationCnss: null, civilite: null }
+        { nomPrenom: 'Zahra Idrissi', cin: 'CD456', dateNaissance: '1985-01-31', dateEmbauche: '2018-05-14', fonctionId: 3, chantierId: 4, equipeId: null, salaire: 5500, typeSalaire: 'MENSUEL', matriculeCnss: null, dateDeclarationCnss: null, civilite: null }
       ]);
     });
 

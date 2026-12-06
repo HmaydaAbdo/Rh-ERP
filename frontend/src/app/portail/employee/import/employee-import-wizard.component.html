@@ -1,0 +1,198 @@
+<stp-dialog header="Importer" width="860px" [open]="visible()" [closable]="etat() !== 'import'" (openChange)="setVisible($event)">
+  <div class="app-wizard">
+    <p class="app-wizard__sous-titre">{{ types[type()].libelle }} : rien n’est enregistré avant la dernière étape.</p>
+
+    <stp-stepper ariaLabel="Étapes de l'import" [etapes]="etapesStepper()" [courante]="etape()" [indexCourant]="indexEtape()" [termine]="etat() === 'termine'" (choisir)="allerA($event)" />
+
+    <div class="app-wizard__corps" [attr.aria-busy]="occupe()">
+      @if (erreur(); as message) {
+        <stp-message severity="error" class="app-wizard__alerte" role="alert" [text]="message" />
+      }
+
+      @if (etat() === 'saisie') {
+        @switch (etape()) {
+          @case ('type') {
+            <section class="app-wizard__panneau">
+              <p class="app-wizard__consigne">Que voulez-vous importer ?</p>
+              <div class="app-wizard__choix" role="radiogroup" aria-label="Type d'import">
+                @for (t of typesPermis(); track t) {
+                  <label class="app-wizard__choix-item" [class.app-wizard__choix-item--choisi]="type() === t">
+                    <input type="radio" name="typeImport" [checked]="type() === t" (change)="choisirType(t)" />
+                    <span>
+                      <strong>{{ types[t].libelle }}</strong>
+                      <small class="app-wizard__meta">{{ types[t].detail }}</small>
+                    </span>
+                  </label>
+                }
+              </div>
+            </section>
+          }
+
+          @case ('modele') {
+            <section class="app-wizard__panneau">
+              <p class="app-wizard__consigne">Partez du modèle Excel : ses colonnes sont celles que l’import attend.</p>
+              @if (type() === 'employes') {
+                <p class="app-wizard__legende">Une personne déjà connue par son CIN est mise à jour, ou réembauchée si elle est sortie. Une fonction ou un chantier absent est proposé à la création ; un chantier clôturé est réactivé.</p>
+              } @else {
+                <p class="app-wizard__legende">Chaque ligne donne le CIN, le matricule CNSS et la date de déclaration. Un CIN inconnu est signalé sans bloquer les autres lignes.</p>
+              }
+              <button stp-button variant="secondary" icon="file-spreadsheet" type="button" [loading]="occupe()" (click)="telechargerModele()">Télécharger le modèle Excel</button>
+            </section>
+          }
+
+          @case ('fichier') {
+            <section class="app-wizard__panneau">
+              <label class="app-wizard__depot" [class.app-wizard__depot--inactif]="occupe()">
+                <stp-icon name="file-spreadsheet" size="2rem" />
+                <strong>{{ occupe() ? 'Lecture du fichier…' : (fichier()?.name ?? 'Choisir le fichier Excel') }}</strong>
+                <span>{{ type() === 'employes' ? 'Le fichier est d’abord vérifié : vous verrez tout ce que l’import fera.' : 'Vous lancerez l’import une fois le fichier choisi.' }}</span>
+                <input type="file" accept=".xlsx" [disabled]="occupe()" (change)="surFichier($event)" />
+              </label>
+            </section>
+          }
+
+          @case ('verification') {
+            @if (analyse(); as a) {
+              <section class="app-wizard__panneau">
+                <dl class="app-wizard__bilan">
+                  <div><dt>Lignes lues</dt><dd>{{ a.totalLignes }}</dd></div>
+                  <div><dt>Nouvelles fiches</dt><dd>{{ a.nouveaux.length }}</dd></div>
+                  <div><dt>Réembauches</dt><dd>{{ a.retours.length }}</dd></div>
+                  <div><dt>Mises à jour</dt><dd>{{ a.misesAJour.length }}</dd></div>
+                  <div><dt>Déjà à jour</dt><dd>{{ a.inchanges }}</dd></div>
+                  <div><dt>Ignorées</dt><dd>{{ a.lignesIgnorees.length }}</dd></div>
+                </dl>
+
+                @if (a.fonctionsACreer.length || a.chantiersACreer.length || a.chantiersAReactiver.length) {
+                  <h3 class="app-wizard__etiquette">Références</h3>
+                  <ul class="app-wizard__liste">
+                    @if (a.fonctionsACreer.length) {
+                      <li>Fonctions créées : {{ a.fonctionsACreer.join(', ') }}</li>
+                    }
+                    @if (a.chantiersACreer.length) {
+                      <li>Chantiers créés : {{ a.chantiersACreer.join(', ') }} (à compléter ensuite dans Chantiers : désignation, localisation)</li>
+                    }
+                    @if (a.chantiersAReactiver.length) {
+                      <li>Chantiers clôturés réactivés : {{ a.chantiersAReactiver.join(', ') }}</li>
+                    }
+                  </ul>
+                }
+
+                @if (a.retours.length) {
+                  <h3 class="app-wizard__etiquette">Anciens employés réembauchés</h3>
+                  <ul class="app-wizard__liste">
+                    @for (r of a.retours; track r.numeroLigne) {
+                      <li>
+                        <strong>{{ r.nomPrenom }}</strong> <small>CIN {{ r.cin }}@if (r.periodeSortie) { · sorti(e) en {{ libellePeriode(r.periodeSortie) }}} · nouvelle embauche le {{ jour(r.dateEmbauche) }}</small>
+                      </li>
+                    }
+                  </ul>
+                }
+
+                @if (a.misesAJour.length) {
+                  <h3 class="app-wizard__etiquette">Fiches mises à jour</h3>
+                  <ul class="app-wizard__liste">
+                    @for (m of a.misesAJour; track m.numeroLigne) {
+                      <li>
+                        <strong>{{ m.nomPrenom }}</strong> <small>CIN {{ m.cin }}</small>
+                        <ul>
+                          @for (c of m.changements; track c.champ) {
+                            <li>{{ c.champ }} : {{ c.avant ?? '—' }} → {{ c.apres ?? '—' }}</li>
+                          }
+                        </ul>
+                      </li>
+                    }
+                  </ul>
+                }
+
+                @if (a.mineurs.length) {
+                  <label class="app-wizard__option">
+                    <input type="checkbox" [checked]="confirmerMineurs()" (change)="confirmerMineurs.set(coche($event))" />
+                    <span>
+                      Je confirme l’embauche de {{ a.mineurs.length === 1 ? 'ce mineur' : 'ces mineurs' }} :
+                      @for (m of a.mineurs; track m.numeroLigne; let dernier = $last) {
+                        {{ m.nomPrenom }} ({{ m.age }} ans){{ dernier ? '' : ', ' }}
+                      }
+                      <small>Sans confirmation, {{ a.mineurs.length === 1 ? 'sa ligne est ignorée' : 'leurs lignes sont ignorées' }}.</small>
+                    </span>
+                  </label>
+                }
+
+                @if (a.lignesIgnorees.length) {
+                  <h3 class="app-wizard__etiquette">Lignes ignorées</h3>
+                  <p class="app-wizard__legende">Elles ne bloquent pas l’import. Corrigez-les dans le fichier puis réimportez-le : les lignes déjà enregistrées seront « déjà à jour ».</p>
+                  <stp-table label="Lignes ignorées à l’import" [value]="a.lignesIgnorees" [columns]="colonnesIgnorees" [paginated]="false" [reorderable]="false" [rowActionsVisible]="false" />
+                }
+              </section>
+            }
+          }
+        }
+      }
+
+      @if (etat() === 'import') {
+        <stp-wizard-state etat="encours" titre="Import en cours" class="app-wizard__panneau">
+          <p class="m-0">Tout est enregistré en une fois.</p>
+        </stp-wizard-state>
+      }
+
+      @if (etat() === 'termine') {
+        @if (resultat(); as r) {
+          <stp-wizard-state etat="termine" titre="Employés importés" class="app-wizard__panneau">
+            <p class="m-0">{{ r.crees }} créé(s) · {{ r.reembauches }} réembauché(s) · {{ r.misAJour }} mis à jour · {{ r.inchanges }} déjà à jour</p>
+            @if (r.fonctionsCreees.length || r.chantiersCrees.length || r.chantiersReactives.length) {
+              <p class="m-0">{{ r.fonctionsCreees.length }} fonction(s) créée(s) · {{ r.chantiersCrees.length }} chantier(s) créé(s) · {{ r.chantiersReactives.length }} chantier(s) réactivé(s)</p>
+            }
+            <div class="app-wizard__boutons-fin">
+              <button stp-button type="button" (click)="setVisible(false)">Fermer</button>
+            </div>
+          </stp-wizard-state>
+          @if (r.lignesIgnorees.length) {
+            <stp-table label="Lignes ignorées à l’import" [value]="r.lignesIgnorees" [columns]="colonnesIgnorees" [paginated]="false" [reorderable]="false" [rowActionsVisible]="false" />
+          }
+        }
+        @if (resultatCnss(); as r) {
+          <stp-wizard-state etat="termine" titre="Déclarations CNSS importées" class="app-wizard__panneau">
+            <p class="m-0">{{ r.misAJour }} fiche(s) mise(s) à jour · {{ r.inchanges }} déjà à jour · {{ r.sansDeclaration }} sans déclaration@if (r.doublons) { · {{ r.doublons }} doublon(s) identique(s)}</p>
+            @if (r.ignores) {
+              <p class="m-0">{{ r.ignores }} ligne(s) ignorée(s) : créez les fiches manquantes ou corrigez le fichier, puis réimportez-le.</p>
+            }
+            <div class="app-wizard__boutons-fin">
+              <button stp-button type="button" (click)="setVisible(false)">Fermer</button>
+            </div>
+          </stp-wizard-state>
+          @if (r.lignesIgnorees.length) {
+            <stp-table label="Lignes de déclarations CNSS ignorées" [value]="r.lignesIgnorees" [columns]="colonnesIgnorees" [paginated]="false" [reorderable]="false" [rowActionsVisible]="false" />
+          }
+        }
+      }
+    </div>
+
+    @if (etat() === 'saisie') {
+      <footer class="app-wizard__pied">
+        <button stp-button variant="text" icon="arrow-left" type="button" (click)="precedent()" [style.visibility]="indexEtape() > 0 ? 'visible' : 'hidden'">Retour</button>
+        @switch (etape()) {
+          @case ('type') {
+            <button stp-button icon="arrow-right" type="button" (click)="suivant()">Continuer</button>
+          }
+          @case ('modele') {
+            <span class="app-wizard__indice">Votre fichier est prêt ? Continuez.</span>
+            <button stp-button icon="arrow-right" type="button" (click)="suivant()">Continuer</button>
+          }
+          @case ('fichier') {
+            @if (type() === 'cnss') {
+              <button stp-button icon="upload" type="button" [disabled]="!fichier()" (click)="importer()">Importer les déclarations</button>
+            } @else {
+              <span class="app-wizard__indice">Choisissez le fichier pour lancer la vérification.</span>
+            }
+          }
+          @case ('verification') {
+            @if (aEnregistrer() === 0) {
+              <span class="app-wizard__indice">Rien à enregistrer : corrigez le fichier et choisissez-le de nouveau.</span>
+            }
+            <button stp-button icon="upload" type="button" [disabled]="aEnregistrer() === 0" (click)="importer()">Confirmer et importer</button>
+          }
+        }
+      </footer>
+    }
+  </div>
+</stp-dialog>

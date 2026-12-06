@@ -24,11 +24,13 @@
       <stp-field-error [field]="form.cin" />
     </div>
 
-    <div class="field">
-      <label for="dateNaissance">Date de naissance <span class="field__req" aria-hidden="true">*</span></label>
-      <stp-date-input inputId="dateNaissance" [formField]="form.dateNaissance" />
-      <stp-field-error [field]="form.dateNaissance" />
-    </div>
+    @if (voitPersonnel()) {
+      <div class="field">
+        <label for="dateNaissance">Date de naissance <span class="field__req" aria-hidden="true">*</span></label>
+        <stp-date-input inputId="dateNaissance" [formField]="form.dateNaissance" />
+        <stp-field-error [field]="form.dateNaissance" />
+      </div>
+    }
 
     <div class="field">
       <label for="dateEmbauche">Date d'embauche <span class="field__req" aria-hidden="true">*</span></label>
@@ -54,7 +56,7 @@
       <app-lazy-select
         ariaLabel="Chantier" inputId="chantierId"
         [formField]="form.chantierId"
-        [source]="chantierReferenceService"
+        [source]="sourceChantiers()"
         optionLabel="code"
         placeholder="Sélectionner un chantier"
       ></app-lazy-select>
@@ -75,7 +77,33 @@
       <p class="app-form__hint">Un employé sorti n’a pas d’affectation courante. Son historique reste conservé dans ses bulletins de paie.</p>
     }
 
-    @if (voitLaPaie()) {
+    @if (titulaireDuCin(); as titulaire) {
+      <stp-message severity="error">
+        Le CIN {{ titulaire.cin }} appartient déjà à {{ titulaire.nomPrenom }} ({{ titulaire.statut === 'INACTIF' ? 'Sorti' : 'En poste' }}).
+        @if (titulaire.statut === 'INACTIF' && employeeId() === null) {
+          C’est un ancien employé : réembauchez-le au lieu de créer une nouvelle fiche.
+        }
+        <a [routerLink]="['/employees', titulaire.id]">Voir sa fiche</a>
+      </stp-message>
+      @if (titulaire.statut === 'INACTIF' && employeeId() === null && peutReembaucher()) {
+        <div class="app-form__wide">
+          <button stp-button type="button" icon="user-check" (click)="reembaucheOuverte.set(true)">Réembaucher {{ titulaire.nomPrenom }}</button>
+        </div>
+      }
+    }
+
+    @if (titulaireDuMatricule(); as titulaire) {
+      <stp-message severity="error">
+        Le matricule CNSS {{ titulaire.matriculeCnss }} appartient déjà à {{ titulaire.nomPrenom }} ({{ titulaire.statut === 'INACTIF' ? 'Sorti' : 'En poste' }}).
+        <a [routerLink]="['/employees', titulaire.id]">Voir sa fiche</a>
+      </stp-message>
+    }
+
+    @if (salaireACompleter()) {
+      <stp-message severity="warn" text="Salaire à compléter : la fiche a été créée sans salaire." />
+    }
+
+    @if (voitSalaire()) {
       <div class="field">
         <label for="salaire">Salaire</label>
         <stp-number-input inputId="salaire" [formField]="form.salaire" [maxFractionDigits]="0" />
@@ -87,6 +115,19 @@
         <stp-select ariaLabel="Type de salaire" inputId="typeSalaire" [formField]="form.typeSalaire" [options]="typeSalaireOptions" placeholder="Non renseigné"></stp-select>
         <stp-field-error [field]="form.typeSalaire" />
       </div>
+
+      @if (!isEditMode()) {
+        <p class="app-form__hint">Facultatif : sans salaire, la fiche sera « Salaire à compléter ».</p>
+      }
+
+      @if (salaireVerrouille()) {
+        <p class="app-form__hint">Changer le salaire demande le droit de modifier la rémunération.</p>
+      }
+      @if (salaireEffacementInterdit()) {
+        <stp-message severity="error" text="Un salaire saisi ne peut pas être effacé." />
+      }
+    } @else if (!isEditMode()) {
+      <p class="app-form__hint">Le salaire sera complété par le gestionnaire de paie.</p>
     }
 
     <div class="field">
@@ -94,29 +135,34 @@
       <stp-select ariaLabel="Civilité" inputId="civilite" [formField]="form.civilite" [options]="civiliteOptions" placeholder="Non renseignée"></stp-select>
     </div>
 
-    <div class="field">
-      <label for="matriculeCnss">Matricule CNSS (facultatif)</label>
-      <input class="stp-input" spellcheck="false" autocomplete="off" inputmode="numeric" id="matriculeCnss" type="text" [formField]="form.matriculeCnss" />
-      <stp-field-error [field]="form.matriculeCnss" />
-    </div>
-
-    <div class="field">
-      <label for="dateDeclarationCnss">Date de déclaration CNSS (facultative)</label>
-      <stp-date-input inputId="dateDeclarationCnss" [formField]="form.dateDeclarationCnss" />
-      <stp-field-error [field]="form.dateDeclarationCnss" />
-    </div>
-
-    @if (isEditMode()) {
+    @if (voitCnss()) {
       <div class="field">
-        <label for="statut">Statut <span class="field__req" aria-hidden="true">*</span></label>
-        <stp-select ariaLabel="Statut" inputId="statut" [formField]="form.statut" [options]="statutOptions"></stp-select>
+        <label for="matriculeCnss">Matricule CNSS (facultatif)</label>
+        <input class="stp-input" spellcheck="false" autocomplete="off" inputmode="numeric" id="matriculeCnss" type="text" [formField]="form.matriculeCnss" />
+        <stp-field-error [field]="form.matriculeCnss" />
       </div>
+
+      <div class="field">
+        <label for="dateDeclarationCnss">Date de déclaration CNSS (facultative)</label>
+        <stp-date-input inputId="dateDeclarationCnss" [formField]="form.dateDeclarationCnss" />
+        <stp-field-error [field]="form.dateDeclarationCnss" />
+      </div>
+    }
+
+    @if (isEditMode() && estInactif()) {
+      <p class="app-form__hint">Employé sorti : le statut ne se modifie pas ici. Depuis sa fiche, « Annuler la sortie » corrige une sortie faite par erreur.</p>
+    }
+
+    @if (creationInterdite()) {
+      <stp-message severity="error" text="La création d’un employé demande le droit de créer et de modifier l’identité, l’emploi et les données personnelles." />
     }
 
     <div class="app-form__actions">
       <a stp-button variant="text" routerLink="/employees">Annuler</a>
-      <button stp-button type="submit" [loading]="form().submitting()">{{ isEditMode() ? 'Enregistrer' : 'Créer' }}</button>
+      <button stp-button type="submit" [disabled]="creationInterdite()" [loading]="form().submitting()">{{ isEditMode() ? 'Enregistrer' : 'Créer' }}</button>
     </div>
   </form>
   }
 </div>
+
+<app-employee-reembauche [employee]="titulaireDuCin()" [dateProposee]="dateEmbaucheSaisie()" [(open)]="reembaucheOuverte" (reembauche)="apresReembauche($event)" />

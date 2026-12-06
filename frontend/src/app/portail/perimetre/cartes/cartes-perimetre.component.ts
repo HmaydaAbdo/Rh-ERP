@@ -97,7 +97,12 @@ export class CartesPerimetreComponent implements OnInit {
   }
 
   protected readonly voitEmployes = computed(() => this.authService.hasPermission('EMPLOYEE_READ') && !this.module().cartesHeuresSuppSeules);
-  protected readonly voitPaie = computed(() => this.authService.hasPermission('PAIE_READ') && !this.module().cartesHeuresSuppSeules);
+  protected readonly voitPaie = computed(
+    () =>
+      this.authService.hasPermission('PAIE_READ') &&
+      (this.module().permissionsMontants ?? []).every((code) => this.authService.hasPermission(code)) &&
+      !this.module().cartesHeuresSuppSeules
+  );
   protected readonly voitHeuresSupp = computed(() => this.authService.hasPermission('HEURES_SUP_READ') && !!this.module().critereHeuresSupp);
   protected readonly niveauPeriodeActif = computed(() =>
     (!!this.module().niveauPeriode && this.voitPaie()) || (!!this.module().niveauPeriodeHeuresSupp && this.voitHeuresSupp())

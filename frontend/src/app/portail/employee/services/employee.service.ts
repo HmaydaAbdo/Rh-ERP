@@ -12,9 +12,15 @@ import {
   DimensionEmployes,
   EmployeeAnalytique,
   EmployeeCreateRequest,
+  EmployeeImportAnalyse,
   EmployeeImportResult,
+  EmployeeReembauchePreparation,
+  EmployeeReembaucheRequest,
   EmployeeRegroupement,
   EmployeeSearchCriteria,
+  EmployeeSortieRequest,
+  EmployeeSortieResultat,
+  EmployeeSuppressionBilan,
   EmployeeUpdateRequest
 } from '../models/employee.model';
 
@@ -60,21 +66,56 @@ export class EmployeeService {
     return this.http.put<Employee>(`${this.baseUrl}/${id}`, dto);
   }
 
+  sortir(id: number, dto: EmployeeSortieRequest): Observable<EmployeeSortieResultat> {
+    return this.http.post<EmployeeSortieResultat>(`${this.baseUrl}/${id}/sortie`, dto);
+  }
+
+  annulerSortie(id: number, dto: { version: number; reactiverChantier?: boolean }): Observable<EmployeeSortieResultat> {
+    return this.http.post<EmployeeSortieResultat>(`${this.baseUrl}/${id}/sortie/annulation`, dto);
+  }
+
+  /** Préremplissage de « Réembaucher » : affectation d'avant la sortie, dernier salaire, comptes désactivés. */
+  preparerReembauche(id: number): Observable<EmployeeReembauchePreparation> {
+    return this.http.get<EmployeeReembauchePreparation>(`${this.baseUrl}/${id}/reembauche`);
+  }
+
+  reembaucher(id: number, dto: EmployeeReembaucheRequest): Observable<EmployeeSortieResultat> {
+    return this.http.post<EmployeeSortieResultat>(`${this.baseUrl}/${id}/reembauche`, dto);
+  }
+
+  /** Avant la confirmation : l'historique qui interdit la suppression, et les comptes qui seront détachés. */
+  bilanSuppression(id: number): Observable<EmployeeSuppressionBilan> {
+    return this.http.get<EmployeeSuppressionBilan>(`${this.baseUrl}/${id}/suppression`);
+  }
+
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);
   }
 
-  importer(file: File): Observable<EmployeeImportResult> {
+  /** Vérification de l'assistant : ce que l'import fera, sans rien écrire (`EMPLOYEE_IMPORT`). */
+  analyserImport(file: File): Observable<EmployeeImportAnalyse> {
     const formData = new FormData();
     formData.append('file', file);
-    return this.http.post<EmployeeImportResult>(`${this.baseUrl}/import`, formData);
+    return this.http.post<EmployeeImportAnalyse>(`${this.baseUrl}/import/analyse`, formData);
   }
 
-  /** Déclarations CNSS (CIN, matricule, date de déclaration) : atomique, une ligne refusée n'écrit rien (`EMPLOYEE_IMPORT`). */
+  /** Enregistre les lignes valides ; les mineurs ne sont créés qu'avec `confirmerMineurs`. */
+  importer(file: File, confirmerMineurs = false): Observable<EmployeeImportResult> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const params = new HttpParams({ fromObject: { confirmerMineurs } });
+    return this.http.post<EmployeeImportResult>(`${this.baseUrl}/import`, formData, { params });
+  }
+
+  /** Déclarations CNSS (CIN, matricule, date de déclaration) : les lignes valides sont enregistrées, les autres listées (`EMPLOYEE_CNSS_IMPORT`). */
   importerCnss(file: File): Observable<CnssImportResult> {
     const formData = new FormData();
     formData.append('file', file);
     return this.http.post<CnssImportResult>(`${this.baseUrl}/import/cnss`, formData);
+  }
+
+  telechargerModeleCnss(): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/import/cnss/modele`, { responseType: 'blob' });
   }
 
   /** L'attestation de travail en Word ; la civilité choisie reste sur la fiche (`DOCUMENT_ADMIN_EDITER`). */

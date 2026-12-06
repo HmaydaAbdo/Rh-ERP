@@ -21,6 +21,10 @@ const parametres = z.object({
     .nullable()
     .optional()
     .describe('Statut ; null retire le filtre.'),
+  salaireACompleter: z
+    .boolean()
+    .optional()
+    .describe('Vrai pour ne montrer que les fiches sans salaire (réservé à qui voit la rémunération).'),
   reinitialiser: z
     .boolean()
     .optional()
@@ -44,6 +48,7 @@ export function fusionnerFiltres(
     chantierIds: demande.chantierIds ?? base.chantierIds,
     equipeIds: demande.equipeIds ?? base.equipeIds,
     statut: demande.statut === undefined ? base.statut : demande.statut,
+    salaireACompleter: demande.salaireACompleter ?? base.salaireACompleter,
   };
 }
 
@@ -59,7 +64,8 @@ export function outilFiltresEmployes(
   return {
     name: 'employes_regler_filtres',
     description:
-      'Règle les filtres de la page « Employés » actuellement ouverte (nom, CIN, fonctions, chantiers, équipes, statut). ' +
+      'Règle les filtres de la page « Employés » actuellement ouverte (nom, CIN, fonctions, chantiers, équipes, statut, ' +
+      'salaire à compléter). ' +
       'À utiliser seulement si l’écran ouvert est la liste des employés. Ne change pas de page.',
     parameters: parametres,
     handler: async (demande) => {

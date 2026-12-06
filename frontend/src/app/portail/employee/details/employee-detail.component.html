@@ -27,6 +27,19 @@
         @if (canViewHistory()) {
           <button stp-button variant="secondary" icon="history" type="button" (click)="historiqueOuvert.set(true)">Historique</button>
         }
+        @if (peutSortir()) {
+          @if (employee.statut === 'ACTIF') {
+            <button stp-button variant="secondary" icon="log-out" type="button" (click)="sortieOuverte.set(true)">Sortie</button>
+          } @else {
+            <button stp-button variant="secondary" icon="history" type="button" [loading]="annulationEnCours()" (click)="annulerSortie(employee)">Annuler la sortie</button>
+          }
+        }
+        @if (peutReembaucher() && employee.statut === 'INACTIF') {
+          <button stp-button variant="secondary" icon="user-check" type="button" (click)="reembaucheOuverte.set(true)">Réembaucher</button>
+        }
+        @if (peutSupprimer()) {
+          <button stp-button variant="danger-text" icon="trash-2" type="button" (click)="suppressionOuverte.set(true)">Supprimer</button>
+        }
         @if (canWrite()) {
           <a stp-button [routerLink]="['/employees', employee.id, 'edit']">Modifier</a>
         }
@@ -48,14 +61,14 @@
           <dt>Équipe</dt>
           <dd>{{ employee.equipe ? employee.equipe.code + ' — ' + employee.equipe.libelle : 'Sans équipe' }}</dd>
         </div>
-        @if (voitLaPaie()) {
+        @if (voitRemuneration()) {
           <div>
             <dt>Salaire</dt>
             <dd>
               @if (employee.salaire !== null) {
                 {{ employee.salaire | number: '1.0-0' }} {{ employee.typeSalaire === 'JOURNALIER' ? 'par jour' : 'par mois' }}
               } @else {
-                Non renseigné
+                <stp-badge value="À compléter" severity="warning"></stp-badge>
               }
             </dd>
           </div>
@@ -64,10 +77,13 @@
           <dt>Ancienneté</dt>
           <dd>{{ anciennete() }} <small>depuis le {{ employee.dateEmbauche | date: 'dd/MM/yyyy' }}</small></dd>
         </div>
-        <div>
-          <dt>Âge</dt>
-          <dd>{{ age() }} ans <small>né le {{ employee.dateNaissance | date: 'dd/MM/yyyy' }}</small></dd>
-        </div>
+        @if (voitPersonnel()) {
+          <div>
+            <dt>Âge</dt>
+            <dd>{{ age() }} ans <small>né le {{ employee.dateNaissance | date: 'dd/MM/yyyy' }}</small></dd>
+          </div>
+        }
+        @if (voitCnss()) {
         <div>
           <dt>Déclaration CNSS</dt>
           <dd>
@@ -79,10 +95,11 @@
             }
           </dd>
         </div>
+        }
       </dl>
     </section>
 
-    @if (voitLaPaie()) {
+    @if (voitParcours()) {
       <app-paie-parcours [employeId]="employee.id" />
     }
   </div>
@@ -97,3 +114,7 @@
     </stp-dialog>
   }
 }
+
+<app-employee-sortie [employee]="employee()" [(open)]="sortieOuverte" (sorti)="employee.set($event)" />
+<app-employee-reembauche [employee]="employee()" [(open)]="reembaucheOuverte" (reembauche)="employee.set($event)" />
+<app-employee-suppression [employee]="employee()" [(open)]="suppressionOuverte" (supprime)="apresSuppression()" (sorti)="employee.set($event)" />

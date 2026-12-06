@@ -24,6 +24,17 @@ class PaieDejaExistante(ErreurMetier):
         super().__init__(f"Un bulletin de paie existe déjà pour l'employé id={employee_id} sur la période {mois}")
 
 
+class ReembaucheRequise(ErreurMetier):
+    """Bulletin d'un mois postérieur à la sortie d'un employé (HTTP 428) : l'écran propose « Réembaucher » sur place,
+    puis enregistre le bulletin (KAN-329). Jamais de remise en poste silencieuse avec l'ancienne date d'embauche."""
+
+    statut = HTTPStatus.PRECONDITION_REQUIRED
+
+    def __init__(self, nom: str, periode_sortie: int | None):
+        quand = f" en {afficher_periode(periode_sortie)}" if periode_sortie is not None else ""
+        super().__init__(f"{nom} est sorti(e){quand} : réembauchez-le/la avant d'enregistrer ce bulletin.")
+
+
 class PeriodeObligatoire(ErreurMetier):
     def __init__(self) -> None:
         super().__init__("La période est obligatoire pour supprimer un groupe de bulletins (format aaaa-MM)")

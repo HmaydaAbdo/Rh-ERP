@@ -59,7 +59,7 @@ export class EntrantVuesComponent {
   protected readonly etat = inject(EntrantEtat);
   protected readonly optionsType = OPTIONS_TYPE;
   private readonly auth = inject(AuthService);
-  protected readonly peutExporter = this.auth.hasPermission('EMPLOYEE_EXPORT');
+  protected readonly peutExporter = this.auth.hasPermission('ENTRANT_EXPORT');
 
   constructor() {
     // L'agent peut régler les filtres de cette page (outil côté navigateur, retiré avec la page) ; réservé au droit IA.

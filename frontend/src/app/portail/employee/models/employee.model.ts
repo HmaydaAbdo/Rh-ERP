@@ -19,23 +19,27 @@ export interface Employee {
   id: number;
   nomPrenom: string;
   cin: string;
-  dateNaissance: string;
+  /** Vide pour qui ne voit pas les données personnelles (`EmployeeDroits`). */
+  dateNaissance: string | null;
   dateEmbauche: string;
   fonction: Pick<FunctionReference, 'id' | 'libelle'>;
   chantier: Pick<ChantierReference, 'id' | 'code'> | null;
   /** État du dernier mois de paie : vides tant qu'aucune paie ne les a renseignés. Le salaire et son type ne sont envoyés
-   * qu'à qui a `PAIE_READ` (null sinon). */
+   * qu'à qui voit la rémunération (null sinon) ; pour lui, un salaire null signifie « à compléter ». */
   equipe: Pick<EquipeReference, 'id' | 'code' | 'libelle'> | null;
   salaire: number | null;
   typeSalaire: TypeSalaire | null;
   statut: EmployeeStatut;
   version: number;
-  /** Déclaration CNSS (matricule, date) et civilité : facultatives, utilisées par les documents administratifs. */
+  /** Déclaration CNSS (matricule, date) et civilité : facultatives, utilisées par les documents administratifs. La
+   * déclaration n'est envoyée qu'à qui la voit. */
   matriculeCnss: string | null;
   dateDeclarationCnss: string | null;
   civilite: Civilite | null;
 }
 
+/** Sans le droit de modifier la rémunération, salaire et type restent absents : la fiche naît « Salaire à compléter ».
+ * La déclaration CNSS n'est envoyée qu'avec le droit de la modifier. */
 export interface EmployeeCreateRequest {
   nomPrenom: string;
   cin: string;
@@ -44,17 +48,40 @@ export interface EmployeeCreateRequest {
   fonctionId: number;
   chantierId: number;
   equipeId: number | null;
-  salaire: number | null;
-  typeSalaire: TypeSalaire | null;
-  matriculeCnss: string | null;
-  dateDeclarationCnss: string | null;
+  salaire?: number | null;
+  typeSalaire?: TypeSalaire | null;
+  matriculeCnss?: string | null;
+  dateDeclarationCnss?: string | null;
   civilite: Civilite | null;
+  /** Confirmations de l'embauche : moins de 18 ans, chantier clôturé à réactiver. */
+  confirmerMineur?: boolean;
+  reactiverChantier?: boolean;
 }
 
-export interface EmployeeUpdateRequest extends Omit<EmployeeCreateRequest, 'chantierId'> {
-  chantierId: number | null;
-  statut: EmployeeStatut;
+/** Un champ absent reste inchangé : l'écran n'envoie que les groupes que l'utilisateur peut modifier. */
+export interface EmployeeUpdateRequest {
   version: number;
+  /** Une date changée donne moins de 18 ans à l'embauche. */
+  confirmerMineur?: boolean;
+  /** Le CIN est remplacé : les imports reconnaissent l'employé par lui. */
+  confirmerCin?: boolean;
+  /** Le matricule CNSS enregistré est changé ou effacé. */
+  confirmerMatriculeCnss?: boolean;
+  /** Le nouveau chantier est clôturé : le réactiver. */
+  reactiverChantier?: boolean;
+  nomPrenom?: string;
+  cin?: string;
+  civilite?: Civilite | null;
+  dateEmbauche?: string;
+  fonctionId?: number;
+  chantierId?: number | null;
+  equipeId?: number | null;
+  statut?: EmployeeStatut;
+  dateNaissance?: string;
+  salaire?: number | null;
+  typeSalaire?: TypeSalaire | null;
+  matriculeCnss?: string | null;
+  dateDeclarationCnss?: string | null;
 }
 
 export interface EmployeeSearchCriteria {
@@ -64,6 +91,10 @@ export interface EmployeeSearchCriteria {
   chantierIds?: number[];
   equipeIds?: number[];
   statut?: EmployeeStatut;
+  /** Titulaire exact d'un matricule (réservé à qui voit la CNSS). */
+  matriculeCnss?: string;
+  /** Fiches sans salaire (réservé à qui voit la rémunération). */
+  salaireACompleter?: boolean;
 }
 
 export interface EmployeeImportLigneIgnoree {
@@ -71,11 +102,55 @@ export interface EmployeeImportLigneIgnoree {
   cin: string | null;
   nomPrenom: string | null;
   raison: string;
+  /** Ligne ignorée faute de confirmation (un mineur non confirmé dans l'assistant). */
+  code?: 'MINEUR' | null;
 }
 
+/** Une valeur de la fiche que la ligne du fichier remplace. */
+export interface EmployeeImportChangement {
+  champ: string;
+  avant: string | null;
+  apres: string | null;
+}
+
+/** Une ligne acceptée par la vérification ; `employeId` désigne la fiche existante (retour ou mise à jour). */
+export interface EmployeeImportLigne {
+  numeroLigne: number;
+  cin: string;
+  nomPrenom: string;
+  employeId?: number | null;
+  dateEmbauche?: string | null;
+  /** Dernière sortie d'un ancien employé, AAAAMM. */
+  periodeSortie?: number | null;
+  /** Âge d'un mineur à l'embauche. */
+  age?: number | null;
+  changements: EmployeeImportChangement[];
+}
+
+/** Ce que l'import fera, lu avant toute écriture (étape « Vérification » de l'assistant, KAN-331). */
+export interface EmployeeImportAnalyse {
+  totalLignes: number;
+  nouveaux: EmployeeImportLigne[];
+  retours: EmployeeImportLigne[];
+  misesAJour: EmployeeImportLigne[];
+  inchanges: number;
+  mineurs: EmployeeImportLigne[];
+  fonctionsACreer: string[];
+  chantiersACreer: string[];
+  chantiersAReactiver: string[];
+  lignesIgnorees: EmployeeImportLigneIgnoree[];
+}
+
+/** Résultat de l'import : les lignes valides sont enregistrées, les autres ignorées avec leur raison. */
 export interface EmployeeImportResult {
   totalLignes: number;
   crees: number;
+  reembauches: number;
+  misAJour: number;
+  inchanges: number;
+  fonctionsCreees: string[];
+  chantiersCrees: string[];
+  chantiersReactives: string[];
   ignores: number;
   lignesIgnorees: EmployeeImportLigneIgnoree[];
 }
@@ -120,4 +195,65 @@ export interface CnssImportResult {
   doublons: number;
   ignores: number;
   lignesIgnorees: EmployeeImportLigneIgnoree[];
+}
+
+/** Motifs choisis par les RH ; la paie pose seule « STC », « Sortie » ou « Absent du fichier ». */
+export const MOTIFS_SORTIE = ['Démission', 'Fin de contrat', 'Fin de chantier', 'Licenciement', 'Retraite', 'Décès', 'STC', 'Autre'] as const;
+export type MotifSortie = (typeof MOTIFS_SORTIE)[number];
+
+export interface EmployeeSortieRequest {
+  version: number;
+  /** Mois `AAAA-MM`. */
+  periode: string;
+  motif: MotifSortie;
+  /** Obligatoire pour « Autre ». */
+  precision?: string;
+}
+
+/** Réembaucher un employé sorti (KAN-329) : la nouvelle période d'emploi. Le salaire absent garde le dernier connu. */
+export interface EmployeeReembaucheRequest {
+  version: number;
+  /** `AAAA-MM-JJ`, après le mois de sortie, jamais future. */
+  dateEmbauche: string;
+  fonctionId: number;
+  chantierId: number;
+  equipeId: number | null;
+  salaire?: number | null;
+  confirmerMineur?: boolean;
+  reactiverChantier?: boolean;
+  /** Réactive les comptes de connexion liés (décochée par défaut). */
+  reactiverComptes?: boolean;
+}
+
+/** Ce que la fenêtre « Réembaucher » préremplit. */
+export interface EmployeeReembauchePreparation {
+  periodeSortie: string | null;
+  motifSortie: string | null;
+  /** Le 1er du mois qui suit la sortie (ou le dernier mois payé). */
+  dateEmbaucheMinimale: string | null;
+  fonctionId: number;
+  chantierId: number | null;
+  equipeId: number | null;
+  /** Vide pour qui ne voit pas la rémunération. */
+  salaire: number | null;
+  /** Comptes de connexion désactivés (seulement pour qui gère les comptes). */
+  comptes: string[];
+}
+
+/** Ce que la fenêtre « Supprimer » montre avant la confirmation (KAN-330). */
+export interface EmployeeSuppressionBilan {
+  statut: EmployeeStatut;
+  bulletins: number;
+  heuresSupp: number;
+  sorties: number;
+  /** Comptes de connexion détachés de la fiche à la suppression (ils restent dans Comptes). */
+  comptes: string[];
+  /** Vrai seulement sans historique (fiche créée par erreur). */
+  supprimable: boolean;
+}
+
+/** La fiche après la sortie, son annulation ou la réembauche, et les comptes de connexion désactivés (ou réactivés). */
+export interface EmployeeSortieResultat {
+  employe: Employee;
+  comptes: string[];
 }

@@ -46,8 +46,6 @@ for _prefixe, _alias in (("fonction", _FONCTION), ("chantier", _CHANTIER), ("equ
     for _attribut in sa_inspect(_alias).mapper.column_attrs:
         _TRIS.setdefault(f"{_prefixe}.{to_camel(_attribut.key)}", (getattr(_alias, _attribut.key), _prefixe))
 TRIS_PUBLICS = frozenset(_TRIS)
-# Données de paie : réservées à `PAIE_READ` (tris retirés sinon).
-CHAMPS_DE_PAIE = frozenset({"salaire", "typeSalaire"})
 # Noms internes (appels programmatiques, p. ex. outils MCP) acceptés en plus des noms publics.
 _ALIAS_INTERNES = {"nom_prenom": "nomPrenom", "date_embauche": "dateEmbauche", "date_naissance": "dateNaissance"}
 
@@ -99,6 +97,10 @@ def filtres(c: EmployeeRecherche) -> list[ColumnElement[bool]]:
         f.append(or_(*equipe_filtres))
     if c.statut is not None:
         f.append(Employee.statut == c.statut)
+    if c.matricule_cnss is not None:
+        f.append(Employee.matricule_cnss == c.matricule_cnss)
+    if c.salaire_a_completer is not None:
+        f.append(Employee.salaire.is_(None) if c.salaire_a_completer else Employee.salaire.is_not(None))
     return f
 
 

@@ -24,7 +24,7 @@ describe('SortieListComponent', () => {
   let fixture: ComponentFixture<SortieListComponent>;
   let parametres: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
 
-  function creer(permissions: string[] = ['EMPLOYEE_READ', 'EMPLOYEE_EXPORT'], requete: Record<string, string> = {}): void {
+  function creer(permissions: string[] = ['SORTIE_READ', 'SORTIE_EXPORT'], requete: Record<string, string> = {}): void {
     parametres = new BehaviorSubject(convertToParamMap(requete));
     TestBed.configureTestingModule({
       providers: [

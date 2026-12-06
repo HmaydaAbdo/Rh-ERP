@@ -11,9 +11,9 @@ Texte repris tel quel de `docs/ia.md` (mis à jour le 2026-11-06). Les mentions 
 
 - **Périmètres.** Département → fiche de poste → rôles et permissions + périmètre de données
   (chantiers, équipes, département, ou « tous »). Appliqué dans les requêtes de l'API, même règle pour
-  REST et MCP. Le salaire devient une politique de projection du domaine (`EMPLOYEE_READ` sans
-  `PAIE_READ` : ni salaire, ni tri, ni agrégat salarial). Le modèle exact est présenté et validé au
-  lancement de J2.
+  REST et MCP. Pour les employés, chaque groupe de champs a sa lecture et son écriture (KAN-338,
+  [droits Employé](../domaines/employee/droits.md)) : sans `EMPLOYEE_REMUNERATION_READ`, ni salaire, ni tri, ni agrégat
+  salarial, en REST comme dans les outils MCP.
 - **Identité de l'agent.** L'API émet pour l'utilisateur connecté un jeton court RS256 (clé
   publique JWKS), audience `mcp`, scopes réduits ; le `JWT_SECRET` n'est jamais partagé. Chaque appel
   MCP revalide émetteur, audience, expiration, permissions et périmètre.

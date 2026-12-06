@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { EmployeeDroits } from '../../employee/models/employee-droits';
 import { ColumnState } from '../../../shared/table/table-columns';
 import { BadgeComponent, BadgeSeverity } from '../../../shared/ui/badge/badge.component';
 import { ColumnChooserComponent } from '../../../shared/ui/column-chooser/column-chooser.component';
@@ -77,6 +78,8 @@ export class SortieListComponent {
   protected readonly formaterAnciennete = formaterAnciennete;
   protected readonly libellePeriode = libellePeriode;
 
+  /** Montant et salaire ne sont des colonnes que pour qui voit la rémunération (le serveur ne les envoie qu'à lui). */
+  private readonly voitMontants = inject(EmployeeDroits).voitRemuneration();
   protected readonly colonnes = new ColumnState([
     { field: 'nomPrenom', header: 'Nom et prénom', minWidth: 220, cellClass: 'font-semibold' },
     { field: 'cin', header: 'CIN', minWidth: 110 },
@@ -90,8 +93,8 @@ export class SortieListComponent {
     { field: 'ancienneteMois', header: 'Ancienneté au départ', shortHeader: 'Ancienneté', minWidth: 130 },
     { field: 'dernierePaie', header: 'Dernier bulletin', shortHeader: 'Dern. bulletin', minWidth: 130 },
     { field: 'joursTravailles', header: 'Jours travaillés', shortHeader: 'Jours', align: 'text-center', minWidth: 90 },
-    { field: 'montantDernierBulletin', header: 'Montant du dernier bulletin (DH)', shortHeader: 'Montant (DH)', align: 'text-end', cellClass: 'font-bold', minWidth: 130 },
-    { field: 'salaire', header: 'Salaire de la fiche (DH)', shortHeader: 'Salaire (DH)', align: 'text-end', minWidth: 120 },
+    ...(this.voitMontants ? [{ field: 'montantDernierBulletin', header: 'Montant du dernier bulletin (DH)', shortHeader: 'Montant (DH)', align: 'text-end', cellClass: 'font-bold', minWidth: 130 }] : []),
+    ...(this.voitMontants ? [{ field: 'salaire', header: 'Salaire de la fiche (DH)', shortHeader: 'Salaire (DH)', align: 'text-end', minWidth: 120 }] : []),
     { field: 'observation', header: 'Observation du bulletin', shortHeader: 'Obs', minWidth: 150 },
     { field: 'statutActuel', header: 'Situation actuelle', shortHeader: 'Situation', minWidth: 150 }
   ]);

@@ -40,6 +40,8 @@ def test_l_api_enregistre_la_forme_canonique_et_refuse_un_cin_abime() -> None:
         "dateEmbauche": "2020-01-01",
         "fonctionId": 1,
         "chantierId": 1,
+        "salaire": 4000,
+        "typeSalaire": "MENSUEL",
     }
     assert EmployeeCreationRequete.model_validate({**base, "cin": " xy 100200"}).cin == "XY100200"
     with pytest.raises(ValidationError, match="lettres et des chiffres"):

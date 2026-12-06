@@ -92,7 +92,7 @@ describe('PaieService', () => {
 
     service.importer(fichier, '2026-10', [{ employeId: 2, motif: 'STC' }], false).subscribe();
     const import_ = requete(http, 'POST', 'paie/import');
-    expect(await json(import_.request.body as FormData, 'departs')).toEqual({ departs: [{ employeId: 2, motif: 'STC' }] });
+    expect(await json(import_.request.body as FormData, 'departs')).toEqual({ departs: [{ employeId: 2, motif: 'STC' }], retours: [] });
     expect((import_.request.body as FormData).get('periode')).toBe('2026-10');
     expect((import_.request.body as FormData).get('ignorer_salaires_zero')).toBe('false');
     import_.flush({ periode: '2026-10', crees: 1, departs: 1, retours: 0 });

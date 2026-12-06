@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { mockApi, page as pageDe } from './support/api-mock';
 
 const DROITS = [
-  'EMPLOYEE_READ', 'CHANTIER_READ', 'FUNCTION_READ', 'EQUIPE_READ', 'PAIE_READ',
+  'EMPLOYEE_READ', 'ENTRANT_READ', 'ENTRANT_EXPORT', 'SORTIE_READ', 'SORTIE_EXPORT', 'CHANTIER_READ', 'FUNCTION_READ', 'EQUIPE_READ', 'PAIE_READ',
   'USER_MANAGE', 'ROLE_MANAGE', 'PARAMETRE_READ', 'AUDIT_READ'
 ];
 

@@ -363,7 +363,7 @@ conserve séparément l'équipe de son mois : changer l'affectation de l'employ�
 bulletins antérieurs. Les bulletins gardent une référence au référentiel; renommer l'équipe change le
 code/libellé affiché dans les bulletins qui la référencent. Dans le formulaire Paie, le choix d'équipe
 met à jour la fiche Employé et le bulletin dans la même transaction; ces opérations demandent
-`PAIE_WRITE` et `EMPLOYEE_WRITE`.
+`PAIE_WRITE` et `EMPLOYEE_UPDATE`.
 
 #### Vues de collection
 

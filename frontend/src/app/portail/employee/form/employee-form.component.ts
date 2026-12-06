@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { form, FormField, FormRoot, maxLength, min, required, validate } from '@angular/forms/signals';
+import { disabled, form, FormField, FormRoot, maxLength, min, required, validate } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { finalize, firstValueFrom } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/services/auth.service';
 import { LazySelectComponent } from '../../../shared/ui/lazy-select/lazy-select.component';
-import { NotificationService } from '../../../shared/ui/feedback/feedback.service';
+import { ConfirmDialogService, NotificationService } from '../../../shared/ui/feedback/feedback.service';
 import { focaliserPremiereErreur } from '../../../shared/forms/focus-first-error';
 import { attendreEnregistrement } from '../../../shared/forms/soumission';
 import { ChantierReferenceService } from '../../../shared/reference-data/chantier-reference.service';
@@ -19,8 +19,10 @@ import { IconComponent } from '../../../shared/ui/icon/icon.component';
 import { NumberInputComponent } from '../../../shared/ui/number-input/number-input.component';
 import { MessageComponent } from '../../../shared/ui/message/message.component';
 import { SelectComponent } from '../../../shared/ui/select/select.component';
-import { Civilite, CIVILITE_OPTIONS, EmployeeStatut, TypeSalaire } from '../models/employee.model';
+import { EmployeeDroits } from '../models/employee-droits';
+import { Employee, EmployeeSearchCriteria, Civilite, CIVILITE_OPTIONS, EmployeeCreateRequest, EmployeeStatut, EmployeeUpdateRequest, TypeSalaire } from '../models/employee.model';
 import { STATUT_EMPLOYE_OPTIONS } from '../models/employee-statut';
+import { EmployeeReembaucheComponent } from '../reembauche/employee-reembauche.component';
 import { EmployeeService } from '../services/employee.service';
 
 const TYPE_SALAIRE_OPTIONS: { label: string; value: TypeSalaire }[] = [
@@ -30,6 +32,22 @@ const TYPE_SALAIRE_OPTIONS: { label: string; value: TypeSalaire }[] = [
 
 /** Même règle que l'API (`type_pour`) : jusqu'à 500 DH journalier, au-delà mensuel. */
 const SEUIL_JOURNALIER = 500;
+
+/** Mêmes bornes que l'API : refus sous 15 ans, confirmation sous 18 ans, à la date d'embauche. */
+const AGE_MINIMUM = 15;
+const AGE_MAJORITE = 18;
+
+function ageALEmbauche(naissance: Date, embauche: Date): number {
+  const anniversairePasse =
+    embauche.getMonth() > naissance.getMonth() ||
+    (embauche.getMonth() === naissance.getMonth() && embauche.getDate() >= naissance.getDate());
+  return embauche.getFullYear() - naissance.getFullYear() - (anniversairePasse ? 0 : 1);
+}
+
+/** Même forme canonique que l'API : majuscules, sans aucun espace. */
+function cinCanonique(cin: string): string {
+  return cin.replace(/\s/g, '').toUpperCase();
+}
 
 function toIsoDate(date: Date): string {
   const year = date.getFullYear();
@@ -61,7 +79,7 @@ interface EmployeeSaisie {
 
 @Component({
   selector: 'app-employee-form',
-  imports: [FormField, FormRoot, RouterLink, LazySelectComponent, ButtonComponent, FieldErrorComponent, IconComponent, SelectComponent, DateInputComponent, NumberInputComponent, MessageComponent],
+  imports: [FormField, FormRoot, RouterLink, LazySelectComponent, ButtonComponent, FieldErrorComponent, IconComponent, SelectComponent, DateInputComponent, NumberInputComponent, MessageComponent, EmployeeReembaucheComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './employee-form.component.html'
 })
@@ -71,22 +89,80 @@ export class EmployeeFormComponent {
   protected readonly chantierReferenceService = inject(ChantierReferenceService);
   protected readonly equipeReferenceService = inject(EquipeReferenceService);
   private readonly authService = inject(AuthService);
+  private readonly droits = inject(EmployeeDroits);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly messageService = inject(NotificationService);
+  private readonly confirmation = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly statutOptions = STATUT_EMPLOYE_OPTIONS;
   protected readonly typeSalaireOptions = TYPE_SALAIRE_OPTIONS;
   protected readonly civiliteOptions = CIVILITE_OPTIONS;
-  /** Le salaire est une donnée de paie : ses champs ne sont proposés qu'à qui a `PAIE_READ` (le serveur ignore sinon ce qui est saisi). */
-  protected readonly voitLaPaie = computed(() => this.authService.hasPermission('PAIE_READ'));
+  /**
+   * Chaque groupe de champs suit les droits (`EmployeeDroits`) : un groupe non lisible n'est pas affiché, un groupe non
+   * modifiable est grisé et n'est pas envoyé. À la création, la Rémunération et la CNSS ne s'affichent qu'à qui peut les
+   * écrire : sans la Rémunération, la fiche naît « Salaire à compléter ».
+   */
+  protected readonly ecritIdentite = computed(() => this.droits.ecrit('IDENTITE'));
+  protected readonly ecritEmploi = computed(() => this.droits.ecrit('EMPLOI'));
+  protected readonly voitPersonnel = computed(() => this.droits.lit('PERSONNEL'));
+  protected readonly ecritPersonnel = computed(() => this.droits.ecrit('PERSONNEL'));
+  protected readonly ecritRemuneration = computed(() => this.droits.ecrit('REMUNERATION'));
+  protected readonly voitSalaire = computed(() =>
+    this.isEditMode() ? this.droits.lit('REMUNERATION') : this.ecritRemuneration()
+  );
+  protected readonly salaireVerrouille = computed(() => !this.ecritRemuneration());
+  protected readonly ecritCnss = computed(() => this.droits.ecrit('CNSS'));
+  protected readonly voitCnss = computed(() => (this.isEditMode() ? this.droits.lit('CNSS') : this.ecritCnss()));
 
   /** Dernier salaire pour lequel le type a été proposé : le type ne se recalcule que quand le salaire change. */
   private salaireSuivi: number | null = null;
-  private readonly employeeId = signal<number | null>(null);
+  protected readonly employeeId = signal<number | null>(null);
   private readonly version = signal<number | null>(null);
   protected readonly isEditMode = computed(() => this.employeeId() !== null);
+  /** Créer demande l'action et l'écriture d'Identité, d'Emploi et des Données personnelles. */
+  protected readonly creationInterdite = computed(() => !this.isEditMode() && !this.droits.peutCreer());
+  /** Le gestionnaire de paie voit qu'une fiche attend son salaire. */
+  protected readonly salaireACompleter = computed(
+    () => this.isEditMode() && this.droits.lit('REMUNERATION') && this.chargee() && this.modele().salaire === null
+  );
+  private readonly chargee = signal(false);
+  /** Salaire de la fiche chargée : une fois saisi, il se remplace mais ne s'efface pas. */
+  private readonly salaireEnregistre = signal<number | null>(null);
+  protected readonly salaireEffacementInterdit = computed(
+    () => this.isEditMode() && this.ecritRemuneration() && this.salaireEnregistre() !== null && this.modele().salaire === null
+  );
+  /** Dates de la fiche chargée : la règle d'âge ne rejoue en modification que si l'une change. */
+  private readonly datesEnregistrees = signal<{ naissance: string | null; embauche: string } | null>(null);
+  private readonly chantierEnregistre = signal<number | null>(null);
+  private readonly cinEnregistre = signal('');
+  private readonly matriculeEnregistre = signal('');
+  private readonly cinPris = signal<Employee | null>(null);
+  /** Créer avec le CIN d'un ancien employé : « Réembaucher » s'ouvre sur place (KAN-329). */
+  protected readonly peutReembaucher = this.droits.peutReembaucher;
+  protected readonly reembaucheOuverte = signal(false);
+  protected readonly dateEmbaucheSaisie = computed(() => {
+    const date = this.modele().dateEmbauche;
+    return date ? toIsoDate(date) : null;
+  });
+  private readonly matriculePris = signal<Employee | null>(null);
+  /** La fiche qui porte déjà le matricule CNSS saisi. */
+  protected readonly titulaireDuMatricule = computed(() => {
+    const titulaire = this.matriculePris();
+    return titulaire && titulaire.matriculeCnss === this.modele().matriculeCnss.replace(/\s/g, '') ? titulaire : null;
+  });
+  /** La fiche qui porte déjà le CIN saisi ; l'avis disparaît dès que le CIN est corrigé. */
+  protected readonly titulaireDuCin = computed(() => {
+    const titulaire = this.cinPris();
+    return titulaire && cinCanonique(titulaire.cin) === cinCanonique(this.modele().cin) ? titulaire : null;
+  });
+  /** Qui peut modifier les chantiers voit aussi les clôturés, et peut en réactiver un en y affectant l'employé. */
+  protected readonly sourceChantiers = computed(() =>
+    this.authService.hasPermission('CHANTIER_WRITE')
+      ? this.chantierReferenceService.avecClotures
+      : this.chantierReferenceService
+  );
   protected readonly estInactif = computed(() => this.modele().statut === 'INACTIF');
   protected readonly loading = signal(false);
   protected readonly erreurChargement = signal(false);
@@ -117,7 +193,20 @@ export class EmployeeFormComponent {
       validate(chemin.cin, ({ value }) => value().length > 0 && value().trim().length === 0
         ? { kind: 'notBlank', message: 'Le CIN est obligatoire.' } : undefined);
       maxLength(chemin.cin, 30, { message: 'Le CIN ne dépasse pas 30 caractères.' });
-      required(chemin.dateNaissance, { message: 'La date de naissance est obligatoire.' });
+      disabled(chemin.nomPrenom, () => !this.ecritIdentite());
+      disabled(chemin.cin, () => !this.ecritIdentite());
+      disabled(chemin.civilite, () => !this.ecritIdentite());
+      disabled(chemin.dateEmbauche, () => !this.ecritEmploi());
+      disabled(chemin.fonctionId, () => !this.ecritEmploi());
+      disabled(chemin.chantierId, () => !this.ecritEmploi());
+      disabled(chemin.equipeId, () => !this.ecritEmploi());
+      disabled(chemin.statut, () => true); // le statut suit les actions Sortie et Annuler la sortie
+      disabled(chemin.dateNaissance, () => !this.ecritPersonnel());
+      disabled(chemin.salaire, () => this.salaireVerrouille());
+      disabled(chemin.typeSalaire, () => this.salaireVerrouille());
+      disabled(chemin.matriculeCnss, () => !this.ecritCnss());
+      disabled(chemin.dateDeclarationCnss, () => !this.ecritCnss());
+      required(chemin.dateNaissance, { message: 'La date de naissance est obligatoire.', when: () => this.voitPersonnel() });
       validate(chemin.dateNaissance, ({ value }) => {
         const naissance = value();
         return naissance !== null && toIsoDate(naissance) >= toIsoDate(new Date())
@@ -125,6 +214,26 @@ export class EmployeeFormComponent {
           : undefined;
       });
       required(chemin.dateEmbauche, { message: "La date d'embauche est obligatoire." });
+      // Date future et âge minimum : à la création, et en modification quand la date change. Les bornes tirées des
+      // sorties et des bulletins sont vérifiées par le serveur.
+      validate(chemin.dateEmbauche, ({ value }) => {
+        const embauche = value();
+        const inchangee = embauche !== null && this.datesEnregistrees()?.embauche === toIsoDate(embauche);
+        return embauche !== null && !inchangee && toIsoDate(embauche) > toIsoDate(new Date())
+          ? { kind: 'future', message: 'La date d’embauche ne peut pas être future.' }
+          : undefined;
+      });
+      validate(chemin.dateNaissance, ({ value, valueOf }) => {
+        const naissance = value();
+        const embauche = valueOf(chemin.dateEmbauche);
+        return naissance !== null && embauche !== null && this.datesChangees(naissance, embauche)
+          && ageALEmbauche(naissance, embauche) < AGE_MINIMUM
+          ? { kind: 'age', message: `L’employé doit avoir au moins ${AGE_MINIMUM} ans à la date d’embauche.` }
+          : undefined;
+      });
+      validate(chemin.salaire, ({ value }) =>
+        !this.isEditMode() && value() === 0 ? { kind: 'positif', message: 'Le salaire doit être supérieur à 0.' } : undefined
+      );
       required(chemin.fonctionId, { message: 'La fonction est obligatoire.' });
       validate(chemin.chantierId, ({ value, valueOf }) =>
         valueOf(chemin.statut) !== 'INACTIF' && value() === null
@@ -144,10 +253,10 @@ export class EmployeeFormComponent {
           ? { kind: 'future', message: 'La date de déclaration CNSS ne peut pas être future.' }
           : undefined;
       });
-      // Le salaire et son type vont ensemble : l'un sans l'autre ne dit pas combien l'employé est payé.
+      // Le type n'est pas demandé (vide, le serveur le déduit du montant) ; seul, sans salaire, il n'a pas de sens.
       validate(chemin.typeSalaire, ({ value, valueOf }) =>
-        (value() === null) !== (valueOf(chemin.salaire) === null)
-          ? { kind: 'salaireEtType', message: 'Renseignez le salaire et son type ensemble.' }
+        value() !== null && valueOf(chemin.salaire) === null
+          ? { kind: 'salaireEtType', message: 'Renseignez le salaire de ce type.' }
           : undefined
       );
     },
@@ -166,6 +275,13 @@ export class EmployeeFormComponent {
       const salaire = this.form.salaire().value();
       untracked(() => this.proposerLeType(salaire));
     });
+  }
+
+  /** Vrai à la création ; en modification, seulement si une des deux dates diffère de la fiche. */
+  private datesChangees(naissance: Date, embauche: Date): boolean {
+    const avant = this.datesEnregistrees();
+    return !this.isEditMode() || (avant !== null
+      && (avant.naissance !== toIsoDate(naissance) || avant.embauche !== toIsoDate(embauche)));
   }
 
   private proposerLeType(salaire: number | null): void {
@@ -187,10 +303,15 @@ export class EmployeeFormComponent {
       next: (employee) => {
         this.version.set(employee.version);
         this.salaireSuivi = employee.salaire; // le type enregistré (éventuellement choisi à la main) est conservé
+        this.salaireEnregistre.set(employee.salaire);
+        this.cinEnregistre.set(employee.cin);
+        this.matriculeEnregistre.set(employee.matriculeCnss ?? '');
+        this.chantierEnregistre.set(employee.chantier?.id ?? null);
+        this.datesEnregistrees.set({ naissance: employee.dateNaissance ?? null, embauche: employee.dateEmbauche });
         this.modele.set({
           nomPrenom: employee.nomPrenom,
           cin: employee.cin,
-          dateNaissance: fromIsoDate(employee.dateNaissance),
+          dateNaissance: employee.dateNaissance ? fromIsoDate(employee.dateNaissance) : null,
           dateEmbauche: fromIsoDate(employee.dateEmbauche),
           fonctionId: employee.fonction.id,
           chantierId: employee.chantier?.id ?? null,
@@ -202,40 +323,35 @@ export class EmployeeFormComponent {
           dateDeclarationCnss: employee.dateDeclarationCnss ? fromIsoDate(employee.dateDeclarationCnss) : null,
           civilite: employee.civilite
         });
+        this.chargee.set(true);
       },
       error: () => this.erreurChargement.set(true)
     });
   }
 
+  protected apresReembauche(employe: Employee): void {
+    this.form().reset();
+    this.router.navigate(['/employees', employe.id]);
+  }
+
   private async enregistrer(): Promise<void> {
-    if (this.loading() || this.erreurChargement()) {
+    if (this.loading() || this.erreurChargement() || this.creationInterdite()) {
+      return;
+    }
+    if (this.salaireEffacementInterdit()) {
       return;
     }
     const saisie = this.modele();
-    const dto = {
-      nomPrenom: saisie.nomPrenom,
-      cin: saisie.cin,
-      dateNaissance: toIsoDate(saisie.dateNaissance!),
-      dateEmbauche: toIsoDate(saisie.dateEmbauche!),
-      fonctionId: saisie.fonctionId!,
-      salaire: saisie.salaire,
-      typeSalaire: saisie.typeSalaire,
-      matriculeCnss: saisie.matriculeCnss.replace(/\s/g, '') || null,
-      dateDeclarationCnss: saisie.dateDeclarationCnss ? toIsoDate(saisie.dateDeclarationCnss) : null,
-      civilite: saisie.civilite
-    };
     const id = this.employeeId();
+    const confirmations = id === null ? await this.confirmerEmbauche(saisie) : await this.confirmerModification(saisie);
+    if (!confirmations) {
+      return;
+    }
 
     const employee = await attendreEnregistrement(
       id !== null
-        ? this.employeeService.update(id, {
-            ...dto,
-            chantierId: saisie.statut === 'INACTIF' ? null : saisie.chantierId!,
-            equipeId: saisie.statut === 'INACTIF' || saisie.equipeId === 0 ? null : saisie.equipeId,
-            statut: saisie.statut,
-            version: this.version()!
-          })
-        : this.employeeService.create({ ...dto, chantierId: saisie.chantierId!, equipeId: saisie.equipeId === 0 ? null : saisie.equipeId })
+        ? this.employeeService.update(id, { ...this.modification(saisie), ...confirmations })
+        : this.employeeService.create({ ...this.creation(saisie), ...confirmations })
     );
     if (!employee) {
       return;
@@ -247,5 +363,184 @@ export class EmployeeFormComponent {
     });
     this.form().reset();
     this.router.navigate(['/employees', employee.id]);
+  }
+
+  private salaire(saisie: EmployeeSaisie): Pick<EmployeeUpdateRequest, 'salaire' | 'typeSalaire'> {
+    return { salaire: saisie.salaire, typeSalaire: saisie.typeSalaire };
+  }
+
+  private cnss(saisie: EmployeeSaisie): Pick<EmployeeUpdateRequest, 'matriculeCnss' | 'dateDeclarationCnss'> {
+    return {
+      matriculeCnss: saisie.matriculeCnss.replace(/\s/g, '') || null,
+      dateDeclarationCnss: saisie.dateDeclarationCnss ? toIsoDate(saisie.dateDeclarationCnss) : null
+    };
+  }
+
+  private creation(saisie: EmployeeSaisie): EmployeeCreateRequest {
+    return {
+      nomPrenom: saisie.nomPrenom,
+      cin: saisie.cin,
+      civilite: saisie.civilite,
+      dateNaissance: toIsoDate(saisie.dateNaissance!),
+      dateEmbauche: toIsoDate(saisie.dateEmbauche!),
+      fonctionId: saisie.fonctionId!,
+      chantierId: saisie.chantierId!,
+      equipeId: saisie.equipeId === 0 ? null : saisie.equipeId,
+      ...(this.ecritRemuneration() ? this.salaire(saisie) : {}),
+      ...(this.ecritCnss() ? this.cnss(saisie) : {})
+    };
+  }
+
+  /** Seuls les groupes modifiables partent : un champ absent reste inchangé côté serveur. */
+  private modification(saisie: EmployeeSaisie): EmployeeUpdateRequest {
+    const sorti = saisie.statut === 'INACTIF';
+    return {
+      version: this.version()!,
+      ...(this.ecritIdentite() ? { nomPrenom: saisie.nomPrenom, cin: saisie.cin, civilite: saisie.civilite } : {}),
+      ...(this.ecritEmploi()
+        ? {
+            dateEmbauche: toIsoDate(saisie.dateEmbauche!),
+            fonctionId: saisie.fonctionId!,
+            chantierId: sorti ? null : saisie.chantierId!,
+            equipeId: sorti || saisie.equipeId === 0 ? null : saisie.equipeId
+          }
+        : {}),
+      ...(this.ecritPersonnel() ? { dateNaissance: toIsoDate(saisie.dateNaissance!) } : {}),
+      ...(this.ecritRemuneration() ? this.salaire(saisie) : {}),
+      ...(this.ecritCnss() ? this.cnss(saisie) : {})
+    };
+  }
+
+  /** Les confirmations que l'embauche demande ; `null` si l'utilisateur renonce. */
+  private async confirmerEmbauche(
+    saisie: EmployeeSaisie
+  ): Promise<{ confirmerMineur?: boolean; reactiverChantier?: boolean } | null> {
+    if (await this.signalerDoublons(saisie)) {
+      return null;
+    }
+    const confirmations: { confirmerMineur?: boolean; reactiverChantier?: boolean } | null = await this.confirmerAge(saisie);
+    if (!confirmations) {
+      return null;
+    }
+    const chantier = await this.confirmerChantier(saisie.chantierId!, 'y embaucher');
+    return chantier && { ...confirmations, ...chantier };
+  }
+
+  /** En modification : CIN ou matricule CNSS changé, âge si une date change, réactivation si le chantier change. */
+  private async confirmerModification(
+    saisie: EmployeeSaisie
+  ): Promise<Pick<EmployeeUpdateRequest, 'confirmerCin' | 'confirmerMatriculeCnss' | 'confirmerMineur' | 'reactiverChantier'> | null> {
+    if (await this.signalerDoublons(saisie)) {
+      return null;
+    }
+    const remplacement = await this.confirmerCin(saisie.cin);
+    if (!remplacement) {
+      return null;
+    }
+    const matricule = await this.confirmerMatricule(saisie.matriculeCnss);
+    if (!matricule) {
+      return null;
+    }
+    const cin = { ...remplacement, ...matricule };
+    const mineur = await this.confirmerAge(saisie);
+    const age = mineur && { ...cin, ...mineur };
+    const nouveau = saisie.statut !== 'INACTIF' && saisie.chantierId !== this.chantierEnregistre() ? saisie.chantierId : null;
+    if (!age || !this.ecritEmploi() || nouveau === null) {
+      return age;
+    }
+    const chantier = await this.confirmerChantier(nouveau, 'y affecter l’employé');
+    return chantier && { ...age, ...chantier };
+  }
+
+  private async confirmerCin(saisi: string): Promise<{ confirmerCin?: boolean } | null> {
+    const ancien = cinCanonique(this.cinEnregistre());
+    const nouveau = cinCanonique(saisi);
+    if (!this.ecritIdentite() || nouveau === ancien) {
+      return {};
+    }
+    const accepte = await this.demander(
+      'Changement de CIN',
+      `Remplacer le CIN « ${ancien} » par « ${nouveau} » ? Les imports reconnaissent l’employé par son CIN.`,
+      'Remplacer'
+    );
+    return accepte ? { confirmerCin: true } : null;
+  }
+
+  private async confirmerMatricule(saisi: string): Promise<{ confirmerMatriculeCnss?: boolean } | null> {
+    const ancien = this.matriculeEnregistre();
+    const nouveau = saisi.replace(/\s/g, '');
+    if (!this.ecritCnss() || !ancien || nouveau === ancien) {
+      return {};
+    }
+    const question = nouveau ? `Remplacer le matricule CNSS « ${ancien} » par « ${nouveau} » ?` : `Effacer le matricule CNSS « ${ancien} » ?`;
+    const accepte = await this.demander(
+      'Matricule CNSS',
+      `${question} L’attestation de travail en dépend.`,
+      nouveau ? 'Remplacer' : 'Effacer'
+    );
+    return accepte ? { confirmerMatriculeCnss: true } : null;
+  }
+
+  /** Un CIN ou un matricule déjà pris ne se confirme pas : on montre le titulaire. */
+  private async signalerDoublons(saisie: EmployeeSaisie): Promise<boolean> {
+    const cin = cinCanonique(saisie.cin);
+    const matricule = saisie.matriculeCnss.replace(/\s/g, '');
+    const [parCin, parMatricule] = await Promise.all([
+      this.ecritIdentite() && cin !== cinCanonique(this.cinEnregistre())
+        ? this.chercherTitulaire({ cin }, (e) => cinCanonique(e.cin) === cin)
+        : null,
+      this.ecritCnss() && matricule && matricule !== this.matriculeEnregistre()
+        ? this.chercherTitulaire({ matriculeCnss: matricule }, (e) => e.matriculeCnss === matricule)
+        : null
+    ]);
+    this.cinPris.set(parCin);
+    this.matriculePris.set(parMatricule);
+    return parCin !== null || parMatricule !== null;
+  }
+
+  /** Si la recherche échoue, le serveur reste le garde-fou : il refuse tout doublon. */
+  private async chercherTitulaire(criteres: EmployeeSearchCriteria, porte: (e: Employee) => boolean): Promise<Employee | null> {
+    try {
+      const page = await firstValueFrom(this.employeeService.search(criteres, { page: 0, size: 50 }));
+      return page.content.find((e) => e.id !== this.employeeId() && porte(e)) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async confirmerChantier(id: number, suite: string): Promise<{ reactiverChantier?: boolean } | null> {
+    const chantier = await firstValueFrom(this.chantierReferenceService.fetchById(id));
+    if (chantier.actif !== false) {
+      return {};
+    }
+    const accepte = await this.demander('Chantier clôturé', `Le chantier ${chantier.code} est clôturé. Le réactiver et ${suite} ?`, 'Réactiver');
+    return accepte ? { reactiverChantier: true } : null;
+  }
+
+  /** Moins de 18 ans à l'embauche, dates saisies ou changées : confirmation ; `null` si l'utilisateur renonce. */
+  private async confirmerAge(saisie: EmployeeSaisie): Promise<{ confirmerMineur?: boolean } | null> {
+    const { dateNaissance, dateEmbauche } = saisie;
+    if (!dateNaissance || !dateEmbauche || !this.datesChangees(dateNaissance, dateEmbauche)) {
+      return {};
+    }
+    const age = ageALEmbauche(dateNaissance, dateEmbauche);
+    if (age >= AGE_MAJORITE) {
+      return {};
+    }
+    const accepte = await this.demander('Embauche d’un mineur', `L’employé a ${age} ans à la date d’embauche. Confirmez-vous ?`, 'Confirmer');
+    return accepte ? { confirmerMineur: true } : null;
+  }
+
+  private demander(header: string, message: string, acceptLabel: string): Promise<boolean> {
+    return new Promise((resoudre) =>
+      this.confirmation.confirm({
+        header,
+        message,
+        acceptLabel,
+        rejectLabel: 'Annuler',
+        accept: () => resoudre(true),
+        reject: () => resoudre(false)
+      })
+    );
   }
 }

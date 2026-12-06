@@ -13,6 +13,7 @@ from fastmcp.server.dependencies import get_access_token
 from pydantic import Field
 
 from mcp.types import ToolAnnotations
+from staport.domains.employee.droits import DroitsEmploye
 from staport.domains.paie.periode import afficher_periode, lire_periode
 
 PERIODE = r"^[0-9]{4}-(0[1-9]|1[0-2])$"
@@ -105,6 +106,12 @@ def parametres_url(
 def vue(module: str, nom: str, parametres: dict[str, str] | None = None) -> dict[str, Any]:
     """Vue partagée proposée à l'utilisateur : elle n'accorde aucun droit."""
     return {"module": module, "vue": nom, "parametres": parametres or {}}
+
+
+def droits_employe() -> DroitsEmploye:
+    """Les droits de l'appelant sur Employés (déclaration unique `employee/droits.py`), lus dans ses scopes."""
+    jeton = get_access_token()
+    return DroitsEmploye.de(jeton.scopes if jeton is not None else ())
 
 
 def voit_la_paie() -> bool:

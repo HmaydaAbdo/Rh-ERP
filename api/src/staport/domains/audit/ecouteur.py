@@ -114,7 +114,11 @@ def _enregistrer_collections(
             for element in membres:
                 _lier(etat, cle, identifiant, element, SUPPRESSION)
         else:
-            histoire = attributes.get_history(objet, collection.attribut)
+            histoire = attributes.get_history(
+                objet,
+                collection.attribut,
+                passive=attributes.PASSIVE_NO_INITIALIZE,  # pyright: ignore[reportPrivateImportUsage]
+            )
             for element in histoire.added or ():
                 _lier(etat, cle, identifiant, cast(int, element.id), AJOUT)
             for element in histoire.deleted or ():
@@ -153,7 +157,14 @@ def _apres_vidage(session: Session, _contexte: object) -> None:
             continue
         if revtype == MODIFICATION:
             collections_modifiees = any(
-                _collection_change(attributes.get_history(objet, c.attribut)) for c in entite.collections
+                _collection_change(
+                    attributes.get_history(
+                        objet,
+                        c.attribut,
+                        passive=attributes.PASSIVE_NO_INITIALIZE,  # pyright: ignore[reportPrivateImportUsage]
+                    )
+                )
+                for c in entite.collections
             )
             if not _champs_modifies(entite, objet) and not collections_modifiees:
                 continue

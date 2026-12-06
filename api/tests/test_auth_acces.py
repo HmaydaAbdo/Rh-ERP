@@ -335,21 +335,23 @@ EXIGENCES: dict[tuple[str, str], set[str]] = {
     ("POST", "/chantiers/search"): {"CHANTIER_READ"},
     ("DELETE", "/chantiers/{identifiant}"): {"CHANTIER_DELETE"},
     ("POST", "/chantiers/sync"): {"CHANTIER_SYNC"},
-    ("POST", "/employees"): {"EMPLOYEE_WRITE"},
-    ("PUT", "/employees/{identifiant}"): {"EMPLOYEE_WRITE"},
+    ("PUT", "/employees/{identifiant}"): {"EMPLOYEE_UPDATE"},
     ("GET", "/employees/{identifiant}"): {"EMPLOYEE_READ"},
+    ("POST", "/employees/{identifiant}/sortie"): {"EMPLOYEE_SORTIE"},
+    ("POST", "/employees/{identifiant}/sortie/annulation"): {"EMPLOYEE_SORTIE"},
+    ("GET", "/employees/{identifiant}/reembauche"): {"EMPLOYEE_REEMBAUCHE"},
+    ("GET", "/employees/{identifiant}/suppression"): {"EMPLOYEE_DELETE"},
     ("POST", "/employees/search"): {"EMPLOYEE_READ"},
     ("DELETE", "/employees/{identifiant}"): {"EMPLOYEE_DELETE"},
     ("POST", "/employees/analytique"): {"EMPLOYEE_READ"},
     ("POST", "/employees/regroupements"): {"EMPLOYEE_READ"},
-    ("POST", "/employees/sorties-mois"): {"EMPLOYEE_READ"},
-    ("POST", "/employees/entrants-mois"): {"EMPLOYEE_READ"},
-    ("POST", "/employees/sorties-mois/pdf"): {"EMPLOYEE_EXPORT"},
-    ("POST", "/employees/entrants-mois/pdf"): {"EMPLOYEE_EXPORT"},
+    ("POST", "/employees/sorties-mois"): {"SORTIE_READ"},
+    ("POST", "/employees/entrants-mois"): {"ENTRANT_READ"},
+    ("POST", "/employees/sorties-mois/pdf"): {"SORTIE_EXPORT"},
+    ("POST", "/employees/entrants-mois/pdf"): {"ENTRANT_EXPORT"},
     ("POST", "/employees/mouvements-mois/pdf"): {"EMPLOYEE_EXPORT"},
     ("GET", "/employees/import/modele"): {"EMPLOYEE_IMPORT"},
-    ("POST", "/employees/import"): {"EMPLOYEE_IMPORT"},
-    ("POST", "/employees/import/cnss"): {"EMPLOYEE_IMPORT"},
+    ("GET", "/employees/import/cnss/modele"): {"EMPLOYEE_CNSS_IMPORT"},
     ("POST", "/employees/{identifiant}/attestation-travail"): {"DOCUMENT_ADMIN_EDITER"},
     ("GET", "/paie/{identifiant}"): {"PAIE_READ"},
     ("POST", "/paie/search"): {"PAIE_READ"},
@@ -374,6 +376,41 @@ EXIGENCES: dict[tuple[str, str], set[str]] = {
     ("POST", "/paie/restauration/{identifiant_entree}"): {"PAIE_RESTORE"},
 }
 REQUIS_CUMULATIFS: dict[tuple[str, str], set[str]] = {
+    ("POST", "/employees"): {
+        "EMPLOYEE_CREATE",
+        "EMPLOYEE_READ",
+        "EMPLOYEE_IDENTITE_WRITE",
+        "EMPLOYEE_EMPLOI_WRITE",
+        "EMPLOYEE_PERSONNEL_READ",
+        "EMPLOYEE_PERSONNEL_WRITE",
+    },
+    ("POST", "/employees/import"): {
+        "EMPLOYEE_IMPORT",
+        "EMPLOYEE_READ",
+        "EMPLOYEE_IDENTITE_WRITE",
+        "EMPLOYEE_EMPLOI_WRITE",
+        "EMPLOYEE_PERSONNEL_READ",
+        "EMPLOYEE_PERSONNEL_WRITE",
+    },
+    ("POST", "/employees/import/analyse"): {
+        "EMPLOYEE_IMPORT",
+        "EMPLOYEE_READ",
+        "EMPLOYEE_IDENTITE_WRITE",
+        "EMPLOYEE_EMPLOI_WRITE",
+        "EMPLOYEE_PERSONNEL_READ",
+        "EMPLOYEE_PERSONNEL_WRITE",
+    },
+    ("POST", "/employees/{identifiant}/reembauche"): {
+        "EMPLOYEE_REEMBAUCHE",
+        "EMPLOYEE_READ",
+        "EMPLOYEE_EMPLOI_WRITE",
+    },
+    ("POST", "/employees/import/cnss"): {
+        "EMPLOYEE_CNSS_IMPORT",
+        "EMPLOYEE_READ",
+        "EMPLOYEE_CNSS_READ",
+        "EMPLOYEE_CNSS_WRITE",
+    },
     ("POST", "/heures-supp/search"): {"HEURES_SUP_READ", "PAIE_READ"},
     ("GET", "/heures-supp/periodes"): {"HEURES_SUP_READ", "PAIE_READ"},
     ("GET", "/heures-supp/{identifiant}"): {"HEURES_SUP_READ", "PAIE_READ"},
@@ -388,17 +425,17 @@ REQUIS_CUMULATIFS: dict[tuple[str, str], set[str]] = {
     ("POST", "/heures-supp/import/corrections"): {
         "HEURES_SUP_IMPORT",
         "PAIE_READ",
-        "EMPLOYEE_WRITE",
+        "EMPLOYEE_UPDATE",
         "FUNCTION_READ",
     },
     ("POST", "/heures-supp/import"): {"HEURES_SUP_IMPORT", "PAIE_READ", "EMPLOYEE_READ"},
     ("GET", "/heures-supp/import/modele"): {"HEURES_SUP_IMPORT", "PAIE_READ"},
     ("POST", "/heures-supp/suppression-mois"): {"HEURES_SUP_PURGE", "PAIE_READ"},
     ("POST", "/heures-supp/suppression-groupe"): {"HEURES_SUP_PURGE", "PAIE_READ"},
-    ("POST", "/paie"): {"PAIE_WRITE", "EMPLOYEE_WRITE"},
-    ("PUT", "/paie/{identifiant}"): {"PAIE_WRITE", "EMPLOYEE_WRITE"},
+    ("POST", "/paie"): {"PAIE_WRITE", "EMPLOYEE_UPDATE"},
+    ("PUT", "/paie/{identifiant}"): {"PAIE_WRITE", "EMPLOYEE_UPDATE"},
     ("POST", "/paie/import/analyse"): {"PAIE_IMPORT", "PAIE_READ"},
-    ("POST", "/paie/import/corrections"): {"PAIE_IMPORT", "PAIE_READ", "EMPLOYEE_WRITE"},
+    ("POST", "/paie/import/corrections"): {"PAIE_IMPORT", "PAIE_READ", "EMPLOYEE_UPDATE"},
 }
 
 
@@ -414,7 +451,7 @@ def _routes(p: Plateforme) -> set[tuple[str, str]]:
 
 def test_les_routes_des_domaines_sont_decouvertes_et_chacune_declare_son_acces(plateforme: Plateforme) -> None:
     declarees = PUBLIQUES | AUTHENTIFIEES | set(EXIGENCES) | set(REQUIS_CUMULATIFS)
-    assert len(declarees) == 108
+    assert len(declarees) == 115
     assert _routes(plateforme) == declarees  # une route ajoutée sans exigence déclarée fait échouer ce test
 
 

@@ -241,3 +241,11 @@ Après une navigation directe vers `/parametres`, le navigateur gardait la page 
 ## Un conteneur flex réduit à rien cache le recouvrement de ses enfants (2026-11-28, KAN-323)
 
 Sur l'écran Employés, entre téléphone et bureau, les actions recouvraient les onglets de vue : l'en-tête ne passait pas à la ligne, les actions refusaient de rétrécir (`flex: none`) et le sélecteur d'onglets se réduisait à 0 px pendant que ses onglets débordaient par-dessus. Le premier test E2E comparait les boîtes des conteneurs et passait même sur l'ancien CSS. **À faire :** un test de recouvrement compare les éléments visibles eux-mêmes (chaque bouton contre chaque onglet), et on le fait échouer une fois sur l'ancien code avant de lui faire confiance.
+
+## Playwright réutilise le serveur d'un autre projet déjà ouvert sur son port (2026-12-03, KAN-326)
+
+Onze tests de bout en bout échouaient, y compris sur des écrans non touchés : le port 4300 était occupé par le `ng serve` d'un autre projet, que `reuseExistingServer` a repris sans rien dire. **À faire :** quand des E2E sans rapport échouent ensemble, regarder qui écoute sur le port et relancer avec `E2E_PORT=<port libre>`, sans arrêter le processus d'autrui.
+
+## Un test qui déclare l'audit sans le vérifier laisse une opération non journalisée (2026-12-04, KAN-331)
+
+L'import des fiches employés n'écrivait rien au journal des opérations, alors que `test_audit.py` déclarait `EMPLOYE_IMPORT` pour sa route : ce test compare seulement la liste des routes déclarées à celle des routes exposées. **À faire :** pour toute route déclarée auditée, un test lit la ligne écrite dans `audit_journal` (action, résultat, nombre d'éléments).

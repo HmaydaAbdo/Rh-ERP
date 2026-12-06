@@ -102,9 +102,10 @@ def correspond(
 
 
 async def entrants_mois(
-    s: AsyncSession, periode: int, c: EmployeeEntrantsRecherche | None = None, *, avec_paie: bool = False
+    s: AsyncSession, periode: int, c: EmployeeEntrantsRecherche | None = None, *, avec_montants: bool = False
 ) -> EmployeeEntrantsMoisReponse:
-    """Entrants du mois avec leur type et leur dernier chantier connu ; montants et jours exigent `avec_paie`."""
+    """Entrants du mois avec leur type et leur dernier chantier connu ; salaire et montant exigent `avec_montants`
+    (lecture de la Rémunération) ; les jours et l'observation sont des données de présence, visibles de tous."""
     avant = mois_precedent(periode)
     async with s.begin():
         mois_payes = set(
@@ -164,11 +165,11 @@ async def entrants_mois(
                 equipe=equipe,
                 chantier_precedent=precedent.chantier if precedent else None,
                 derniere_paie_precedente=precedent.periode if precedent else None,
-                salaire=employe.salaire if avec_paie else None,
-                type_salaire=employe.type_salaire if avec_paie else None,
-                jours_travailles=bulletin.nombre_jours_travailles if avec_paie else None,
-                montant_bulletin=bulletin.salaire_total if avec_paie else None,
-                observation=bulletin.observation if avec_paie else None,
+                salaire=employe.salaire if avec_montants else None,
+                type_salaire=employe.type_salaire if avec_montants else None,
+                jours_travailles=bulletin.nombre_jours_travailles,
+                montant_bulletin=bulletin.salaire_total if avec_montants else None,
+                observation=bulletin.observation,
             )
         )
     retours = sum(1 for e in entrants if e.type is TypeEntree.RETOUR)

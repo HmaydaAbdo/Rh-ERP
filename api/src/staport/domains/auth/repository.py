@@ -117,6 +117,26 @@ async def employes_resumes(session: AsyncSession, identifiants: set[int]) -> dic
     return {ligne.id: (ligne.nom_prenom, ligne.cin) for ligne in (await session.execute(requete)).all()}
 
 
+async def comptes_de_l_employe(session: AsyncSession, employee_id: int, *, actif: bool) -> list[Utilisateur]:
+    requete = (
+        select(Utilisateur)
+        .where(Utilisateur.employee_id == employee_id, Utilisateur.actif.is_(actif))
+        .options(selectinload(Utilisateur.roles))
+    )
+    return list((await session.execute(requete)).scalars())
+
+
+async def autre_admin_actif(session: AsyncSession, nom_role: str, sauf_id: int) -> bool:
+    requete = (
+        select(func.count())
+        .select_from(utilisateur_role)
+        .join(Role, Role.id == utilisateur_role.c.role_id)
+        .join(Utilisateur, Utilisateur.id == utilisateur_role.c.utilisateur_id)
+        .where(Role.nom == nom_role, Utilisateur.actif.is_(True), Utilisateur.id != sauf_id)
+    )
+    return (await session.execute(requete)).scalar_one() > 0
+
+
 async def employe_existe(session: AsyncSession, identifiant: int) -> bool:
     requete = select(func.count()).select_from(employe).where(employe.c.id == identifiant)
     return (await session.execute(requete)).scalar_one() > 0

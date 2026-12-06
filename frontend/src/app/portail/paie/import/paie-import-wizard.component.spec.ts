@@ -65,7 +65,7 @@ describe('PaieImportWizardComponent', () => {
   });
 
   it('propose le mois écoulé, au choix de l’utilisateur, avant le choix du fichier', async () => {
-    await ouvrir(['PAIE_IMPORT', 'PAIE_READ', 'EMPLOYEE_WRITE']);
+    await ouvrir(['PAIE_IMPORT', 'PAIE_READ', 'EMPLOYEE_UPDATE']);
 
     expect(dialogue().querySelector('.app-wizard__mois stp-month-input')?.textContent).toContain('10/2026');
     expect(dialogue().querySelector('.app-wizard__depot input[type="file"]')).not.toBeNull();
@@ -78,7 +78,7 @@ describe('PaieImportWizardComponent', () => {
   }
 
   it('range les problèmes par catégorie, dans l’ordre : une seule catégorie ouverte à la fois', async () => {
-    await ouvrir(['PAIE_IMPORT', 'PAIE_READ', 'EMPLOYEE_WRITE', 'CHANTIER_READ', 'CHANTIER_WRITE']);
+    await ouvrir(['PAIE_IMPORT', 'PAIE_READ', 'EMPLOYEE_UPDATE', 'CHANTIER_READ', 'CHANTIER_WRITE']);
     await analyser();
 
     let texte = dialogue().textContent ?? '';
@@ -124,7 +124,7 @@ describe('PaieImportWizardComponent', () => {
   });
 
   it('annonce ce que l’import fait seul : fonctions créées, chantiers rouverts', async () => {
-    await ouvrir(['PAIE_IMPORT', 'PAIE_READ', 'EMPLOYEE_WRITE', 'CHANTIER_WRITE', 'FUNCTION_WRITE']);
+    await ouvrir(['PAIE_IMPORT', 'PAIE_READ', 'EMPLOYEE_UPDATE', 'CHANTIER_WRITE', 'FUNCTION_WRITE']);
     service.analyserImport.mockReturnValue(
       of({
         ...ANALYSE,

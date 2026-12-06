@@ -187,7 +187,16 @@ export class AnalytiquePerimetreComponent implements OnInit {
   
   protected readonly hauteurPourLignes = hauteurPourLignes;
 
-  protected readonly voitPaie = computed(() => this.authService.hasPermission('PAIE_READ') && (this.module().sourcesAnalytique?.includes('PAIE') ?? true));
+  /** Les décomptes tirés de la paie (payés, entrées, sorties, mutations) : aucun montant. */
+  protected readonly voitDecomptesPaie = computed(
+    () => this.authService.hasPermission('PAIE_READ') && (this.module().sourcesAnalytique?.includes('PAIE') ?? true)
+  );
+  /** Les indicateurs de paie (masses, tranches de salaire) : en plus, les permissions des montants du module (KAN-338). */
+  protected readonly voitPaie = computed(
+    () =>
+      this.voitDecomptesPaie() &&
+      (this.module().permissionsMontants ?? []).every((code) => this.authService.hasPermission(code))
+  );
   protected readonly voitEmployes = computed(() => this.authService.hasPermission('EMPLOYEE_READ') && (this.module().sourcesAnalytique?.includes('EMPLOYEE') ?? true));
   protected readonly voitHeuresSupp = computed(() => this.authService.hasPermission('HEURES_SUP_READ') && !!this.module().critereHeuresSupp && (this.module().sourcesAnalytique?.includes('HEURES_SUP') ?? false));
 
@@ -806,7 +815,7 @@ export class AnalytiquePerimetreComponent implements OnInit {
         // Une source en panne n'efface pas les autres : son bloc reste simplement vide.
         const paie$ = this.voitPaie() && periode ? this.suivreSource<PaieAnalytique | null>(this.paieService.analyser(module.criterePaie(params, portee, periode)), 'Les indicateurs de paie n’ont pas pu être chargés.', null) : of(null);
         const fiches$ = this.voitEmployes() ? this.suivreSource<EmployeeAnalytique | null>(this.employeeService.analyser(module.critereEmployes(params, portee)), 'Les indicateurs des fiches Employé n’ont pas pu être chargés.', null) : of(null);
-        const mouvements$ = this.voitPaie() ? this.suivreSource(this.paieService.effectifs(module.criterePaie(params, portee, null)), 'Les mouvements mensuels n’ont pas pu être chargés.', [] as PaieEffectifMois[]) : of<PaieEffectifMois[]>([]);
+        const mouvements$ = this.voitDecomptesPaie() ? this.suivreSource(this.paieService.effectifs(module.criterePaie(params, portee, null)), 'Les mouvements mensuels n’ont pas pu être chargés.', [] as PaieEffectifMois[]) : of<PaieEffectifMois[]>([]);
         const heuresSupp$ = this.voitHeuresSupp() && periode && module.critereHeuresSupp
           ? this.suivreSource(this.heuresSuppService.analyser(module.critereHeuresSupp(params, portee, periode)), 'Les indicateurs Heures supplémentaires n’ont pas pu être chargés.', null)
           : of<HeuresSuppAnalytique | null>(null);

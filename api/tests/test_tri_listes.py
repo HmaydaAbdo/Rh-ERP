@@ -398,9 +398,9 @@ def test_contrat_toutes_les_colonnes_triables_d_angular_passent(
 def test_sans_paie_read_les_tris_de_paie_des_employes_sont_retires(
     plateforme: Plateforme, connecter: Any, jeu: Jeu
 ) -> None:
-    """Sans `PAIE_READ`, le tri retire `salaire` et `typeSalaire` du tri, sans erreur."""
+    """Sans `EMPLOYEE_REMUNERATION_READ`, le tri retire `salaire` et `typeSalaire` du tri, sans erreur."""
     lecteur = _lecteur(plateforme, {"EMPLOYEE_READ"})
-    paie = _lecteur(plateforme, {"EMPLOYEE_READ", "PAIE_READ"})
+    paie = _lecteur(plateforme, {"EMPLOYEE_READ", "EMPLOYEE_REMUNERATION_READ"})
     ordre_par_id = [0, 1, 2]
 
     for tri in ("salaire,asc", "salaire,desc", "typeSalaire,asc"):
@@ -411,16 +411,16 @@ def test_sans_paie_read_les_tris_de_paie_des_employes_sont_retires(
     # Un nom inconnu reste une erreur, même pour ce lecteur.
     inconnu = plateforme.client.post("/employees/search", headers=lecteur, params={"sort": "inconnu,asc"}, json={})
     assert inconnu.status_code == 400
-    # Avec PAIE_READ, le tri porte bien sur le salaire.
+    # Avec la lecture de la rémunération, le tri porte bien sur le salaire.
     assert _employes(plateforme, paie, jeu, "salaire,desc") == [0, 2, 1]
     assert _employes(plateforme, paie, jeu, "salaire,asc") == [1, 2, 0]
     assert _employes(plateforme, _entetes(connecter), jeu, "salaire,desc") == [0, 2, 1]
 
 
 def test_sans_paie_read_la_recherche_masque_salaire_et_type(plateforme: Plateforme, connecter: Any, jeu: Jeu) -> None:
-    """Sans `PAIE_READ`, la page ne porte ni salaire ni type de salaire."""
+    """Sans `EMPLOYEE_REMUNERATION_READ`, la page ne porte ni salaire ni type de salaire."""
     lecteur = _lecteur(plateforme, {"EMPLOYEE_READ"})
-    paie = _lecteur(plateforme, {"EMPLOYEE_READ", "PAIE_READ"})
+    paie = _lecteur(plateforme, {"EMPLOYEE_READ", "EMPLOYEE_REMUNERATION_READ"})
 
     masque = plateforme.client.post("/employees/search", headers=lecteur, json={}).json()["content"]
     complet = plateforme.client.post("/employees/search", headers=paie, json={}).json()["content"]

@@ -34,8 +34,11 @@ sections suivantes.
 - **Références.** Fonction, chantier et équipe sont résolus par les façades des domaines propriétaires
   (`service.py` de `function`, `chantier` et `equipe`) ; une référence inconnue est refusée. Une fiche sortie n'a ni
   chantier ni équipe courants (contrainte de base, `V33`).
-- **Suppression.** Refusée (`409`) pour un employé lié à un bulletin ou à un compte ; la sortie (`INACTIF`) conserve
-  l'historique.
+- **Suppression (KAN-330).** Réservée à une fiche créée par erreur : une fiche avec un historique (bulletins, heures
+  supplémentaires, sorties) est refusée (`409`, message qui nomme cet historique). La fenêtre partagée (liste et fiche)
+  lit d'abord le bilan (`GET /employees/{id}/suppression`) : elle refuse avant toute confirmation et, pour un employé en
+  poste, propose d'enregistrer sa sortie sur place. Les comptes de connexion d'une fiche supprimée sont détachés dans la
+  même transaction (ils restent dans Comptes ; `USER_MANAGE`), et le journal les nomme (`comptesDetaches`).
 - **Origine des mises à jour.** Hors saisie et import d'ajout, la fiche suit la dernière paie importée (`V29`, `V30`) :
   l'assistant d'import de la paie remet en poste un employé présent, enregistre un départ confirmé (période et motif).
 - **Frontend** (`frontend/src/app/portail/employee/`) : coque et trois vues (`/employees`, `/employees/cartes`,
@@ -97,24 +100,30 @@ L'assistant RH n'accède aux employés que par des **outils MCP de lecture**, en
   (`XY 100200` devient `XY100200`, `9.00000E+11` est refusé). La contrainte
   `ck_employe_cin_canonique` l'impose en base (KAN-319, révision `0011`). Le nom et prénom est obligatoire, limité à 150 caractères.
 - Les deux dates et la fonction sont obligatoires. La naissance est strictement antérieure à
-  aujourd’hui, dans l’API, le formulaire et l’import. La date d’embauche peut être future.
+  aujourd’hui, dans l’API, le formulaire et l’import.
+- **Embauche (création et import, KAN-326, KAN-338).** Salaire facultatif pour tous (décision du 2026-12-04) : saisi,
+  il est strictement positif et son type se déduit du montant (modifiable) ; absent, la fiche naît « Salaire à compléter ». Seul qui modifie la
+  rémunération peut le saisir ; date
+  d’embauche non future ; 15 ans au moins à la date d’embauche ; de 15 à 17 ans, confirmation explicite exigée par
+  le serveur. Un chantier clôturé peut être réactivé à l’embauche, sur confirmation, par qui a `CHANTIER_WRITE`.
+  Créer demande `EMPLOYEE_CREATE` et l’écriture de l’Identité, de l’Emploi et des Données personnelles ([droits](droits.md)). La fiche porte la période d’emploi en cours.
 - Une fiche « En poste » (`ACTIF`) a un chantier et peut avoir une équipe. Une fiche « Sorti »
   (`INACTIF`) n’a ni chantier ni équipe courants. La fonction est conservée. Les bulletins gardent
-  leurs affectations de période, même après une sortie ou une mutation.
+  leurs affectations de période, même après une sortie ou une mutation. Le statut ne change que par les actions
+  « Sortie » et « Annuler la sortie » (règles dans [droits](droits.md)), ou par la paie.
 - Fonction, chantier et équipe sont résolus par les façades des domaines propriétaires. Une
   référence inconnue est refusée. `equipeId: null` signifie sans équipe; le formulaire convertit le
   choix synthétique « Orphelins (sans équipe) » en `null`, jamais en identifiant `0`.
-- Le salaire est facultatif ; le type est **déduit du montant** par une règle unique (`type_pour`, modèle `Employee`) : jusqu'à 500 DH, journalier ; au-delà, mensuel. Le formulaire Employé (création et modification) le propose automatiquement à chaque changement du salaire et l'utilisateur peut le modifier ; les imports (paie, heures supp) ne le demandent jamais et le recalculent par la règle. Sans type envoyé, l'API le déduit. Le salaire est
-  positif ou nul, arrondi automatiquement à l'entier de dirham. La saisie et la lecture exigent `PAIE_READ` en plus du
-  droit de l’opération Employé. Sans ce droit, les réponses masquent les deux champs, une écriture
-  conserve le salaire existant et le tri sur ces champs est retiré.
+- Une fiche sans salaire peut le rester, mais **un salaire saisi se remplace et ne s’efface pas** (`400`) ; le type est **déduit du montant** par une règle unique (`type_pour`, modèle `Employee`) : jusqu'à 500 DH, journalier ; au-delà, mensuel. Le formulaire Employé (création et modification) le propose automatiquement à chaque changement du salaire et l'utilisateur peut le modifier ; les imports (paie, heures supp) ne le demandent jamais et le recalculent par la règle. Sans type envoyé, l'API le déduit. Le salaire est
+  positif ou nul, arrondi automatiquement à l'entier de dirham. La lecture et l'écriture suivent le groupe Rémunération (voir [droits](droits.md)) : sans la lecture, les réponses
+  masquent les deux champs et le tri sur ces champs est retiré ; sans l'écriture, un changement est refusé.
   Cette règle appartient au service Employé, réutilisée par l’API REST et les outils MCP de
   l’assistant IA; les autres domaines lisent la fiche complète par `IEmployeeService`.
 - Une modification exige la version lue. Une version périmée renvoie `409`, sans écraser la fiche.
 - Un employé lié à un bulletin ou à un compte utilisateur ne peut pas être supprimé (`409`). Le
-  passage à « Sorti » conserve son historique. Les écritures et leurs refus sont audités.
+  sortie conserve son historique. Les écritures et leurs refus sont audités.
 - L’import Paie aligne les fiches selon son assistant : un employé sorti présent dans le fichier
-  redevient en poste; un départ confirmé est enregistré avec sa période et son motif. Un départ par
+  redevient en poste, sauf s'il est sorti au mois importé (sa ligne est son dernier salaire); un départ confirmé est enregistré avec sa période et son motif. Un départ par
   employé et par mois au plus, motif de 255 caractères au plus, obligatoire sauf pour un départ déduit de l'absence du
   salarié du fichier, confirmé explicitement sans motif (enregistré « Absent du fichier »). Les règles de cet
   assistant appartiennent au [domaine Paie](../paie/index.md).
@@ -145,6 +154,10 @@ Les relations, statut et date d’embauche sont indexés. Les contraintes de bas
 références, le CIN et l’absence d’affectation des fiches sorties. Le modèle transverse est dans
 le modèle de données ([architecture/modele-de-donnees](../../architecture/modele-de-donnees.md)).
 
+**Cycles d’emploi calculés (décision du 2026-12-04, KAN-325).** Aucune table ne recopie les périodes d’emploi : la
+fiche porte l’embauche en cours, chaque départ (`employe_sortie`) clôt une période, et les bulletins donnent le
+salaire, la fonction, le chantier et l’équipe de chaque mois. Le salaire actuel n’existe qu’à un endroit, la fiche.
+
 Table `employe_sortie`, entité `EmployeeSortie`, auditée :
 
 | Colonne | Type | Contraintes et description |
@@ -171,15 +184,16 @@ longs, représentés comme nombres JSON. Les montants sont des décimaux exacts 
 | `nomPrenom` | `texte` / chaîne | Obligatoire, non blanc, 150 caractères au plus |
 | `cin` | `texte` / chaîne | Obligatoire, non blanc, 30 caractères au plus; clé métier normalisée |
 | `dateNaissance` | `date` / date ISO | Obligatoire, strictement passée |
-| `dateEmbauche` | `date` / date ISO | Obligatoire |
+| `dateEmbauche` | `date` / date ISO | Obligatoire ; non future à la création |
 | `fonctionId` | `entier` / entier | Obligatoire; référence existante |
 | `chantierId` | `entier` / entier ou `null` | Obligatoire à la création et pour une fiche en poste; `null` si sorti |
 | `equipeId` | `entier` / entier ou `null` | Facultatif; `null` si sorti |
-| `salaire` | `décimal` / nombre ou `null` | ≥ 0, huit chiffres entiers; arrondi automatiquement à l'entier; le type s'en déduit |
-| `typeSalaire` | `TypeSalaire` / chaîne ou `null` | Facultatif : absent, déduit du salaire (≤ 500 DH `JOURNALIER`, sinon `MENSUEL`) ; présent, choix explicite de l'utilisateur ; refusé sans salaire |
+| `salaire` | `décimal` / nombre ou `null` | Facultatif à la création (saisi : > 0) ; sinon ≥ 0, huit chiffres entiers; arrondi automatiquement à l'entier; le type s'en déduit |
+| `typeSalaire` | `TypeSalaire` / chaîne ou `null` | Jamais demandé : à la création comme à la modification, absent, déduit du salaire (≤ 500 DH `JOURNALIER`, sinon `MENSUEL`) ; présent, choix explicite de l'utilisateur ; refusé sans salaire |
 
 La modification ajoute `version` (`entier`, obligatoire) et `statut` (`EmployeeStatut`, obligatoire :
-`ACTIF` ou `INACTIF`). La création n’accepte pas de statut : l’employé est en poste.
+`ACTIF` ou `INACTIF`). La création n’accepte pas de statut : l’employé est en poste. Elle accepte `confirmerMineur` et `reactiverChantier`
+(booléens) ; sans eux, un mineur ou un chantier clôturé répond `409`.
 
 ### Recherche
 
@@ -211,7 +225,7 @@ La recherche renvoie une page (`content`, `page.number`, `page.size`, `page.tota
 | `EmployeeAnalytiqueDto` | `effectif`, `actifs`, `inactifs`, `embauchesDouzeMois` (`entier`); `ageMoyen`, `ancienneteMoyenne` (`décimal` ou `null` sans employé); `parAge`, `parAnciennete` (`liste de TrancheDto`). Aucun salaire. |
 | `TrancheDto` | `min` (`int` inclus), `max` (`entier` exclu, `null` pour « et plus »), `effectif` (`entier`); bornes en années pleines |
 | `EmployeeImportResultDto` | `totalLignes`, `crees`, `ignores` (`int`), `lignesIgnorees` (`liste de LigneIgnoreeDto`); en rejet atomique, `crees = 0` |
-| `LigneIgnoreeDto` | `numeroLigne` (`int`, numéro réel Excel à partir de 1), `cin`, `nomPrenom` (`texte` ou `null`), `raison` (`texte`) |
+| `LigneIgnoreeDto` | `numeroLigne` (`int`, numéro réel Excel à partir de 1), `cin`, `nomPrenom` (`texte` ou `null`), `raison` (`texte`), `code` (`MINEUR`, `CHANTIER_CLOTURE` ou `null` : rejet levable par confirmation) |
 | `EmployeeSortieDto` | Contrat de façade : `employeId` (`entier`), `periode` (`mois`, `aaaa-MM`), `motif` (`texte`); consommé par le parcours Paie |
 
 Âge et ancienneté moyens sont la moyenne des durées en jours divisée par 365,2425, arrondie à l'entier avec `HALF_DOWN`.
@@ -224,8 +238,8 @@ Les tranches sont : âge `<25`, `25–34`, `35–44`, `45–54`, `55+`; ancienne
 
 | Méthode et route | Permission | Résultat et erreurs utiles |
 |---|---|---|
-| `POST /employees` | `EMPLOYEE_WRITE` | `201`; validation/référence `400`, CIN ou intégrité `409` |
-| `PUT /employees/{id}` | `EMPLOYEE_WRITE` | `200`; validation `400`, absent `404`, CIN/version `409` |
+| `POST /employees` | `EMPLOYEE_CREATE` et les écritures de la création ([droits](droits.md)) | `201`; validation/référence `400` ; CIN, mineur ou chantier clôturé non confirmés `409` ; réactivation sans droit `403` |
+| `PUT /employees/{id}` | `EMPLOYEE_UPDATE` ; chaque groupe changé : son écriture | `200`; groupe sans droit `403`, validation `400`, absent `404`, CIN/version `409` |
 | `GET /employees/{id}` | `EMPLOYEE_READ` | `200`; absent `404` |
 | `POST /employees/search` | `EMPLOYEE_READ` | Page de fiches; critères invalides `400` |
 | `POST /employees/regroupements?dimension=CHANTIER\|EQUIPE\|FONCTION` | `EMPLOYEE_READ` | Groupes du périmètre; critères/dimension invalides `400` |
@@ -235,17 +249,17 @@ Les tranches sont : âge `<25`, `25–34`, `35–44`, `45–54`, `55+`; ancienne
 | `POST /employees/sorties-mois/pdf`, `POST /employees/entrants-mois/pdf` | `EMPLOYEE_EXPORT` | PDF A4 paysage du périmètre filtré : chiffres du mois en tête, liste triée par ordre alphabétique du nom (sans regroupement par chantier), pied « Page n/N ». Non audité (lecture) ; montants masqués sans `PAIE_READ` |
 | `POST /employees/mouvements-mois/pdf` | `EMPLOYEE_EXPORT` | PDF combiné des entrées et sorties du mois : cartes de synthèse (entrants, sortants, solde net, effectif payé, chantiers concernés, masses), puis un tableau de sortants et un tableau d'entrants, triés par ordre alphabétique du nom. Bouton « Mouvements du mois (PDF) » de la page Employés |
 | `DELETE /employees/{id}` | `EMPLOYEE_DELETE` | `204`; absent `404`, fiche utilisée `409` |
-| `POST /employees/import` | `EMPLOYEE_IMPORT` | Multipart `file`; résultat `200`, fichier ou lignes invalides `400` |
+| `POST /employees/import` | `EMPLOYEE_IMPORT` et les écritures de la création | Multipart `file`, paramètres `confirmerMineurs`, `reactiverChantiers`; résultat `200`, fichier ou lignes invalides `400`. Audité `EMPLOYE_IMPORT` (nom, taille et empreinte du fichier, lignes lues, fiches créées ; échec si des lignes sont rejetées) |
 | `POST /employees/import/cnss` | `EMPLOYEE_IMPORT` | Multipart `file` : déclarations CNSS par CIN (voir [Import des déclarations CNSS](#import-des-déclarations-cnss)) ; `200` avec `misAJour`, `inchanges`, `sansDeclaration`, `doublons`, ou `400` avec les lignes refusées. Audité `EMPLOYE_IMPORT_CNSS` |
 | `POST /employees/{id}/attestation-travail` | `DOCUMENT_ADMIN_EDITER` | Corps `{ civilite }` ; attestation de travail en Word A4 (`.docx`), à retoucher puis imprimer (le PDF a été retiré le 2026-11-27). Bahnschrift Light, contenu en 14 pt, titre et signature en 16 pt ; raison sociale et données de l’employé en gras. En-tête : le logo seul ; pied de page : le bandeau des coordonnées légales, dont le capital social lu dans le paramètre `societe.capital-social`. `400` si l’employé est sorti ou si le matricule ou la date de déclaration CNSS manque ; la civilité choisie est enregistrée sur la fiche (`EMPLOYE_MODIFICATION`, périmètre `origine = ATTESTATION_TRAVAIL`) |
-| `GET /employees/import/modele` | `EMPLOYEE_IMPORT` | Modèle XLSX vierge |
+| `GET /employees/import/modele` | `EMPLOYEE_IMPORT` | Modèle XLSX à remplir, avec les listes des fonctions et des chantiers ouverts |
 
 Chaque route exige une authentification. Le [catalogue RBAC Employé](droits.md) décrit
 les guards et boutons. Le formulaire utilise les sélecteurs Fonction, Chantier et Équipe : il faut
 les droits de lecture correspondants (`FUNCTION_READ`, `CHANTIER_READ`, `EQUIPE_READ`). Lire une
 fiche à modifier nécessite aussi `EMPLOYEE_READ`. L’import résout ces références côté serveur et
-ne demande que `EMPLOYEE_IMPORT`. L’historique exige `AUDIT_READ`; le salaire et le parcours exigent
-`PAIE_READ`.
+demande `EMPLOYEE_IMPORT` et les écritures de la création. L’historique exige `AUDIT_READ`; le salaire exige
+`EMPLOYEE_REMUNERATION_READ`, le parcours en plus `PAIE_READ`.
 
 ### Lecture par l’assistant IA
 
@@ -259,20 +273,36 @@ décrits dans [le catalogue MCP](../../ia/etat-technique-et-catalogue-mcp.md#cat
 
 ## Import Excel
 
-Le modèle téléchargeable comporte six colonnes, dans cet ordre : date d’embauche, nom et prénom,
-CIN, fonction (libellé existant), chantier (code existant et en cours), date de naissance. Les dates
-sont des cellules de date Excel, pas du texte. La taille maximale du fichier est 20 Mo.
+Le modèle téléchargeable comporte huit colonnes (six pour qui ne modifie pas la rémunération : sans les deux dernières), dans cet ordre : date d’embauche, nom et prénom,
+CIN, fonction (libellé existant), chantier (code existant), date de naissance, salaire (facultatif), type
+de salaire (« Mensuel » ou « Journalier » ; vide, déduit du montant). Les en-têtes doivent être ceux du
+modèle téléchargé. Les dates
+sont des cellules de date Excel, pas du texte. La taille maximale du fichier est 20 Mo. Un salaire à décimales est
+arrondi au dirham, comme dans le formulaire (0,5 descend, au-delà monte).
 
-Une ligne d’en-tête est ignorée. Les lignes vides sont sautées; les numéros d’erreur restent ceux
-d’Excel, même après une ligne absente. Le fichier ajoute exclusivement des CIN inédits : aucun
-employé existant, fonction ou chantier n’est modifié ou créé implicitement. Les employés créés sont
-en poste, sans équipe ni salaire.
+Le modèle porte trois feuilles : **Employés** (à remplir, la seule lue), **Mode d’emploi** (la règle de chaque colonne)
+et **Listes** (fonctions et chantiers ouverts). La feuille de saisie fige la ligne d’en-tête, met les dates, le CIN (en
+texte) et le salaire au bon format et propose la fonction, le chantier et le type de salaire en listes déroulantes ; un
+chantier hors liste n’y donne qu’un avertissement, puisqu’un chantier clôturé reste possible après confirmation.
 
-Toutes les lignes sont contrôlées avant écriture. Une seule erreur rejette le fichier entier; le
-corps de réponse reste `EmployeeImportResultDto`, avec chaque ligne invalide et une première raison
-par ligne. Ordre : champs manquants/invalides, longueurs, naissance non passée, doublon du fichier,
-CIN déjà présent, fonction inconnue, chantier inconnu ou clôturé. Corriger puis importer à nouveau
-peut révéler un autre problème de la même ligne.
+La première ligne doit porter **exactement les en-têtes du modèle, dans l’ordre** (casse, accents et espaces
+indifférents) : une colonne manquante, déplacée, renommée ou en trop refuse le fichier, avec la liste des écarts. Les
+deux dernières colonnes (salaire, type) peuvent être absentes pour tous : les salaires existants ne changent pas et les
+nouvelles fiches sont « Salaire à compléter ». Elles sont refusées à qui ne modifie pas la rémunération. Les lignes vides sont sautées; les numéros d’erreur
+restent ceux d’Excel, même après une ligne absente.
+
+L’assistant analyse d’abord le fichier sans rien écrire (`POST /employees/import/analyse`), puis l’import
+(`POST /employees/import`) enregistre en une transaction, d’après le CIN (KAN-331) :
+
+- **CIN inconnu** : nouvelle fiche, en poste, sans équipe ;
+- **ancien employé (sorti)** : réembauché sur sa fiche, avec une date d’embauche postérieure à sa sortie ou à son
+  dernier mois payé (droit « Réembaucher ») ;
+- **employé en poste** : fiche mise à jour si une valeur diffère (droit « Modifier »), sinon comptée inchangée ;
+- **fonction ou chantier absent** : créé (droits `FUNCTION_WRITE` et `CHANTIER_WRITE`) ; un chantier clôturé est
+  réactivé.
+
+Une ligne invalide ou non permise est **ignorée avec sa raison**, sans bloquer les autres. Les moins de 18 ans à
+l’embauche ne sont enregistrés qu’après confirmation (`confirmerMineurs`).
 
 Les référentiels sont lus une fois par pages bornées, puis les références et CIN sont comparés en
 mémoire. Les règles communes et l’atomicité sont précisées dans [Imports](../imports.md).
@@ -326,7 +356,7 @@ partagés, multiples, avec recherche serveur, pagination au défilement et navig
 - **Fiche** `/employees/:id` : identité, situation, âge et ancienneté; salaire et parcours Paie
   réservés à `PAIE_READ`, historique réservé à `AUDIT_READ`.
 - **Saisie** `/employees/new`, `/employees/:id/edit` : mêmes contraintes que l’API; salaire et type
-  facultatifs mais conjoints. Une fiche sortie n’affiche pas chantier/équipe. La modification attend
+  obligatoires à la création, conjoints à la modification. Une fiche sortie n’affiche pas chantier/équipe. La modification attend
   la lecture de la fiche avant d’ouvrir les champs. Fiche et modification annoncent chargement et
   erreur, avec retour liste et réessai. Quitter une saisie modifiée demande confirmation.
 - **Import** : bouton et modèle dans l’en-tête, résumé et dialogue des erreurs par numéro Excel;
@@ -383,12 +413,13 @@ repérer la couche touchée et vérifier ses points de contrôle.
 ### Garde-fous
 
 - CIN, champs obligatoires, statut, import d'ajout et restrictions de suppression suivent le README.
-- Ne pas supprimer un employé lié à un bulletin ou à un compte utilisateur; le passage à « Sorti »
-  conserve l'historique, sans affectation courante de chantier ou d'équipe.
-- Naissance strictement passée dans API, formulaire et import; date d'embauche future permise mais
-  exclue des embauches des douze derniers mois. Ne pas ajouter de règle d'âge ou d'ancienneté.
-- Salaire et type sont conjoints, masqués sans `PAIE_READ`; préserver le salaire existant lors
-  d'une écriture sans ce droit. La modification renvoie la version lue.
+- Ne jamais supprimer un employé qui a un historique (bulletins, heures supplémentaires, sorties) ; la sortie conserve
+  l'historique, sans affectation courante de chantier ou d'équipe. Un compte lié se détache, il n'empêche plus rien.
+- Naissance strictement passée dans API, formulaire et import; date d'embauche non future et 15 ans
+  au moins à la création et à l'import (confirmation avant 18 ans). En modification, la règle d'âge s'applique quand
+  une des deux dates change.
+- Salaire et type vont ensemble et suivent le groupe Rémunération ; sans son écriture, le salaire existant est
+  préservé. La modification renvoie la version lue.
 - Les critères nom/CIN/dimensions se conservent entre les vues et s'appliquent à la Paie et aux
   mouvements; le statut courant ne filtre pas l'historique. Ne jamais mélanger effectif courant et
   salariés payés comme une même mesure.

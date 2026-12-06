@@ -6,61 +6,161 @@ sidebar_position: 3
 > Trace exhaustive des accès du module Employee. Toute évolution des autorisations de ce module
 > met à jour ce fichier dans le même changement (conventions/security.md).
 
+## Modèle : une permission par action, une sécurité par groupe de champs
+
+Décision du 2026-12-04 (KAN-338). La déclaration unique est `api/src/staport/domains/employee/droits.py` ; le serveur
+(routes, service, exports, PDF), l'assistant IA (outils MCP, d'après les scopes du jeton) et l'écran Angular
+(`portail/employee/models/employee-droits.ts`) la suivent tous.
+
+### Actions
+
+| Action | Permission |
+|---|---|
+| Consulter (liste, fiche, cartes, analytique) | `EMPLOYEE_READ` |
+| Créer une fiche | `EMPLOYEE_CREATE` |
+| Modifier une fiche | `EMPLOYEE_UPDATE` |
+| Sortie, et son annulation (KAN-328) | `EMPLOYEE_SORTIE` |
+| Réembaucher un employé sorti (KAN-329) | `EMPLOYEE_REEMBAUCHE` et l'écriture de l'Emploi |
+| Supprimer | `EMPLOYEE_DELETE` |
+| Importer les fiches | `EMPLOYEE_IMPORT` |
+| Importer les déclarations CNSS | `EMPLOYEE_CNSS_IMPORT` |
+| Exporter (PDF « Mouvements du mois » de l'écran Employés) | `EMPLOYEE_EXPORT` |
+| Écran Entrants : consulter, exporter en PDF | `ENTRANT_READ`, `ENTRANT_EXPORT` |
+| Écran STC / Sortie : consulter, exporter en PDF | `SORTIE_READ`, `SORTIE_EXPORT` |
+
+### Groupes de champs
+
+| Groupe | Champs | Lecture | Écriture |
+|---|---|---|---|
+| Identité | nom et prénom, CIN, civilité | comprise dans `EMPLOYEE_READ` | `EMPLOYEE_IDENTITE_WRITE` |
+| Emploi | date d'embauche, fonction, chantier, équipe, statut | comprise dans `EMPLOYEE_READ` | `EMPLOYEE_EMPLOI_WRITE` |
+| Données personnelles | date de naissance (et l'âge qui en découle) | `EMPLOYEE_PERSONNEL_READ` | `EMPLOYEE_PERSONNEL_WRITE` |
+| Rémunération | salaire, type de salaire | `EMPLOYEE_REMUNERATION_READ` | `EMPLOYEE_REMUNERATION_WRITE` |
+| CNSS | matricule, date de déclaration | `EMPLOYEE_CNSS_READ` | `EMPLOYEE_CNSS_WRITE` |
+
+Règles :
+
+- lire un groupe demande `EMPLOYEE_READ` et sa lecture ; **écrire un groupe demande de pouvoir le lire** ;
+- un groupe non lisible n'est envoyé nulle part (réponses REST, PDF, outils MCP, indicateurs) : ses champs valent
+  `null`, le tri et les filtres sur ses champs sont retirés (l'âge moyen et les tranches d'âge restent vides sans les
+  données personnelles) ;
+- un salaire saisi se remplace mais ne s'efface pas, quel que soit le rôle (`400`) ; une fiche sans salaire peut le
+  rester ;
+- remplacer le CIN d'une fiche demande une confirmation (`409` sans elle), car les imports reconnaissent l'employé
+  par son CIN ; un CIN déjà porté ne se confirme jamais (`409`), et l'écran nomme son titulaire avec un lien vers sa
+  fiche ;
+- changer ou effacer un matricule CNSS enregistré demande une confirmation (`409` sans elle), car l'attestation de
+  travail en dépend ; en saisir un premier ne demande rien. Un matricule déjà porté ne se confirme jamais : l'écran
+  nomme son titulaire (recherche exacte `matriculeCnss`, ignorée sans `EMPLOYEE_CNSS_READ`) ;
+- une nouvelle date d'embauche n'est ni future, ni au-delà du premier mois d'activité de la période en cours, ni
+  dans ou avant le mois de la sortie qui la précède (`400`). La période est calculée depuis les départs et les
+  bulletins (`employee/periodes.py`) ;
+- affecter à un chantier clôturé (création ou modification) le réactive : demande explicite (`409` sans elle) et
+  `CHANTIER_WRITE` (`403` sans lui) ;
+- en modification, changer la date de naissance ou d'embauche applique la règle d'âge de la création : moins de 15 ans
+  à l'embauche refusé (`400`), de 15 à 17 ans confirmation (`409` sans elle). Une fiche dont les dates ne changent pas
+  n'est pas bloquée ;
+- en modification, seuls les champs envoyés changent ; un changement dans un groupe non modifiable est refusé
+  (`403`, « Modifier … demande le droit correspondant. »), une valeur renvoyée à l'identique est acceptée. L'écran grise
+  le groupe et ne l'envoie pas ;
+- créer ou importer des fiches demande l'écriture de l'Identité, de l'Emploi et des Données personnelles. La
+  Rémunération est facultative : le salaire n'est obligatoire pour personne (le type n'est pas demandé : il se déduit du montant, et reste modifiable) ; qui ne l'écrit pas ne peut pas l'envoyer. Sans salaire, la
+  fiche naît **« Salaire à compléter »** (badge dans la liste, filtre `salaire=a-completer`), que le gestionnaire de paie
+  complète ;
+- Entrants et STC / Sortie : jours travaillés et observation sont rendus à tous ; salaire, montant et masses seulement à
+  qui lit la Rémunération (« montants seulement ») ;
+- le statut ne change plus dans « Modifier » (`400`) : il suit les actions Sortie, Annuler la sortie et Réembaucher.
+  Un employé en poste doit avoir un chantier (`400`) ;
+- Sortie : au mois (ni futur, ni avant le mois d'embauche, ni avant le dernier mois payé), motif Démission, Fin de
+  contrat, Fin de chantier, Licenciement, Retraite, Décès, STC ou Autre (précision obligatoire). La fiche passe « Sorti »
+  sans chantier ni équipe ; la sortie garde la date d'embauche, le chantier et l'équipe de la période ; les comptes de
+  connexion liés sont désactivés et leurs sessions coupées (jamais le dernier administrateur actif) ;
+- la paie ne connaît que « STC », « Sortie » et « Absent du fichier » et n'est jamais bloquée : une sortie déjà
+  enregistrée au mois importé reste acquise, la ligne du mois est son dernier salaire (ni retour, ni second départ) ;
+- Annuler la sortie : la dernière sortie disparaît, la fiche redevient « En poste » avec la date d'embauche, le chantier
+  et l'équipe de la période, et les comptes liés désactivés sont réactivés. Refusée après une paie d'un mois postérieur
+  (Réembaucher) ou pour une sortie constatée par un bulletin STC / sortie (corriger le bulletin).
+- Réembaucher (KAN-329) : ouvre une nouvelle période d'emploi pour un employé sorti. Fenêtre partagée (fiche, liste,
+  formulaire « Créer », écran Paie) : nouvelle date d'embauche (après le mois de sortie et le dernier mois payé, jamais
+  future ; une sortie et un retour dans le même mois se règlent par « Annuler la sortie »), fonction, chantier et équipe
+  d'avant la sortie préremplis, dernier salaire prérempli (le changer demande `EMPLOYEE_REMUNERATION_WRITE`). Même
+  règle d'âge qu'à l'embauche (15 ans, confirmation sous 18 ans), chantier clôturé réactivé sur demande
+  (`CHANTIER_WRITE`). L'ancienne sortie reste enregistrée (cycles calculés). Les comptes de connexion liés ne sont
+  **pas** réactivés d'office : une case décochée le propose, à qui détient `USER_MANAGE`. Journal : `EMPLOYE_REEMBAUCHE` ;
+- créer une fiche avec le CIN d'un ancien employé : le formulaire montre le titulaire et propose « Réembaucher » sur
+  place (règle « L'action se termine là où elle commence », `conventions/frontend.md`) ;
+- la paie ne remet plus jamais un employé sorti en poste en silence avec son ancienne date d'embauche : un bulletin
+  saisi à la main pour un mois postérieur à la sortie est refusé (`428`) et l'écran Paie propose « Réembaucher » sur
+  place, puis enregistre le bulletin ; à l'import de paie, l'étape « Retours » demande la nouvelle date d'embauche de
+  chaque employé sorti présent dans le fichier (proposée au 1er du mois importé) ; une ligne décochée refuse l'import
+  (à retirer du fichier).
+
 ## Endpoints backend
 
 | Endpoint | Permission requise |
 |---|---|
-| `POST /employees` | `EMPLOYEE_WRITE` |
-| `PUT /employees/{id}` | `EMPLOYEE_WRITE` |
-| `GET /employees/{id}` | `EMPLOYEE_READ` |
+| `POST /employees` | `EMPLOYEE_CREATE` et l'écriture (donc la lecture) de l'Identité, de l'Emploi et des Données personnelles ; salaire : `EMPLOYEE_REMUNERATION_WRITE` ; CNSS : `EMPLOYEE_CNSS_WRITE` ; réactiver un chantier clôturé : `CHANTIER_WRITE` |
+| `PUT /employees/{id}` | `EMPLOYEE_UPDATE` ; chaque groupe changé : son écriture ; réactiver un chantier clôturé : `CHANTIER_WRITE` |
+| `GET /employees/{id}/reembauche` | `EMPLOYEE_REEMBAUCHE` (préremplissage ; salaire : `EMPLOYEE_REMUNERATION_READ` ; comptes : `USER_MANAGE`) |
+| `POST /employees/{id}/reembauche` | `EMPLOYEE_REEMBAUCHE` et l'écriture de l'Emploi ; salaire changé : `EMPLOYEE_REMUNERATION_WRITE` ; chantier clôturé : `CHANTIER_WRITE` ; comptes : `USER_MANAGE` |
+| `GET /employees/{id}` | `EMPLOYEE_READ` (groupes filtrés par leur lecture) |
 | `POST /employees/search` | `EMPLOYEE_READ` |
-| `POST /employees/regroupements` | `EMPLOYEE_READ` (aucun salaire) |
-| `POST /employees/analytique` | `EMPLOYEE_READ` (aucun salaire) |
-| `POST /employees/sorties-mois` | `EMPLOYEE_READ` (filtres : fonctions, chantiers, équipes, nom, CIN, motifs) |
-| `POST /employees/entrants-mois` | `EMPLOYEE_READ` (mêmes filtres, plus les types d'entrée) |
-| `POST /employees/sorties-mois/pdf` | `EMPLOYEE_EXPORT` |
-| `POST /employees/entrants-mois/pdf` | `EMPLOYEE_EXPORT` |
-| `POST /employees/mouvements-mois/pdf` | `EMPLOYEE_EXPORT` |
-| `DELETE /employees/{id}` | `EMPLOYEE_DELETE` |
-| `POST /employees/import` | `EMPLOYEE_IMPORT` |
-| `POST /employees/import/cnss` | `EMPLOYEE_IMPORT` |
+| `POST /employees/regroupements` | `EMPLOYEE_READ` |
+| `POST /employees/analytique` | `EMPLOYEE_READ` (âges : `EMPLOYEE_PERSONNEL_READ`) |
+| `POST /employees/sorties-mois` | `SORTIE_READ` (montants : `EMPLOYEE_REMUNERATION_READ`) |
+| `POST /employees/entrants-mois` | `ENTRANT_READ` (montants : `EMPLOYEE_REMUNERATION_READ`) |
+| `POST /employees/sorties-mois/pdf` | `SORTIE_EXPORT` (colonne Montant et masses : `EMPLOYEE_REMUNERATION_READ`) |
+| `POST /employees/entrants-mois/pdf` | `ENTRANT_EXPORT` (idem) |
+| `POST /employees/mouvements-mois/pdf` | `EMPLOYEE_EXPORT` (idem) |
+| `POST /employees/{id}/sortie` | `EMPLOYEE_SORTIE` |
+| `POST /employees/{id}/sortie/annulation` | `EMPLOYEE_SORTIE` ; chantier d'avant clôturé : `CHANTIER_WRITE` |
+| `GET /employees/{id}/suppression` | `EMPLOYEE_DELETE` (bilan : historique, comptes liés, supprimable) |
+| `DELETE /employees/{id}` | `EMPLOYEE_DELETE` ; fiche sans historique seulement (`409` sinon) ; comptes liés à détacher : `USER_MANAGE` |
+| `POST /employees/import` | `EMPLOYEE_IMPORT` et les écritures de la création ; colonnes Salaire et Type de salaire seulement avec `EMPLOYEE_REMUNERATION_WRITE` ; réactiver un chantier clôturé : `CHANTIER_WRITE` |
+| `GET /employees/import/modele` | `EMPLOYEE_IMPORT` (6 colonnes sans `EMPLOYEE_REMUNERATION_WRITE`, 8 avec) |
+| `POST /employees/import/cnss` | `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` |
 | `POST /employees/{id}/attestation-travail` | `DOCUMENT_ADMIN_EDITER` |
-| `GET /employees/import/modele` | `EMPLOYEE_IMPORT` |
+
+Les assistants Paie et Heures supplémentaires qui corrigent ou créent des fiches demandent `EMPLOYEE_UPDATE` (à revoir
+dans la session Paie, KAN-335).
 
 ## Frontend
 
 | Élément | Condition |
 |---|---|
-| Lien sidebar « Employés » | `EMPLOYEE_READ` (`NAV_ITEMS`) |
-| Routes `/employees` et `/employees/:id` | `authGuard` + `permissionGuard` (`EMPLOYEE_READ`) |
-| Routes `/employees/new` et `/employees/:id/edit` | `authGuard` + `permissionGuard` (`EMPLOYEE_WRITE`) |
-| Boutons « Nouvel employé » et « Modifier » (liste, détail) | `EMPLOYEE_WRITE` — `canWrite()` |
-| Boutons « Importer » / « Modèle Excel » / « Importer les déclarations CNSS » | `EMPLOYEE_IMPORT` — `canImport()` |
-| Lien sidebar « Documents » et route `/documents` (attestation de travail) | `DOCUMENT_ADMIN_EDITER` + `EMPLOYEE_READ` (`permissionGuard`) |
-| Boutons « Exporter en PDF » (STC / Sortie, Entrants) et « Mouvements du mois (PDF) » (Employés) | `EMPLOYEE_EXPORT` — `canExport()` / `peutExporter` |
-| Lien sidebar « Entrants » et routes `/entrants`, `/entrants/cartes`, `/entrants/analytique` | `EMPLOYEE_READ` |
-| Lien sidebar « STC / Sortie » et routes `/sorties`, `/sorties/cartes`, `/sorties/analytique` | `EMPLOYEE_READ` |
-| Montants des bulletins dans les cartes et l'analytique des entrants et des sorties | `PAIE_READ` (l'API ne les rend pas sinon : la carte n'affiche alors aucun montant) |
-| Bouton « Supprimer » (liste) | `EMPLOYEE_DELETE` — `canDelete()` |
+| Lien sidebar « Employés », routes `/employees` et `/employees/:id` | `EMPLOYEE_READ` |
+| Route `/employees/new`, bouton « Nouvel employé » | `EMPLOYEE_CREATE` et les écritures de la création |
+| Route `/employees/:id/edit`, boutons « Modifier » | `EMPLOYEE_UPDATE` ; dans le formulaire, chaque groupe est grisé sans son écriture et masqué sans sa lecture |
+| Boutons « Importer » et « Modèle Excel » | `EMPLOYEE_IMPORT` et les écritures de la création |
+| Bouton « Importer les déclarations CNSS » | `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` |
+| Colonne Salaire, badge et filtre « À compléter », ligne Salaire de la fiche | `EMPLOYEE_REMUNERATION_READ` |
+| Âge de la fiche | `EMPLOYEE_PERSONNEL_READ` ; CNSS de la fiche : `EMPLOYEE_CNSS_READ` |
+| Parcours de paie dans la fiche | `EMPLOYEE_REMUNERATION_READ` et `PAIE_READ` |
+| Liens sidebar et routes « Entrants » (`/entrants`…) et « STC / Sortie » (`/sorties`…) | `ENTRANT_READ`, `SORTIE_READ` ; boutons « Exporter en PDF » : `ENTRANT_EXPORT`, `SORTIE_EXPORT` |
+| Montants des cartes, de l'analytique et des listes Entrants et STC / Sortie | `EMPLOYEE_REMUNERATION_READ` |
+| Analytique Employés : masses et tranches de salaire | `PAIE_READ` et `EMPLOYEE_REMUNERATION_READ` ; « Mouvements mois par mois » (décomptes sans montant) : `PAIE_READ` seul |
+| Boutons « Exporter en PDF » et « Mouvements du mois (PDF) » | `EMPLOYEE_EXPORT` |
+| Bouton « Sortie » (liste, fiche d'un employé en poste) et « Annuler la sortie » (fiche d'un employé sorti) | `EMPLOYEE_SORTIE` |
+| Bouton « Supprimer » (liste) | `EMPLOYEE_DELETE` |
+| Lien sidebar « Documents » et route `/documents` (attestation de travail) | `DOCUMENT_ADMIN_EDITER` + `EMPLOYEE_READ` |
 
-## Salaire : donnée de paie
+## Rôles (révision `0016_droits_employes`)
 
-Le salaire et son type (`salaire`, `typeSalaire`) ne sont visibles et modifiables qu'avec **`PAIE_READ`**, en plus de la
-permission de l'endpoint. Sans elle, la route Employé renvoie ces champs à `null` (consultation, recherche, réponse
-d'une écriture), ignore ceux qui sont saisis (la fiche garde les siens) et retire un tri par salaire, qui dévoilerait leur
-ordre. Le frontend suit la même règle : colonne Salaire de la liste, champs du formulaire et ligne de la consultation
-n'apparaissent qu'avec `PAIE_READ` — tout comme le **parcours** de la fiche (`GET /paie/employes/{id}/parcours`, `PAIE_READ`). Les changements de salaire restent visibles dans l'historique d'audit (`AUDIT_READ`),
-comme ceux d'un bulletin.
+La révision crée les 17 nouvelles permissions, convertit les rôles et les refus individuels, puis retire
+`EMPLOYEE_WRITE` (journal : `PERMISSION_CREATION`, `ROLE_MODIFICATION`, `PERMISSION_SUPPRESSION`) :
+
+| Rôle | Droits Employés |
+|---|---|
+| `SYSTEM_ADMIN` | tout |
+| `PAIE_MANAGER` | tout sauf `EMPLOYEE_DELETE` |
+| `CHARGE_RH` | toute la gestion des fiches (actions et groupes, imports compris) sans `EMPLOYEE_DELETE` ni la Rémunération |
+| les trois rôles | Entrants et STC / Sortie (lecture et export), la Carte (`CARTE_READ`) et les documents administratifs (`DOCUMENT_ADMIN_EDITER`) |
+| autres rôles | équivalents de leurs anciens droits : lectures Personnel et CNSS avec `EMPLOYEE_READ`, lecture Rémunération avec `EMPLOYEE_READ` et `PAIE_READ`, gestion avec `EMPLOYEE_WRITE`, écriture Rémunération avec `EMPLOYEE_WRITE` et `PAIE_WRITE`, import CNSS avec `EMPLOYEE_IMPORT`, lecture d'Entrants et STC / Sortie avec `EMPLOYEE_READ`, leur export avec `EMPLOYEE_EXPORT` |
+
+Les droits restent administrables ensuite via `/admin/roles`.
 
 ## Note — sélecteurs du formulaire
 
 Le formulaire d'un employé interroge `/functions/search`, `/chantiers/search` et `/equipes/search` :
 saisir un employé demande donc aussi `FUNCTION_READ`, `CHANTIER_READ` et `EQUIPE_READ`.
-Charger une fiche à modifier demande également `EMPLOYEE_READ` (voir le
-[README du domaine](index.md#api-et-permissions)).
-L'import Excel résout fonctions et chantiers côté serveur (appels de service) : seul `EMPLOYEE_IMPORT` est requis.
-
-## Rôles disposant de ces permissions (seed initial)
-
-`SYSTEM_ADMIN` et `PAIE_MANAGER` ont les quatre permissions (voir
-`V4__seed_permissions_et_roles.sql`) — administrable ensuite via `/admin/roles`.
+Les changements de salaire restent visibles dans l'historique d'audit (`AUDIT_READ`).

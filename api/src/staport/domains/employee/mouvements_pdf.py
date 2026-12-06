@@ -2,8 +2,8 @@
 
 Première page : cartes KPI. Ensuite un tableau de sortants et un tableau d'entrants, sans regroupement : les lignes
 sont triées par ordre alphabétique du nom (le chantier n'est qu'une colonne), puis par période en cas d'égalité. Les
-filtres sont ceux de l'écran (`mouvements.correspond`) ; montants, jours et observation n'apparaissent qu'avec le droit
-`PAIE_READ`. Tout texte issu des données passe par `html.escape`.
+filtres sont ceux de l'écran (`mouvements.correspond`) ; jours et observation figurent toujours, les montants seulement
+avec la lecture de la Rémunération (`droits.py`). Tout texte issu des données passe par `html.escape`.
 """
 
 import re
@@ -49,7 +49,7 @@ class Mouvements:
     entrants: EmployeeEntrantsMoisReponse | None
     effectif: int | None
     filtres: Sequence[tuple[str, str]]
-    avec_paie: bool
+    avec_montants: bool
 
 
 def _nombre(valeur: Decimal | int | None) -> str:
@@ -148,8 +148,8 @@ def indicateurs(m: Mouvements) -> list[str]:
     entrants = m.entrants.entrants if m.entrants else []
     comparable = m.entrants is None or m.entrants.comparable
     chantiers = _nombre_chantiers(m)
-    masse_sorties = _somme([s.montant_dernier_bulletin for s in sorties]) if m.avec_paie else None
-    masse_entrees = _somme([e.montant_bulletin for e in entrants]) if m.avec_paie else None
+    masse_sorties = _somme([s.montant_dernier_bulletin for s in sorties]) if m.avec_montants else None
+    masse_entrees = _somme([e.montant_bulletin for e in entrants]) if m.avec_montants else None
     cartes: list[str] = []
     if m.sorties is not None and m.entrants is not None:
         solde = _signe(len(entrants) - len(sorties)) if comparable else "—"
@@ -160,7 +160,7 @@ def indicateurs(m: Mouvements) -> list[str]:
             _carte("Effectif payé", _nombre(m.effectif), "salariés du périmètre ce mois-ci"),
             _carte("Chantiers concernés", str(chantiers)),
         ]
-        if m.avec_paie:
+        if m.avec_montants:
             cartes += [
                 _carte("Masse entrante (DH)", _nombre(masse_entrees), "bulletins des entrants"),
                 _carte("Masse sortante (DH)", _nombre(masse_sorties), "derniers bulletins des sortants"),
@@ -182,7 +182,7 @@ def indicateurs(m: Mouvements) -> list[str]:
             ),
             _carte("Chantiers concernés", str(chantiers)),
         ]
-        if m.avec_paie:
+        if m.avec_montants:
             cartes.append(_carte("Derniers bulletins (DH)", _nombre(masse_sorties), "somme des départs du mois"))
         if moyenne:
             cartes.append(_carte("Ancienneté moyenne", anciennete(round(sum(moyenne) / len(moyenne))), "au départ"))
@@ -194,7 +194,7 @@ def indicateurs(m: Mouvements) -> list[str]:
             _carte("Retours", str(m.entrants.retours) if comparable else "—", "déjà payés auparavant"),
             _carte("Chantiers concernés", str(chantiers)),
         ]
-        if m.avec_paie:
+        if m.avec_montants:
             cartes.append(_carte("Bulletins du mois (DH)", _nombre(masse_entrees), "somme des entrants"))
     return cartes
 
@@ -210,7 +210,7 @@ def _table(colonnes: Sequence[tuple[str, str]], lignes: Sequence[Sequence[str]],
     )
 
 
-def _tableau_sortants(sortants: Sequence[EmployeeSortieReponse], avec_paie: bool) -> str:
+def _tableau_sortants(sortants: Sequence[EmployeeSortieReponse], avec_montants: bool) -> str:
     colonnes = [
         ("Chantier", ""),
         ("Nom et prénom", ""),
@@ -237,15 +237,18 @@ def _tableau_sortants(sortants: Sequence[EmployeeSortieReponse], avec_paie: bool
         for s in sortants
     ]
     total = ["Total · " + _pluriel(len(sortants), "sortant", "sortants")] + [""] * 8
-    if avec_paie:
-        colonnes += [("Jours", "num"), ("Montant (DH)", "num"), ("Observation", "")]
-        for ligne, s in zip(lignes, sortants, strict=True):
-            ligne += [_nombre(s.jours_travailles), _nombre(s.montant_dernier_bulletin), _texte(s.observation)]
-        total += ["", _nombre(_somme([s.montant_dernier_bulletin for s in sortants])), ""]
+    colonnes.append(("Jours", "num"))
+    if avec_montants:
+        colonnes.append(("Montant (DH)", "num"))
+    colonnes.append(("Observation", ""))
+    for ligne, s in zip(lignes, sortants, strict=True):
+        montant = [_nombre(s.montant_dernier_bulletin)] if avec_montants else []
+        ligne += [_nombre(s.jours_travailles), *montant, _texte(s.observation)]
+    total += ["", *([_nombre(_somme([s.montant_dernier_bulletin for s in sortants]))] if avec_montants else []), ""]
     return _table(colonnes, lignes, total)
 
 
-def _tableau_entrants(entrants: Sequence[EmployeeEntrantReponse], avec_paie: bool) -> str:
+def _tableau_entrants(entrants: Sequence[EmployeeEntrantReponse], avec_montants: bool) -> str:
     colonnes = [
         ("Chantier", ""),
         ("Nom et prénom", ""),
@@ -272,11 +275,14 @@ def _tableau_entrants(entrants: Sequence[EmployeeEntrantReponse], avec_paie: boo
         for e in entrants
     ]
     total = ["Total · " + _pluriel(len(entrants), "entrant", "entrants")] + [""] * 8
-    if avec_paie:
-        colonnes += [("Jours", "num"), ("Montant (DH)", "num"), ("Observation", "")]
-        for ligne, e in zip(lignes, entrants, strict=True):
-            ligne += [_nombre(e.jours_travailles), _nombre(e.montant_bulletin), _texte(e.observation)]
-        total += ["", _nombre(_somme([e.montant_bulletin for e in entrants])), ""]
+    colonnes.append(("Jours", "num"))
+    if avec_montants:
+        colonnes.append(("Montant (DH)", "num"))
+    colonnes.append(("Observation", ""))
+    for ligne, e in zip(lignes, entrants, strict=True):
+        montant = [_nombre(e.montant_bulletin)] if avec_montants else []
+        ligne += [_nombre(e.jours_travailles), *montant, _texte(e.observation)]
+    total += ["", *([_nombre(_somme([e.montant_bulletin for e in entrants]))] if avec_montants else []), ""]
     return _table(colonnes, lignes, total)
 
 
@@ -323,7 +329,7 @@ def construire_html(m: Mouvements, maintenant: datetime) -> str:
                 "Sortants",
                 len(sortants),
                 _pluriel(len(sortants), "sortant", "sortants"),
-                _tableau_sortants(sortants, m.avec_paie),
+                _tableau_sortants(sortants, m.avec_montants),
                 "Aucun sortant.",
             )
         )
@@ -333,7 +339,7 @@ def construire_html(m: Mouvements, maintenant: datetime) -> str:
                 "Entrants",
                 len(entrants),
                 _pluriel(len(entrants), "entrant", "entrants"),
-                _tableau_entrants(entrants, m.avec_paie),
+                _tableau_entrants(entrants, m.avec_montants),
                 "Aucun entrant.",
             )
         )
@@ -378,18 +384,18 @@ class ServiceMouvementsPdf:
         *,
         sorties: EmployeeSortiesRecherche | None = None,
         entrants: EmployeeEntrantsRecherche | None = None,
-        avec_paie: bool,
+        avec_montants: bool,
     ) -> bytes:
         base = sorties or entrants
         if base is None:
             raise ValueError("au moins une section (sortants ou entrants) est demandée")
         lus_sorties = (
-            await self._employees.sorties_mois(s, sorties.periode, avec_paie=avec_paie, filtres=sorties)
+            await self._employees.sorties_mois(s, sorties.periode, avec_montants=avec_montants, filtres=sorties)
             if sorties
             else None
         )
         lus_entrants = (
-            await self._employees.entrants_mois(s, entrants.periode, avec_paie=avec_paie, filtres=entrants)
+            await self._employees.entrants_mois(s, entrants.periode, avec_montants=avec_montants, filtres=entrants)
             if entrants
             else None
         )
@@ -400,6 +406,6 @@ class ServiceMouvementsPdf:
             entrants=lus_entrants,
             effectif=effectif,
             filtres=filtres_appliques(base, sorties.motifs if sorties else None, entrants.types if entrants else None),
-            avec_paie=avec_paie,
+            avec_montants=avec_montants,
         )
         return await rendre_pdf(construire_html(mouvements, datetime.now()), RESSOURCES_PAIE)

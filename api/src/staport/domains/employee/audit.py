@@ -1,9 +1,9 @@
-from sqlalchemy import BigInteger, Column, Date, ForeignKey, Index, Numeric, SmallInteger, String, Table
+from sqlalchemy import BigInteger, Column, Date, ForeignKey, Index, Integer, Numeric, SmallInteger, String, Table
 
 from staport.domains.audit.api import ChampAudite, EntiteAuditee, registre
 from staport.platform.base_de_donnees import Base
 
-from .models import Employee
+from .models import Employee, EmployeeSortie
 
 employee_aud = Table(
     "employe_aud",
@@ -49,6 +49,34 @@ registre.enregistrer(
                 "date_declaration_cnss",
                 "civilite",
             )
+        ),
+    )
+)
+
+
+employee_sortie_aud = Table(
+    "employe_sortie_aud",
+    Base.metadata,
+    Column("id", BigInteger, primary_key=True),
+    Column("rev", BigInteger, ForeignKey("audit_revision.id"), primary_key=True),
+    Column("revtype", SmallInteger, nullable=False),
+    Column("employee_id", BigInteger),
+    Column("periode", Integer),
+    Column("motif", String(255)),
+    Column("date_embauche", Date),
+    Column("chantier_id", BigInteger),
+    Column("equipe_id", BigInteger),
+)
+Index("idx_employe_sortie_aud_rev", employee_sortie_aud.c.rev)
+registre.enregistrer(
+    EntiteAuditee(
+        classe=EmployeeSortie,
+        nom="EmployeeSortie",
+        nom_stocke="staport.rh.employee.entities.EmployeeSortie",
+        table_aud=employee_sortie_aud,
+        champs=tuple(
+            ChampAudite(c, c, c)
+            for c in ("employee_id", "periode", "motif", "date_embauche", "chantier_id", "equipe_id")
         ),
     )
 )

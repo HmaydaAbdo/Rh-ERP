@@ -1,10 +1,11 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/services/auth.service';
+import { ConfirmDialogService, NotificationService } from '../../../shared/ui/feedback/feedback.service';
 import { BadgeComponent } from '../../../shared/ui/badge/badge.component';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
 import { DialogComponent } from '../../../shared/ui/dialog/dialog.component';
@@ -12,9 +13,13 @@ import { IconComponent } from '../../../shared/ui/icon/icon.component';
 import { MessageComponent } from '../../../shared/ui/message/message.component';
 import { AuditHistoriqueComponent } from '../../audit/historique/audit-historique.component';
 import { PaieParcoursComponent } from '../../paie/parcours/paie-parcours.component';
+import { EmployeeDroits } from '../models/employee-droits';
 import { Employee } from '../models/employee.model';
 import { libelleStatutEmploye } from '../models/employee-statut';
 import { EmployeeService } from '../services/employee.service';
+import { EmployeeReembaucheComponent } from '../reembauche/employee-reembauche.component';
+import { EmployeeSortieComponent } from '../sortie/employee-sortie.component';
+import { EmployeeSuppressionComponent } from '../suppression/employee-suppression.component';
 
 /** Années et mois pleins entre deux dates (`aaaa-mm-jj`) et aujourd'hui. */
 function duree(depuis: string, aujourdhui: Date): { annees: number; mois: number } {
@@ -29,22 +34,41 @@ function duree(depuis: string, aujourdhui: Date): { annees: number; mois: number
 
 /**
  * Fiche d'un employé : son identité, sa situation actuelle (celle du dernier mois de paie, voir ADR 0010), son ancienneté et
- * son âge ; puis, pour qui a `PAIE_READ`, son salaire et son parcours (`PaieParcoursComponent`, domaine Paie).
+ * son âge ; chaque groupe de champs suit les droits (`EmployeeDroits`) : âge, déclaration CNSS, salaire et parcours de paie
+ * (`PaieParcoursComponent`, domaine Paie, qui montre les montants) n'apparaissent qu'à qui peut les voir.
  */
 @Component({
   selector: 'app-employee-detail',
-  imports: [DatePipe, DecimalPipe, RouterLink, AuditHistoriqueComponent, DialogComponent, ButtonComponent, BadgeComponent, IconComponent, MessageComponent, PaieParcoursComponent],
+  imports: [DatePipe, DecimalPipe, RouterLink, AuditHistoriqueComponent, DialogComponent, ButtonComponent, BadgeComponent, IconComponent, MessageComponent, PaieParcoursComponent, EmployeeSortieComponent, EmployeeReembaucheComponent, EmployeeSuppressionComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './employee-detail.component.html'
 })
 export class EmployeeDetailComponent {
   protected readonly libelleStatut = libelleStatutEmploye;
   private readonly authService = inject(AuthService);
+  private readonly droits = inject(EmployeeDroits);
 
-  protected readonly canWrite = computed(() => this.authService.hasPermission('EMPLOYEE_WRITE'));
+  protected readonly canWrite = this.droits.peutModifier;
+  protected readonly peutSortir = this.droits.peutSortir;
+  protected readonly sortieOuverte = signal(false);
+  protected readonly peutReembaucher = this.droits.peutReembaucher;
+  protected readonly reembaucheOuverte = signal(false);
+  protected readonly peutSupprimer = computed(() => this.droits.peut('supprimer'));
+  protected readonly suppressionOuverte = signal(false);
+  private readonly router = inject(Router);
 
-  /** Le salaire et le parcours sont des données de paie (le serveur ne les envoie qu'à qui a `PAIE_READ`). */
-  protected readonly voitLaPaie = computed(() => this.authService.hasPermission('PAIE_READ'));
+  /** La fiche n'existe plus : retour à la liste. */
+  protected apresSuppression(): void {
+    this.router.navigate(['/employees']);
+  }
+  protected readonly annulationEnCours = signal(false);
+  private readonly confirmation = inject(ConfirmDialogService);
+  private readonly notifications = inject(NotificationService);
+  protected readonly voitRemuneration = this.droits.voitRemuneration;
+  protected readonly voitPersonnel = computed(() => this.droits.lit('PERSONNEL'));
+  protected readonly voitCnss = computed(() => this.droits.lit('CNSS'));
+  /** Le parcours vient des bulletins (domaine Paie) et montre les montants : il suit aussi la Rémunération. */
+  protected readonly voitParcours = computed(() => this.voitRemuneration() && this.authService.hasPermission('PAIE_READ'));
 
   protected readonly canViewHistory = computed(() => this.authService.hasPermission('AUDIT_READ'));
 
@@ -79,7 +103,7 @@ export class EmployeeDetailComponent {
 
   protected readonly age = computed(() => {
     const employe = this.employee();
-    return employe ? duree(employe.dateNaissance, new Date()).annees : 0;
+    return employe?.dateNaissance ? duree(employe.dateNaissance, new Date()).annees : 0;
   });
 
   constructor() {
@@ -93,6 +117,26 @@ export class EmployeeDetailComponent {
     this.employeeService.getById(id).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loading.set(false))).subscribe({
       next: (employee) => this.employee.set(employee),
       error: () => this.erreurChargement.set(true)
+    });
+  }
+
+  /** Une sortie faite par erreur : la fiche redevient « En poste » avec son chantier, son équipe et son compte. */
+  protected annulerSortie(employe: Employee): void {
+    this.confirmation.confirm({
+      header: 'Annuler la sortie',
+      message: `${employe.nomPrenom} redeviendra « En poste » avec son chantier et son équipe d’avant la sortie, et son compte de connexion sera réactivé.`,
+      acceptLabel: 'Annuler la sortie',
+      rejectLabel: 'Garder la sortie',
+      accept: () => {
+        this.annulationEnCours.set(true);
+        this.employeeService
+          .annulerSortie(employe.id, { version: employe.version })
+          .pipe(finalize(() => this.annulationEnCours.set(false)))
+          .subscribe((resultat) => {
+            this.employee.set(resultat.employe);
+            this.notifications.add({ severity: 'success', summary: 'Sortie annulée', life: 4000 });
+          });
+      }
     });
   }
 }

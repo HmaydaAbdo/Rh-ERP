@@ -300,7 +300,8 @@ export interface PaieImportAnalyse {
   cinInconnus: PaieImportCinInconnu[];
   ecarts: PaieImportEcart[];
   departs: PaieImportDepart[];
-  retours: { employeId: number; cin: string; nomPrenom: string }[];
+  /** Employés sortis présents dans le fichier : réembauchés à l'import avec la date confirmée à l'étape « Retours » (KAN-329). */
+  retours: { employeId: number; cin: string; nomPrenom: string; periodeSortie: string | null; dateEmbaucheProposee: string | null }[];
   /** Période du mois en cours ou à venir, ou fichier déjà importé sous un autre mois : à confirmer pour importer. */
   controlesPeriode: PaieImportControlePeriode[];
   /** Fonctions du fichier absentes du référentiel : l'import les crée (droit FUNCTION_WRITE). */

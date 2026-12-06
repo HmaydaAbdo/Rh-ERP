@@ -162,20 +162,21 @@ def test_les_filtres_communs_et_le_type_restreignent_les_entrants(
     assert (filtre["nombre"], filtre["retours"], filtre["nouvellesEmbauches"]) == (1, 1, 0)
 
 
-def test_les_entrants_taisent_la_paie_sans_droit(
+def test_les_entrants_taisent_les_montants_sans_la_remuneration(
     plateforme: Plateforme,
     connecter: Callable[[str, str], dict[str, Any]],
     creer_utilisateur: Callable[..., tuple[int, str]],
     jeu: Jeu,
 ) -> None:
     _identifiant, mot_de_passe = creer_utilisateur(
-        roles=("SYSTEM_ADMIN",), refusees=("PAIE_READ",), username="sans-paie-entrant"
+        roles=("SYSTEM_ADMIN",), refusees=("EMPLOYEE_REMUNERATION_READ",), username="sans-paie-entrant"
     )
     sans_paie = {"Authorization": f"Bearer {connecter('sans-paie-entrant', mot_de_passe)['accessToken']}"}
     entrant = _entrants(plateforme, sans_paie, jeu)["entrants"][0]
     assert entrant["chantier"] == f"MV{jeu.marque}1"
-    for champ in ("salaire", "typeSalaire", "joursTravailles", "montantBulletin", "observation"):
+    for champ in ("salaire", "typeSalaire", "montantBulletin"):
         assert entrant[champ] is None, champ
+    assert entrant["joursTravailles"] is not None, "les jours sont une donnée de présence, visible de tous"
 
 
 def test_les_filtres_s_appliquent_aux_sorties_selon_le_dernier_bulletin(

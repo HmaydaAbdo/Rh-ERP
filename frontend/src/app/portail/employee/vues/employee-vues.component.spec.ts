@@ -24,7 +24,7 @@ describe('EmployeeVuesComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'employees', component: EmployeeVuesComponent, children: [{ path: '', component: VueFactice }] }]),
-        fournirPermissions(['EMPLOYEE_READ', 'EMPLOYEE_WRITE', 'EMPLOYEE_IMPORT']).providers,
+        fournirPermissions(['EMPLOYEE_READ', 'EMPLOYEE_UPDATE', 'EMPLOYEE_IMPORT']).providers,
         { provide: EmployeeService, useValue: {} },
         { provide: FunctionReferenceService, useValue: REFERENTIEL },
         { provide: ChantierReferenceService, useValue: REFERENTIEL },

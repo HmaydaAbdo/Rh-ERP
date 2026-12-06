@@ -41,7 +41,8 @@ export function fusionnerFiltresMouvement(courants: MouvementFiltres, demande: D
       fonctionIds: demande.fonctionIds ?? base.employes.fonctionIds,
       chantierIds: demande.chantierIds ?? base.employes.chantierIds,
       equipeIds: demande.equipeIds ?? base.employes.equipeIds,
-      statut: null
+      statut: null,
+      salaireACompleter: false
     },
     valeurs: valeurs ?? base.valeurs
   };

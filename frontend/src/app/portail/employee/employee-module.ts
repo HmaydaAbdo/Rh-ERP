@@ -16,6 +16,7 @@ export const MODULE_EMPLOYE: ModulePerimetre = {
   ordreAnalytique: ['EMPLOYEE', 'PAIE'],
   route: '/employees',
   permission: 'EMPLOYEE_READ',
+  permissionsMontants: ['EMPLOYEE_REMUNERATION_READ'],
   sansLienEmployes: true,
   critereEmployes: (params, portee) => ({ ...versCriteres(lireFiltres(params)), ...critereEmployesDe(portee) }),
   criterePaie: (params, portee, periode) => {

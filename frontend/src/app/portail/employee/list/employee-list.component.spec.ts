@@ -7,7 +7,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, Subject, throwError } from 'rxjs';
 
-import { ConfirmDialogService, NotificationService } from '../../../shared/ui/feedback/feedback.service';
+import { NotificationService } from '../../../shared/ui/feedback/feedback.service';
 import { fournirPermissions } from '../../../shared/testing/ecrans';
 import { Employee } from '../models/employee.model';
 import { EmployeeService } from '../services/employee.service';
@@ -22,17 +22,21 @@ const EMPLOYES: Employee[] = [
 
 const page = (content: Employee[]) => ({ content, page: { size: 10, number: 0, totalElements: content.length, totalPages: 1 } });
 
-const TOUTES = ['EMPLOYEE_READ', 'EMPLOYEE_WRITE', 'EMPLOYEE_DELETE'];
+const TOUTES = ['EMPLOYEE_READ', 'EMPLOYEE_UPDATE', 'EMPLOYEE_DELETE', 'EMPLOYEE_SORTIE', 'EMPLOYEE_REEMBAUCHE'];
 
 describe('EmployeeListComponent', () => {
   let harness: RouterTestingHarness;
-  let service: { search: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn> };
+  let service: { search: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn>; bilanSuppression: ReturnType<typeof vi.fn> };
   const racine = () => harness.routeNativeElement as HTMLElement;
   const bouton = (nom: string) => racine().querySelector(`button[aria-label="${nom}"]`) as HTMLButtonElement | null;
   const criteres = () => service.search.mock.lastCall![0];
 
   async function afficher(url = '/employees', permissions: string[] = TOUTES): Promise<void> {
-    service = { search: vi.fn().mockReturnValue(of(page(EMPLOYES))), delete: vi.fn().mockReturnValue(of(undefined)) };
+    service = {
+      search: vi.fn().mockReturnValue(of(page(EMPLOYES))),
+      delete: vi.fn().mockReturnValue(of(undefined)),
+      bilanSuppression: vi.fn().mockReturnValue(of({ statut: 'ACTIF', bulletins: 0, heuresSupp: 0, sorties: 0, comptes: ['ali'], supprimable: true }))
+    };
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'employees', component: EmployeeListComponent }]),
@@ -59,8 +63,8 @@ describe('EmployeeListComponent', () => {
     expect(racine().querySelector('app-collection-table stp-table')).not.toBeNull();
   });
 
-  it('montre le salaire et son unité à qui peut lire la paie, et seulement à lui', async () => {
-    await afficher('/employees', [...TOUTES, 'PAIE_READ']);
+  it('montre le salaire et son unité à qui peut lire la rémunération, et seulement à lui', async () => {
+    await afficher('/employees', [...TOUTES, 'EMPLOYEE_REMUNERATION_READ']);
     const salaires = () => lignesGrille(racine()).map((tr) => tr.cells[5].textContent?.replace(/\s+/g, ' ').trim());
 
     expect(Array.from(racine().querySelectorAll('.ag-header-cell')).map((th) => th.textContent?.trim())).toContain('Salaire');
@@ -69,6 +73,25 @@ describe('EmployeeListComponent', () => {
     TestBed.resetTestingModule();
     await afficher();
     expect(Array.from(racine().querySelectorAll('.ag-header-cell')).map((th) => th.textContent?.trim())).not.toContain('Salaire');
+  });
+
+  it('signale « À compléter » une fiche créée sans salaire', async () => {
+    const sansSalaire = [{ ...EMPLOYES[0], salaire: null, typeSalaire: null }];
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'employees', component: EmployeeListComponent }]),
+        { provide: LOCALE_ID, useValue: 'fr-FR' },
+        fournirPermissions([...TOUTES, 'EMPLOYEE_REMUNERATION_READ']).providers,
+        { provide: EmployeeService, useValue: { search: vi.fn().mockReturnValue(of(page(sansSalaire))), delete: vi.fn() } }
+      ]
+    });
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/employees', EmployeeListComponent);
+    await harness.fixture.whenStable();
+    await attendreGrille(harness.fixture);
+    harness.detectChanges();
+
+    expect(lignesGrille(racine())[0].cells[5].textContent).toContain('À compléter');
   });
 
   describe('filtres de l’URL', () => {
@@ -157,18 +180,40 @@ describe('EmployeeListComponent', () => {
       expect(navigation).toHaveBeenNthCalledWith(2, ['/employees', 2, 'edit']);
     });
 
-    it('supprime après confirmation, annonce le succès et recharge', async () => {
+    const boutonTexte = (texte: string) =>
+      Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === texte) as HTMLButtonElement | undefined;
+
+    it('lit le bilan, annonce le compte détaché, supprime après confirmation et recharge (KAN-330)', async () => {
       await afficher();
-      const confirmation = TestBed.inject(ConfirmDialogService);
       service.search.mockClear();
 
       bouton('Supprimer l’employé Ali Alaoui')!.click();
-      expect(confirmation.request()?.header).toBe('Supprimer cet employé');
-      confirmation.request()!.accept!();
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+
+      expect(service.bilanSuppression).toHaveBeenCalledWith(1);
+      expect(document.body.textContent).toContain('Le compte de connexion « ali » sera détaché');
+      boutonTexte('Supprimer')!.click();
 
       expect(service.delete).toHaveBeenCalledWith(1);
       expect(TestBed.inject(NotificationService).notifications().map((n) => n.summary)).toEqual(['Employé supprimé']);
       expect(service.search).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuse une fiche avec historique et propose la sortie sur place', async () => {
+      await afficher();
+      service.bilanSuppression.mockReturnValue(
+        of({ statut: 'ACTIF', bulletins: 8, heuresSupp: 0, sorties: 1, comptes: [], supprimable: false })
+      );
+
+      bouton('Supprimer l’employé Ali Alaoui')!.click();
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+
+      expect(document.body.textContent).toContain('8 bulletins de paie et 1 sortie');
+      expect(boutonTexte('Supprimer')).toBeUndefined();
+      expect(boutonTexte('Enregistrer sa sortie')).toBeDefined();
+      expect(service.delete).not.toHaveBeenCalled();
     });
   });
 });

@@ -7,6 +7,7 @@ import { EquipeReferenceService } from '../../../shared/reference-data/equipe-re
 import { FunctionReferenceService } from '../../../shared/reference-data/function-reference.service';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
 import { SelectComponent } from '../../../shared/ui/select/select.component';
+import { EmployeeDroits } from '../models/employee-droits';
 import { STATUT_EMPLOYE_OPTIONS } from '../models/employee-statut';
 import { AUCUN_FILTRE, EmployeeFiltres, memesFiltres } from './employee-filtres';
 
@@ -59,6 +60,13 @@ const DEBOUNCE_RECHERCHE_MS = 300;
         <stp-select [formField]="formulaire.statut" [options]="statutOptions" ariaLabel="Statut" placeholder="Statut"></stp-select>
       }
 
+      @if (avecStatut() && voitRemuneration()) {
+        <label class="app-check">
+          <input type="checkbox" class="stp-checkbox" [formField]="formulaire.salaireACompleter" />
+          <span>Salaire à compléter</span>
+        </label>
+      }
+
       <button stp-button variant="text" icon="x" class="app-toolbar__clear" type="button" (click)="reinitialiser()">Réinitialiser</button>
     </form>
   `,
@@ -76,6 +84,8 @@ export class EmployeeFiltresComponent {
   readonly avecStatut = input(true);
 
   protected readonly statutOptions = STATUT_EMPLOYE_OPTIONS;
+  /** Le filtre « Salaire à compléter » n'est proposé qu'à qui voit la rémunération (gestionnaire de paie, admin). */
+  protected readonly voitRemuneration = inject(EmployeeDroits).voitRemuneration;
 
   /** Les filtres courants : ceux de la page, tant que l'utilisateur n'en a pas changé un. */
   private readonly courant = linkedSignal<EmployeeFiltres>(() => this.value());

@@ -179,7 +179,7 @@ describe('AnalytiquePerimetreComponent', () => {
   }
 
   beforeEach(async () => {
-    permissions = (code) => ['CHANTIER_READ', 'FUNCTION_READ', 'EQUIPE_READ', 'EMPLOYEE_READ', 'PAIE_READ'].includes(code);
+    permissions = (code) => ['CHANTIER_READ', 'FUNCTION_READ', 'EQUIPE_READ', 'EMPLOYEE_READ', 'PAIE_READ', 'EMPLOYEE_REMUNERATION_READ'].includes(code);
     employes = {
       regrouper: vi.fn().mockReturnValue(of([{ id: 1, code: 'C168', libelle: 'Nador', effectif: 3, actifs: 2 }])),
       analyser: vi.fn().mockReturnValue(of(FICHES))
@@ -221,6 +221,20 @@ describe('AnalytiquePerimetreComponent', () => {
     await harness.fixture.whenStable();
     harness.detectChanges();
     expect(paie.effectifs).toHaveBeenLastCalledWith({ nomPrenom: 'Ali', cin: 'AB', periode: undefined, chantierIds: [1], equipeIds: undefined, fonctionIds: undefined });
+  });
+
+  it('montre au chargé RH les mouvements de la paie, sans aucun montant (KAN-338)', async () => {
+    permissions = (code) => ['CHANTIER_READ', 'EMPLOYEE_READ', 'PAIE_READ'].includes(code);
+    await harness.navigateByUrl('/employees/analytique', HoteEmployeComponent);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const page = harness.routeNativeElement as HTMLElement;
+
+    expect(paie.effectifs).toHaveBeenCalled();
+    expect(paie.analyser).not.toHaveBeenCalled();
+    expect(page.textContent).toContain('Mouvements mois par mois');
+    expect(page.textContent).toContain('Les montants de la paie ne sont pas disponibles pour votre compte');
+    expect(page.querySelector('[aria-label="Indicateurs de paie"]')).toBeNull();
   });
 
   it('annonce une source en erreur, conserve les autres et permet une reprise sans présenter l’erreur comme un résultat vide', async () => {

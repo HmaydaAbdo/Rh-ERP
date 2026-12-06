@@ -36,7 +36,7 @@ describe('SortieVuesComponent', () => {
   }
 
   it('présente les trois vues dans le même sélecteur et conserve le mois et les filtres de l’URL', async () => {
-    const harness = await monter(['EMPLOYEE_READ']);
+    const harness = await monter(['SORTIE_READ']);
     await harness.navigateByUrl('/sorties/cartes?periode=2026-09&valeurs=STC', SortieVuesComponent);
     const page = harness.routeNativeElement as HTMLElement;
 
@@ -50,7 +50,7 @@ describe('SortieVuesComponent', () => {
   });
 
   it('applique le mois choisi à la vue courante', async () => {
-    const harness = await monter(['EMPLOYEE_READ']);
+    const harness = await monter(['SORTIE_READ']);
     const composant = await harness.navigateByUrl('/sorties/analytique?periode=2026-09', SortieVuesComponent);
 
     composant['choisirMois']('2026-08');
@@ -59,13 +59,13 @@ describe('SortieVuesComponent', () => {
     expect(TestBed.inject(Router).url).toBe('/sorties/analytique?periode=2026-08');
   });
 
-  it('cache l’export sans la permission EMPLOYEE_EXPORT et le montre avec', async () => {
-    let harness = await monter(['EMPLOYEE_READ']);
+  it('cache l’export sans la permission SORTIE_EXPORT et le montre avec', async () => {
+    let harness = await monter(['SORTIE_READ']);
     await harness.navigateByUrl('/sorties', SortieVuesComponent);
     expect((harness.routeNativeElement as HTMLElement).textContent).not.toContain('Exporter en PDF');
 
     TestBed.resetTestingModule();
-    harness = await monter(['EMPLOYEE_READ', 'EMPLOYEE_EXPORT']);
+    harness = await monter(['SORTIE_READ', 'SORTIE_EXPORT']);
     await harness.navigateByUrl('/sorties', SortieVuesComponent);
     expect((harness.routeNativeElement as HTMLElement).textContent).toContain('Exporter en PDF');
   });

@@ -30,11 +30,11 @@ Chaque outil exige `IA_UTILISER` (route) et la permission de son domaine (revér
 | | `equipe_fiche` | `EQUIPE_READ` | `id` | Fiche de l'équipe | `equipes` / `fiche` |
 | Fonction | `fonction_rechercher` | `FUNCTION_READ` | `recherche`, `limite` ≤ 20 | Identifiant, libellé | `functions` / `tabulaire` |
 | | `fonction_fiche` | `FUNCTION_READ` | `id` | Fiche de la fonction | `functions` / `fiche` |
-| Employé | `employes_rechercher` | `EMPLOYEE_READ` | `nom`, `cin`, périmètre, `statut` (`EN_POSTE`/`SORTI`), pages de 20 | Fiches complètes (CIN, naissance, embauche, affectations) ; salaire avec `PAIE_READ` ; toutes les pages accessibles | `employees` / `tabulaire` |
-| | `employe_fiche` | `EMPLOYEE_READ` | `id` | Fiche complète et départs ; salaire avec `PAIE_READ` | `employees` / `fiche` |
+| Employé | `employes_rechercher` | `EMPLOYEE_READ` | `nom`, `cin`, périmètre, `statut` (`EN_POSTE`/`SORTI`), pages de 20 | Fiches filtrées par groupe de champs (naissance : `EMPLOYEE_PERSONNEL_READ`, salaire : `EMPLOYEE_REMUNERATION_READ`, CNSS : `EMPLOYEE_CNSS_READ` ; tri refusé sur un groupe non lisible) ; toutes les pages accessibles | `employees` / `tabulaire` |
+| | `employe_fiche` | `EMPLOYEE_READ` | `id` | Fiche et départs, groupes non lisibles omis | `employees` / `fiche` |
 | | `employes_compter` | `EMPLOYEE_READ` | périmètre, `statut` | Effectif, en poste, sortis, âge et ancienneté moyens, embauches 12 mois, tranches | `employees` / `analytique` |
 | | `employes_regrouper` | `EMPLOYEE_READ` | `dimension` (`CHANTIER`/`EQUIPE`/`FONCTION`), périmètre, `statut` | Tous les groupes triés | `employees` / `cartes` |
-| | `employes_sorties` | `EMPLOYEE_READ` | `periode` | Tous les départs du mois, total et par motif | `employees` / `analytique` (mouvements, avec `PAIE_READ`) ou liste « Sorti » |
+| | `employes_sorties` | `SORTIE_READ` | `periode` | Tous les départs du mois, total et par motif | `employees` / `analytique` (mouvements, avec `PAIE_READ`) ou liste « Sorti » |
 | | `employe_parcours` | `PAIE_READ` | `id` | Parcours complet : indicateurs, tous les mois, événements | `employees` / `fiche` |
 | Paie | `paie_indicateurs` | `PAIE_READ` | `periode`, périmètre | Masse, effectif, coût moyen, STC ; mois précédent ; tous les chantiers | `paie` / `analytique` |
 | | `paie_periodes` | `PAIE_READ` | périmètre | Tous les mois importés : bulletins, chantiers, masse, STC | `paie` / `cartes` |

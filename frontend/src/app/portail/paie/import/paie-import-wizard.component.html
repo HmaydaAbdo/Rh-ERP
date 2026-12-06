@@ -65,12 +65,34 @@
                     }
                   </ul>
                 }
-                @if (analyse.retours.length > 0) {
-                  <h3 class="app-wizard__titre"><stp-icon name="user-check" /> Retours <span class="app-wizard__nombre">{{ analyse.retours.length }}</span></h3>
-                  <p class="app-wizard__legende">Employés sortis présents dans le fichier : ils repassent en poste à l'import.</p>
-                  <ul class="app-wizard__liste">
+              </section>
+            }
+          }
+
+          @case ('retours') {
+            @if (store.analyse(); as analyse) {
+              <section class="app-wizard__panneau">
+                @if (analyse.retours.length === 0) {
+                  <p class="app-wizard__consigne">Aucun retour ce mois-ci : aucun employé sorti n’est dans le fichier.</p>
+                } @else {
+                  <p class="app-wizard__consigne">Ces employés sortis sont dans le fichier : ils sont réembauchés à l’import, avec l’affectation et le salaire de leur ligne. Confirmez la nouvelle date d’embauche ; décochez un employé dont la ligne ne devait pas y être (il faudra la retirer du fichier).</p>
+                  <ul class="app-wizard__departs">
                     @for (retour of analyse.retours; track retour.employeId) {
-                      <li>{{ retour.nomPrenom }} <small>CIN {{ retour.cin }}</small></li>
+                      <li [class.app-wizard__depart--decoche]="!store.retours()[retour.employeId]?.coche">
+                        <label class="app-wizard__case">
+                          <input type="checkbox" [checked]="store.retours()[retour.employeId]?.coche" (change)="store.saisirRetour(retour.employeId, { coche: coche($event) })" />
+                          <span><strong>{{ retour.nomPrenom }}</strong> <small>CIN {{ retour.cin }}@if (retour.periodeSortie) { · sorti(e) en {{ store.libellePeriode(retour.periodeSortie) }}}</small></span>
+                        </label>
+                        <stp-date-input
+                          [ariaLabel]="'Nouvelle date d’embauche de ' + retour.nomPrenom"
+                          [disabled]="!store.retours()[retour.employeId]?.coche"
+                          [value]="store.retours()[retour.employeId]?.date ?? null"
+                          (valueChange)="store.saisirRetour(retour.employeId, { date: $event })"
+                        />
+                        @if (store.erreurRetour(retour.employeId); as erreur) {
+                          <small role="alert" class="field__error">{{ erreur }}</small>
+                        }
+                      </li>
                     }
                   </ul>
                 }
@@ -87,7 +109,7 @@
                   <div><dt>Départs confirmés</dt><dd>{{ store.departsConfirmes().length }}</dd></div>
                   <div><dt>Retours</dt><dd>{{ analyse.retours.length }}</dd></div>
                 </dl>
-                <p class="app-wizard__legende">Tout est enregistré d'un coup : bulletins, départs et retours.</p>
+                <p class="app-wizard__legende">Tout est enregistré d'un coup : bulletins, départs et retours (réembauches).</p>
               </section>
             }
           }
@@ -133,6 +155,12 @@
               <span class="app-wizard__indice">Saisissez le motif de chaque départ coché, ou confirmez-le sans motif quand le salarié est absent du fichier.</span>
             }
             <button stp-button icon="arrow-right" type="button" [disabled]="!store.departsValides()" (click)="store.suivant()">Continuer</button>
+          }
+          @case ('retours') {
+            @if (!store.retoursValides()) {
+              <span class="app-wizard__indice">Chaque retour demande une date valide ; une ligne décochée se retire du fichier.</span>
+            }
+            <button stp-button icon="arrow-right" type="button" [disabled]="!store.retoursValides()" (click)="store.suivant()">Continuer</button>
           }
           @case ('recap') {
             <button stp-button icon="upload" type="button" (click)="importer()">Importer la paie</button>

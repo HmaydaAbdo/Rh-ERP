@@ -1,112 +1,179 @@
-from dataclasses import replace
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, File, Response, UploadFile, status
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi import APIRouter, Depends, File, Query, Response, UploadFile, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from staport.domains.auth.dependencies import Authentifie, Contexte, exiger
-from staport.domains.auth.securite import JetonAcces
 from staport.domains.common.pagination import Pagination, pagination
 from staport.domains.paie.periode import afficher_periode
 from staport.platform.base_de_donnees import session_requete
 
 from .attestation import TYPE_DOCX
-from .import_cnss import importer_cnss
-from .repository import CHAMPS_DE_PAIE, TRIS_PUBLICS
+from .droits import GROUPES, GROUPES_EMBAUCHE, Action, DroitsEmploye, Groupe, Mouvements
+from .import_cnss import importer_cnss, modele_cnss
+from .repository import TRIS_PUBLICS
 from .schemas import (
     AttestationTravailRequete,
+    CnssImportReponse,
     DimensionEmployes,
     EmployeeAnalytiqueReponse,
     EmployeeCreationRequete,
     EmployeeEntrantsMoisReponse,
     EmployeeEntrantsRecherche,
+    EmployeeImportAnalyse,
+    EmployeeImportReponse,
     EmployeeModificationRequete,
     EmployeeMouvementsRecherche,
     EmployeeRecherche,
+    EmployeeReembauchePreparation,
+    EmployeeReembaucheRequete,
     EmployeeRegroupementReponse,
     EmployeeReponse,
+    EmployeeSortieAnnulationRequete,
+    EmployeeSortieRequete,
+    EmployeeSortieResultat,
     EmployeeSortiesMoisReponse,
     EmployeeSortiesRecherche,
+    EmployeeSuppressionBilan,
 )
+from .service import PermisImport
 
 Session = Annotated[AsyncSession, Depends(session_requete)]
 employees = APIRouter(prefix="/employees", tags=["Employés"])
 
 
-def paie(acces: JetonAcces) -> bool:
-    return "PAIE_READ" in acces.permissions or "PAIE_READ" in acces.roles
+def droits_employe(acces: Authentifie) -> DroitsEmploye:
+    """Les droits de l'appelant sur Employés, lus dans la déclaration unique (`droits.py`)."""
+    return DroitsEmploye.de(acces.permissions | acces.roles)
 
 
-def page_employes(
-    brute: Annotated[Pagination, Depends(pagination("nomPrenom", TRIS_PUBLICS))], acces: Authentifie
-) -> Pagination:
-    """Sans `PAIE_READ`, les tris sur les champs de paie sont retirés : ils feraient deviner les salaires."""
-    if paie(acces):
-        return brute
-    return replace(brute, tri=tuple(t for t in brute.tri if t[0] not in CHAMPS_DE_PAIE))
+Droits = Annotated[DroitsEmploye, Depends(droits_employe)]
+# Réactiver un compte de connexion à la réembauche : le droit de l'écran Comptes.
+GERER_COMPTES = "USER_MANAGE"
+PageEmployees = Annotated[Pagination, Depends(pagination("nomPrenom", TRIS_PUBLICS))]
 
 
-PageEmployees = Annotated[Pagination, Depends(page_employes)]
+def ecrire(*groupes: Groupe) -> list[Any]:
+    """Les dépendances qui exigent l'écriture de chaque groupe, donc aussi sa lecture et « Consulter »."""
+    codes = {Action.CONSULTER.value} | {code for g in groupes for code in (GROUPES[g].lecture, GROUPES[g].ecriture)}
+    return [Depends(exiger(code)) for code in sorted(codes)]
 
 
-@employees.post("", status_code=status.HTTP_201_CREATED, dependencies=[Depends(exiger("EMPLOYEE_WRITE"))])
+# Embaucher : Identité, Emploi et Données personnelles modifiables ; sans la Rémunération, la fiche naît sans salaire.
+@employees.post(
+    "",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(exiger(Action.CREER)), *ecrire(*GROUPES_EMBAUCHE)],
+)
 async def creer(
-    corps: EmployeeCreationRequete, session: Session, contexte: Contexte, acces: Authentifie
+    corps: EmployeeCreationRequete, session: Session, contexte: Contexte, droits: Droits
 ) -> EmployeeReponse:
-    return await contexte.employees.creer(session, corps, paie(acces))
+    return await contexte.employees.creer(
+        session, corps, droits, peut_reactiver_chantier="CHANTIER_WRITE" in droits.autorites
+    )
 
 
-@employees.put("/{identifiant}", dependencies=[Depends(exiger("EMPLOYEE_WRITE"))])
+@employees.put("/{identifiant}", dependencies=[Depends(exiger(Action.MODIFIER))])
 async def modifier(
-    identifiant: int, corps: EmployeeModificationRequete, session: Session, contexte: Contexte, acces: Authentifie
+    identifiant: int, corps: EmployeeModificationRequete, session: Session, contexte: Contexte, droits: Droits
 ) -> EmployeeReponse:
-    return await contexte.employees.modifier(session, identifiant, corps, paie(acces))
+    return await contexte.employees.modifier(
+        session, identifiant, corps, droits, peut_reactiver_chantier="CHANTIER_WRITE" in droits.autorites
+    )
 
 
-@employees.get("/{identifiant}", dependencies=[Depends(exiger("EMPLOYEE_READ"))])
-async def lire(identifiant: int, session: Session, contexte: Contexte, acces: Authentifie) -> EmployeeReponse:
-    return await contexte.employees.lire(session, identifiant, paie(acces))
+@employees.post("/{identifiant}/sortie", dependencies=[Depends(exiger(Action.SORTIE))])
+async def sortir(
+    identifiant: int, corps: EmployeeSortieRequete, session: Session, contexte: Contexte, droits: Droits
+) -> EmployeeSortieResultat:
+    return await contexte.employees.sortir(session, identifiant, corps, droits)
 
 
-@employees.post("/search", dependencies=[Depends(exiger("EMPLOYEE_READ"))])
+@employees.post("/{identifiant}/sortie/annulation", dependencies=[Depends(exiger(Action.SORTIE))])
+async def annuler_sortie(
+    identifiant: int, corps: EmployeeSortieAnnulationRequete, session: Session, contexte: Contexte, droits: Droits
+) -> EmployeeSortieResultat:
+    return await contexte.employees.annuler_sortie(
+        session, identifiant, corps, droits, peut_reactiver_chantier="CHANTIER_WRITE" in droits.autorites
+    )
+
+
+@employees.get("/{identifiant}/reembauche", dependencies=[Depends(exiger(Action.REEMBAUCHER))])
+async def preparer_reembauche(
+    identifiant: int, session: Session, contexte: Contexte, droits: Droits
+) -> EmployeeReembauchePreparation:
+    return await contexte.employees.preparer_reembauche(
+        session, identifiant, droits, voit_comptes=GERER_COMPTES in droits.autorites
+    )
+
+
+# Réembaucher : l'action, et l'écriture de l'Emploi (date d'embauche, fonction, chantier, équipe).
+@employees.post("/{identifiant}/reembauche", dependencies=[Depends(exiger(Action.REEMBAUCHER)), *ecrire(Groupe.EMPLOI)])
+async def reembaucher(
+    identifiant: int, corps: EmployeeReembaucheRequete, session: Session, contexte: Contexte, droits: Droits
+) -> EmployeeSortieResultat:
+    return await contexte.employees.reembaucher(
+        session,
+        identifiant,
+        corps,
+        droits,
+        peut_reactiver_chantier="CHANTIER_WRITE" in droits.autorites,
+        peut_reactiver_comptes=GERER_COMPTES in droits.autorites,
+    )
+
+
+@employees.get("/{identifiant}", dependencies=[Depends(exiger(Action.CONSULTER))])
+async def lire(identifiant: int, session: Session, contexte: Contexte, droits: Droits) -> EmployeeReponse:
+    return await contexte.employees.lire(session, identifiant, droits)
+
+
+@employees.post("/search", dependencies=[Depends(exiger(Action.CONSULTER))])
 async def rechercher(
     page: PageEmployees,
     session: Session,
     contexte: Contexte,
-    acces: Authentifie,
+    droits: Droits,
     corps: EmployeeRecherche | None = None,
 ):
-    return await contexte.employees.rechercher(session, corps, page, paie(acces))
+    return await contexte.employees.rechercher(session, corps, page, droits)
 
 
-@employees.post("/analytique", dependencies=[Depends(exiger("EMPLOYEE_READ"))])
+@employees.post("/analytique", dependencies=[Depends(exiger(Action.CONSULTER))])
 async def analytique(
-    session: Session, contexte: Contexte, corps: EmployeeRecherche | None = None
+    session: Session, contexte: Contexte, droits: Droits, corps: EmployeeRecherche | None = None
 ) -> EmployeeAnalytiqueReponse:
-    return await contexte.employees.analytique(session, corps)
+    return await contexte.employees.analytique(session, corps, droits)
 
 
-@employees.post("/regroupements", dependencies=[Depends(exiger("EMPLOYEE_READ"))])
+@employees.post("/regroupements", dependencies=[Depends(exiger(Action.CONSULTER))])
 async def regroupements(
-    dimension: DimensionEmployes, session: Session, contexte: Contexte, corps: EmployeeRecherche | None = None
+    dimension: DimensionEmployes,
+    session: Session,
+    contexte: Contexte,
+    droits: Droits,
+    corps: EmployeeRecherche | None = None,
 ) -> list[EmployeeRegroupementReponse]:
-    return await contexte.employees.regrouper(session, corps, dimension)
+    return await contexte.employees.regrouper(session, corps, dimension, droits)
 
 
-@employees.post("/sorties-mois", dependencies=[Depends(exiger("EMPLOYEE_READ"))])
+@employees.post("/sorties-mois", dependencies=[Depends(exiger(Mouvements.SORTIES_CONSULTER))])
 async def sorties_mois(
-    corps: EmployeeSortiesRecherche, session: Session, contexte: Contexte, acces: Authentifie
+    corps: EmployeeSortiesRecherche, session: Session, contexte: Contexte, droits: Droits
 ) -> EmployeeSortiesMoisReponse:
-    return await contexte.employees.sorties_mois(session, corps.periode, avec_paie=paie(acces), filtres=corps)
+    return await contexte.employees.sorties_mois(
+        session, corps.periode, avec_montants=droits.lit(Groupe.REMUNERATION), filtres=corps
+    )
 
 
-@employees.post("/entrants-mois", dependencies=[Depends(exiger("EMPLOYEE_READ"))])
+@employees.post("/entrants-mois", dependencies=[Depends(exiger(Mouvements.ENTRANTS_CONSULTER))])
 async def entrants_mois(
-    corps: EmployeeEntrantsRecherche, session: Session, contexte: Contexte, acces: Authentifie
+    corps: EmployeeEntrantsRecherche, session: Session, contexte: Contexte, droits: Droits
 ) -> EmployeeEntrantsMoisReponse:
-    return await contexte.employees.entrants_mois(session, corps.periode, avec_paie=paie(acces), filtres=corps)
+    return await contexte.employees.entrants_mois(
+        session, corps.periode, avec_montants=droits.lit(Groupe.REMUNERATION), filtres=corps
+    )
 
 
 def _pdf(contenu: bytes, nom: str) -> Response:
@@ -115,63 +182,108 @@ def _pdf(contenu: bytes, nom: str) -> Response:
     )
 
 
-@employees.post("/sorties-mois/pdf", dependencies=[Depends(exiger("EMPLOYEE_EXPORT"))])
+@employees.post("/sorties-mois/pdf", dependencies=[Depends(exiger(Mouvements.SORTIES_EXPORTER))])
 async def sorties_mois_pdf(
-    corps: EmployeeSortiesRecherche, session: Session, contexte: Contexte, acces: Authentifie
+    corps: EmployeeSortiesRecherche, session: Session, contexte: Contexte, droits: Droits
 ) -> Response:
-    contenu = await contexte.mouvements_pdf.generer(session, sorties=corps, avec_paie=paie(acces))
+    contenu = await contexte.mouvements_pdf.generer(
+        session, sorties=corps, avec_montants=droits.lit(Groupe.REMUNERATION)
+    )
     return _pdf(contenu, f"Sortants_{afficher_periode(corps.periode)}.pdf")
 
 
-@employees.post("/entrants-mois/pdf", dependencies=[Depends(exiger("EMPLOYEE_EXPORT"))])
+@employees.post("/entrants-mois/pdf", dependencies=[Depends(exiger(Mouvements.ENTRANTS_EXPORTER))])
 async def entrants_mois_pdf(
-    corps: EmployeeEntrantsRecherche, session: Session, contexte: Contexte, acces: Authentifie
+    corps: EmployeeEntrantsRecherche, session: Session, contexte: Contexte, droits: Droits
 ) -> Response:
-    contenu = await contexte.mouvements_pdf.generer(session, entrants=corps, avec_paie=paie(acces))
+    contenu = await contexte.mouvements_pdf.generer(
+        session, entrants=corps, avec_montants=droits.lit(Groupe.REMUNERATION)
+    )
     return _pdf(contenu, f"Entrants_{afficher_periode(corps.periode)}.pdf")
 
 
-@employees.post("/mouvements-mois/pdf", dependencies=[Depends(exiger("EMPLOYEE_EXPORT"))])
+@employees.post("/mouvements-mois/pdf", dependencies=[Depends(exiger(Action.EXPORTER))])
 async def mouvements_mois_pdf(
-    corps: EmployeeMouvementsRecherche, session: Session, contexte: Contexte, acces: Authentifie
+    corps: EmployeeMouvementsRecherche, session: Session, contexte: Contexte, droits: Droits
 ) -> Response:
     commun = corps.model_dump()
     contenu = await contexte.mouvements_pdf.generer(
         session,
         sorties=EmployeeSortiesRecherche.model_validate(commun),
         entrants=EmployeeEntrantsRecherche.model_validate(commun),
-        avec_paie=paie(acces),
+        avec_montants=droits.lit(Groupe.REMUNERATION),
     )
     return _pdf(contenu, f"Mouvements_{afficher_periode(corps.periode)}.pdf")
 
 
-@employees.get("/import/modele", dependencies=[Depends(exiger("EMPLOYEE_IMPORT"))])
-async def modele_import(contexte: Contexte) -> StreamingResponse:
+@employees.get("/import/modele", dependencies=[Depends(exiger(Action.IMPORTER))])
+async def modele_import(session: Session, contexte: Contexte, droits: Droits) -> StreamingResponse:
     return StreamingResponse(
-        contexte.employees.modele_import(),
+        await contexte.employees.modele_import(session, droits),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": "attachment; filename=Modele_Import_Employes.xlsx"},
     )
 
 
-@employees.post("/import", dependencies=[Depends(exiger("EMPLOYEE_IMPORT"))], response_model=None)
-async def importer(session: Session, contexte: Contexte, file: UploadFile = File(...)) -> JSONResponse:  # noqa: B008
-    """Import atomique : une ligne rejetée refuse tout le fichier (HTTP 400, rapport dans le corps)."""
-    resultat = await contexte.employees.importer(session, await file.read())
-    statut = status.HTTP_400_BAD_REQUEST if resultat.ignores > 0 else status.HTTP_200_OK
-    return JSONResponse(resultat.model_dump(by_alias=True, mode="json"), status_code=statut)
+def _permis_import(droits: DroitsEmploye) -> PermisImport:
+    """Modifier une fiche, réembaucher, créer une fonction ou un chantier : chacun suit son droit. Réactiver un chantier
+    clôturé ne demande que le droit d'importer (KAN-331)."""
+    return PermisImport(
+        modifier=Action.MODIFIER in droits.autorites,
+        reembaucher=Action.REEMBAUCHER in droits.autorites,
+        creer_fonctions="FUNCTION_WRITE" in droits.autorites,
+        creer_chantiers="CHANTIER_WRITE" in droits.autorites,
+    )
 
 
-@employees.post("/import/cnss", dependencies=[Depends(exiger("EMPLOYEE_IMPORT"))], response_model=None)
+@employees.post("/import/analyse", dependencies=[Depends(exiger(Action.IMPORTER)), *ecrire(*GROUPES_EMBAUCHE)])
+async def analyser_import(
+    session: Session,
+    contexte: Contexte,
+    droits: Droits,
+    file: UploadFile = File(...),  # noqa: B008
+) -> EmployeeImportAnalyse:
+    """Vérification de l'assistant d'import : ce qui sera créé, réembauché, mis à jour ou ignoré, sans rien écrire."""
+    return await contexte.employees.analyser_import(session, await file.read(), droits, _permis_import(droits))
+
+
+@employees.post("/import", dependencies=[Depends(exiger(Action.IMPORTER)), *ecrire(*GROUPES_EMBAUCHE)])
+async def importer(
+    session: Session,
+    contexte: Contexte,
+    droits: Droits,
+    file: UploadFile = File(...),  # noqa: B008
+    confirmer_mineurs: Annotated[bool, Query(alias="confirmerMineurs")] = False,
+) -> EmployeeImportReponse:
+    """Les lignes valides sont enregistrées, les autres ignorées avec leur raison (rapport dans la réponse)."""
+    return await contexte.employees.importer(
+        session,
+        await file.read(),
+        droits,
+        _permis_import(droits),
+        nom_fichier=file.filename,
+        confirmer_mineurs=confirmer_mineurs,
+    )
+
+
+@employees.get("/import/cnss/modele", dependencies=[Depends(exiger(Action.IMPORTER_CNSS))])
+async def modele_import_cnss() -> StreamingResponse:
+    return StreamingResponse(
+        modele_cnss(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=Modele_Import_CNSS.xlsx"},
+    )
+
+
+@employees.post("/import/cnss", dependencies=[Depends(exiger(Action.IMPORTER_CNSS)), *ecrire(Groupe.CNSS)])
 async def importer_declarations_cnss(
     session: Session,
     contexte: Contexte,
     file: UploadFile = File(...),  # noqa: B008
-) -> JSONResponse:
-    """Déclarations CNSS (matricule, date) par CIN : atomique, une ligne rejetée refuse tout le fichier (HTTP 400)."""
-    resultat = await importer_cnss(contexte.audit, session, file.filename, await file.read())
-    statut = status.HTTP_400_BAD_REQUEST if resultat.ignores > 0 else status.HTTP_200_OK
-    return JSONResponse(resultat.model_dump(by_alias=True, mode="json"), status_code=statut)
+) -> CnssImportReponse:
+    """Déclarations CNSS (matricule, date) par CIN : les lignes valides sont enregistrées, les autres ignorées avec
+    leur raison (CIN inconnu compris)."""
+    return await importer_cnss(contexte.audit, session, file.filename, await file.read())
 
 
 @employees.post("/{identifiant}/attestation-travail", dependencies=[Depends(exiger("DOCUMENT_ADMIN_EDITER"))])
@@ -190,7 +302,13 @@ async def attestation_travail(
     "/{identifiant}",
     status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response,
-    dependencies=[Depends(exiger("EMPLOYEE_DELETE"))],
+    dependencies=[Depends(exiger(Action.SUPPRIMER))],
 )
-async def supprimer(identifiant: int, session: Session, contexte: Contexte) -> None:
-    await contexte.employees.supprimer(session, identifiant)
+async def supprimer(identifiant: int, session: Session, contexte: Contexte, droits: Droits) -> None:
+    await contexte.employees.supprimer(session, identifiant, peut_detacher_comptes=GERER_COMPTES in droits.autorites)
+
+
+@employees.get("/{identifiant}/suppression", dependencies=[Depends(exiger(Action.SUPPRIMER))])
+async def bilan_suppression(identifiant: int, session: Session, contexte: Contexte) -> EmployeeSuppressionBilan:
+    """Avant la confirmation : l'historique qui interdit la suppression, et les comptes qui seront détachés."""
+    return await contexte.employees.bilan_suppression(session, identifiant)

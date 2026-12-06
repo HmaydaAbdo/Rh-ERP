@@ -69,6 +69,9 @@ export interface ModulePerimetre {
   route: string;
   /** Permission qui ouvre le module. */
   permission: string;
+  /** Permissions exigées en plus de `PAIE_READ` pour montrer les montants de paie dans ce module (Employés : lecture de la
+   * Rémunération, KAN-338). */
+  permissionsMontants?: readonly string[];
   /** Les paramètres d'URL des filtres propres au module, pour revenir à sa vue Tabulaire (jamais les étapes du périmètre). */
   /** Critères Employés : le périmètre, plus les filtres propres au module qui s'appliquent aux fiches (nom, CIN, statut…). */
   critereEmployes(params: ParamMap, portee: Portee): EmployeeSearchCriteria;

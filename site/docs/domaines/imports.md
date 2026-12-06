@@ -11,8 +11,8 @@ sidebar_position: 14
 | Équipes | `POST /equipes/import` | `EQUIPE_IMPORT` | [equipe/README.md](equipe/index.md) |
 | Fonctions | `POST /functions/import` | `FUNCTION_IMPORT` | [function/README.md](function/index.md) |
 | Employés | `POST /employees/import` | `EMPLOYEE_IMPORT` | [employee/README.md](employee/index.md) |
-| Paie | assistant : `POST /paie/import/analyse`, `/paie/import/corrections`, `/paie/import` (`?periode=aaaa-MM`) | `PAIE_IMPORT` (+ `PAIE_READ` ; corrections : + `EMPLOYEE_WRITE`) | [paie/README.md](paie/index.md), « Import Excel (assistant) » |
-| Heures supplémentaires | assistant par mois et chantier : `/heures-supp/import/*` | `HEURES_SUP_IMPORT` + `PAIE_READ` ; corrections : + `EMPLOYEE_WRITE` | Classeur `Nom`, `Prenom`, `CIN`, `Funct`, `HS`; lignes HS=0 conservées et comptées; valeur HS vide bloquante; jamais de remplacement. [README](heures-supp/index.md) |
+| Paie | assistant : `POST /paie/import/analyse`, `/paie/import/corrections`, `/paie/import` (`?periode=aaaa-MM`) | `PAIE_IMPORT` (+ `PAIE_READ` ; corrections : + `EMPLOYEE_UPDATE`) | [paie/README.md](paie/index.md), « Import Excel (assistant) » |
+| Heures supplémentaires | assistant par mois et chantier : `/heures-supp/import/*` | `HEURES_SUP_IMPORT` + `PAIE_READ` ; corrections : + `EMPLOYEE_UPDATE` | Classeur `Nom`, `Prenom`, `CIN`, `Funct`, `HS`; lignes HS=0 conservées et comptées; valeur HS vide bloquante; jamais de remplacement. [README](heures-supp/index.md) |
 
 Il n'existe pas d'import pour les chantiers (alimentés par la [synchronisation ERP](chantier/index.md)).
 
@@ -29,7 +29,7 @@ encore**. Toute modification d'une donnée existante se fait depuis l'interface.
 |---|---|---|
 | Équipes | Code et libellé | Ligne rejetée si le code ou le libellé existe (équipe modifiable depuis l'écran Équipes) |
 | Fonctions | Libellé | Ligne rejetée (« Fonction déjà existante ») |
-| Employés | CIN | Ligne rejetée (« Un employé existe déjà avec ce CIN (à modifier depuis l'écran Employés) ») |
+| Employés | CIN | **Exception (KAN-331)** : en poste, fiche mise à jour ; sorti, réembauché, après vérification dans l'assistant ([détail](employee/index.md)) |
 | Paie | Employé (CIN) + période | Mois bloqué en entier (`MOIS_DEJA_IMPORTE`, à modifier depuis l'écran Paie) |
 
 Pour **ré-importer un mois de paie**, supprimer d'abord les bulletins concernés depuis l'écran Paie.
@@ -55,6 +55,9 @@ plus ancien que la dernière paie importée reste bloqué (`MOIS_ANTERIEUR_AU_DE
 
 ### 2. Tout ou rien (atomique)
 
+**L'import Employés fait exception (KAN-331)** : les lignes valides sont enregistrées en une transaction, les autres
+ignorées avec leur raison.
+
 Toutes les lignes sont **validées avant la moindre écriture**. Une seule ligne invalide rejette **tout** le
 fichier : rien n'est créé, ni les lignes valides, ni les référentiels qui auraient dû l'être. Il suffit alors de
 corriger le fichier et de le réimporter.
@@ -79,7 +82,7 @@ l'interface affiche le même détail dans les deux cas. Un fichier **illisible o
 
 ### 5. Modèle téléchargeable
 
-Chaque import fournit un modèle `.xlsx` vierge (`GET …/import/modele`, entrée « Télécharger le modèle Excel » du bouton fractionné « Importer »), qui ne contient
+Chaque import fournit un modèle `.xlsx` vierge (`GET …/import/modele`, entrée « Télécharger le modèle Excel » du bouton fractionné « Importer »), dont la feuille de saisie ne contient
 **que les en-têtes**, jamais de ligne d'exemple : une valeur d'exemple pourrait être importée par erreur.
 Partir du modèle évite de se baser sur un ancien fichier dont la structure a changé.
 
@@ -102,11 +105,11 @@ dans la boucle (`conventions/performance.md`).
 | | Équipes | Fonctions | Employés | Paie |
 |---|---|---|---|---|
 | Lignes d'en-tête | 1 | 1 | 1 | **3** |
-| Colonnes | 2 | 1 | 6 | 13 |
+| Colonnes | 2 | 1 | 6, ou 8 avec le salaire | 13 |
 | En-têtes | `Code`, `Libellé` | `Fonction` | Voir [Employés](employee/index.md) | Voir [Paie](paie/index.md) |
-| Fonction | — | — (c'est la donnée importée) | Doit **exister** | Doit **exister** ; absence signalée dans l'analyse |
-| Chantier | — | — | Doit exister **et être actif** | Doit exister **et être actif** |
-| Employé | — | — | Créé (toujours `ACTIF`) | Doit **exister** (par CIN) |
+| Fonction | — | — (c'est la donnée importée) | Créée si absente (droit requis) | Doit **exister** ; absence signalée dans l'analyse |
+| Chantier | — | — | Créé si absent, réactivé si clôturé | Doit exister **et être actif** |
+| Employé | — | — | Créé, mis à jour ou réembauché (`ACTIF`) | Doit **exister** (par CIN) |
 | Équipe | Créée (code et libellé uniques) | — | — | Doit exister si renseignée ; jamais créée |
 | Période | — | — | — | Paramètre de la requête (`?periode=aaaa-MM`), valable pour tout le fichier |
 | Total de paie | — | — | — | Repris **tel quel** de la colonne « Total » ; jamais recalculé |

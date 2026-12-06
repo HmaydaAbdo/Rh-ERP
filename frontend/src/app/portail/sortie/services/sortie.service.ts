@@ -5,7 +5,7 @@ import { Observable } from 'rxjs';
 import { MouvementRequete } from '../../mouvement/mouvement-filtres';
 import { SortiesMois } from '../models/sortie.model';
 
-/** Lecture des sorties d'un mois (`EMPLOYEE_READ`) et export PDF des mêmes sorties (`EMPLOYEE_EXPORT`). */
+/** Lecture des sorties d'un mois (`SORTIE_READ`) et export PDF des mêmes sorties (`SORTIE_EXPORT`). */
 @Injectable({ providedIn: 'root' })
 export class SortieService {
   private readonly http = inject(HttpClient);

@@ -182,6 +182,15 @@ exception, qu'il propose une liste métier ou un choix fini (période, statut, t
 indicateur). Il fournit toujours une recherche et révèle les options par blocs au défilement. Une
 petite liste ne désactive pas ces interactions.
 
+## L'action se termine là où elle commence
+
+Décision du propriétaire (2026-12-05). L'utilisateur n'a jamais à changer d'écran pour terminer une action. Quand une
+règle bloque (employé sorti, CIN déjà pris, chantier clôturé, compte désactivé…), l'écran ne se contente pas d'expliquer
+où aller : il propose de faire l'étape manquante sur place, comme un assistant qui accompagne du début à la fin (bouton
+qui ouvre la boîte de dialogue partagée de l'autre action, case à cocher, confirmation). Les droits restent ceux de
+l'action proposée : sans le droit, le bouton n'apparaît pas et le message dit qui peut le faire. Un message du type
+« allez dans l'écran X » est un défaut à corriger.
+
 ## Cardinalité
 
 * Un filtre de liste (recherche/filtre d'une page de résultats) sur une dimension à cardinalité

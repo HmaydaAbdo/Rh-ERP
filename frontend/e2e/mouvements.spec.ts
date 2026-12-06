@@ -39,7 +39,7 @@ async function axe(page: Page): Promise<string[]> {
 for (const domaine of DOMAINES) {
   test.describe(domaine.titre, () => {
     test(`parcourt les trois vues en gardant le mois et les filtres de l’URL (axe clair et sombre)`, async ({ page }) => {
-      const mock = await mockApi(page, { username: 'rh', permissions: ['EMPLOYEE_READ', 'EMPLOYEE_EXPORT', 'PAIE_READ'] }, { [domaine.route]: () => domaine.donnees });
+      const mock = await mockApi(page, { username: 'rh', permissions: ['EMPLOYEE_READ', 'ENTRANT_READ', 'ENTRANT_EXPORT', 'SORTIE_READ', 'SORTIE_EXPORT', 'PAIE_READ'] }, { [domaine.route]: () => domaine.donnees });
       await page.goto(`/${domaine.nom}?periode=2026-10`);
 
       // Vue Tabulaire : les lignes du mois.
@@ -80,7 +80,7 @@ for (const domaine of DOMAINES) {
     });
 
     test('exporte le PDF seulement avec le droit d’export', async ({ page }) => {
-      await mockApi(page, { username: 'lecteur', permissions: ['EMPLOYEE_READ'] }, { [domaine.route]: () => domaine.donnees });
+      await mockApi(page, { username: 'lecteur', permissions: ['EMPLOYEE_READ', 'ENTRANT_READ', 'SORTIE_READ'] }, { [domaine.route]: () => domaine.donnees });
       await page.goto(`/${domaine.nom}/cartes`);
 
       await expect(page.getByRole('button', { name: /Exporter en PDF/ })).toHaveCount(0);
@@ -89,7 +89,7 @@ for (const domaine of DOMAINES) {
 }
 
 test('Entrants : explique qu’un mois sans bulletin ne permet pas de comparer', async ({ page }) => {
-  await mockApi(page, { username: 'rh', permissions: ['EMPLOYEE_READ'] }, { 'POST /employees/entrants-mois': () => ({ ...ENTRANTS, comparable: false, nombre: 0, nouvellesEmbauches: 0, retours: 0, entrants: [] }) });
+  await mockApi(page, { username: 'rh', permissions: ['EMPLOYEE_READ', 'ENTRANT_READ'] }, { 'POST /employees/entrants-mois': () => ({ ...ENTRANTS, comparable: false, nombre: 0, nouvellesEmbauches: 0, retours: 0, entrants: [] }) });
   await page.goto('/entrants/analytique?periode=2026-10');
 
   await expect(page.getByText('Entrants indisponibles')).toBeVisible();
