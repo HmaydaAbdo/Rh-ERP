@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from staport.domains.audit.api import instantanes_suppression
+from staport.domains.audit.api import instantanes_suppression, suppressions_liees
 from staport.domains.chantier.models import Chantier
 from staport.domains.common.audit_contexte import Auditeur, TypeOperation
 from staport.domains.common.montant import arrondir_montant
@@ -36,7 +36,7 @@ from .exceptions import (
     ReembaucheRequise,
     ReferenceInvalide,
 )
-from .fiche_employe import aligner_fiche, retirer_departs_du_mois_importe
+from .fiche_employe import aligner_fiche, retablir_departs_importes, retirer_departs_du_mois_importe
 from .models import Paie
 from .periode import afficher_periode, mois_precedent
 from .schemas import (
@@ -439,6 +439,7 @@ class ServicePaie:
             except IntegrityError as e:
                 raise PaieGroupeRestaurationConflit(1) from e
             periodes_restaurees = {bulletin.periode for bulletin in bulletins}
+            await retablir_departs_importes(s, await suppressions_liees(s, identifiant_entree, "EmployeeSortie"))
             for employee_id in sorted({bulletin.employee_id for bulletin in bulletins}):
                 await aligner_fiche(s, employee_id, periodes_restaurees)
             cible.nombre_elements = len(bulletins)

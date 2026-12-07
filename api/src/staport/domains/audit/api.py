@@ -1,6 +1,6 @@
 """Façade publique du domaine `audit` : seul module que les autres domaines importent."""
 
-from staport.domains.audit.consultation import instantanes_suppression
+from staport.domains.audit.consultation import instantanes_suppression, suppressions_liees
 from staport.domains.audit.integrite import VerificationIntegrite
 from staport.domains.audit.metriques import MetriquesAudit
 from staport.domains.audit.registre import (
@@ -22,4 +22,5 @@ __all__ = [
     "VerificationIntegrite",
     "instantanes_suppression",
     "registre",
+    "suppressions_liees",
 ]

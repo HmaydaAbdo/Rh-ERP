@@ -163,6 +163,19 @@ async def instantanes_suppression(
     return instantanes
 
 
+async def suppressions_liees(session: AsyncSession, identifiant: int, entite: str) -> list[dict[str, Any]]:
+    """Instantanés `*_aud` d'une autre entité retirée par la même opération (liste vide sinon)."""
+    ligne = await _entree(session, identifiant)
+    auditee = registre.par_nom(entite)
+    if auditee is None or ligne["revision_id"] is None:
+        return []
+    aud = auditee.table_aud
+    requete = (
+        select(aud).where(aud.c.rev == ligne["revision_id"], aud.c.revtype == SUPPRESSION).order_by(aud.c.id.asc())
+    )
+    return [dict(x) for x in (await session.execute(requete)).mappings().all()]
+
+
 # --- Détail d'une opération ------------------------------------------------------------------------------
 
 

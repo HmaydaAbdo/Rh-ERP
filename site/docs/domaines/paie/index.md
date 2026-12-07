@@ -643,7 +643,7 @@ Le suivi des évolutions est dans Jira (projet `KAN`) :
 - **Pas de statut** provisoire / validé : un bulletin reste toujours modifiable et supprimable.
 - Audité (voir [../audit/README.md](../audit/index.md)) : création, modification, suppression (unitaire ou en groupe, **bulletin par
   bulletin**), restauration, import et exports Excel / PDF. Dans le détail d'une suppression de groupe réussie, un compte
-  avec `PAIE_RESTORE` peut restaurer le groupe. Les bulletins sont recréés avec de nouveaux identifiants ; si un employé a déjà
+  avec `PAIE_RESTORE` peut restaurer le groupe. Les départs que l’import de ce mois avait enregistrés, retirés avec lui, reviennent aussi, sauf pour une personne réembauchée ou ressortie depuis. Les bulletins sont recréés avec de nouveaux identifiants ; si un employé a déjà
   un bulletin pour le même mois, toute la restauration est refusée en `409` et rien n'est écrit. L'historique d'un bulletin
   s'ouvre depuis son détail (bouton **Historique**, permission `AUDIT_READ`).
 

@@ -13,13 +13,16 @@ modification, suppression, restauration) :
   bulletins et les départs d'avant sa date d'embauche (période close) ne la changent pas non plus.
 """
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from staport.domains.chantier.models import Chantier
 from staport.domains.employee.models import Employee, EmployeeSortie, EmployeeStatut
 from staport.domains.employee.periodes import mois
+from staport.domains.equipe.models import Equipe
 
 from .models import Paie
 from .observation import est_stc_ou_sortie
@@ -139,4 +142,41 @@ async def retirer_departs_du_mois_importe(s: AsyncSession, periode: int) -> None
         employe.statut = EmployeeStatut.ACTIF
         employe.chantier_id = chantier
         employe.equipe_id = equipe
+    await s.flush()
+
+
+async def retablir_departs_importes(s: AsyncSession, instantanes: Collection[Mapping[str, Any]]) -> None:
+    """Mois restauré : les départs d'import retirés avec lui reviennent, et leurs employés ressortent (KAN-340).
+
+    Rien n'est rétabli pour une personne dont la situation a changé depuis : réembauchée, déjà sortie ou avec un départ
+    à ce mois ou après."""
+    for x in instantanes:
+        if not x["import_paie"]:
+            continue
+        employe = await s.get(Employee, x["employee_id"])
+        if employe is None or employe.statut != EmployeeStatut.ACTIF or mois(employe.date_embauche) > x["periode"]:
+            continue
+        posterieurs = await s.scalar(
+            select(func.count())
+            .select_from(EmployeeSortie)
+            .where(EmployeeSortie.employee_id == employe.id, EmployeeSortie.periode >= x["periode"])
+        )
+        if posterieurs:
+            continue
+        chantier = x["chantier_id"] if x["chantier_id"] and await s.get(Chantier, x["chantier_id"]) else None
+        equipe = x["equipe_id"] if x["equipe_id"] and await s.get(Equipe, x["equipe_id"]) else None
+        s.add(
+            EmployeeSortie(
+                employee_id=employe.id,
+                periode=x["periode"],
+                motif=x["motif"],
+                date_embauche=x["date_embauche"],
+                chantier_id=chantier,
+                equipe_id=equipe,
+                import_paie=True,
+            )
+        )
+        employe.statut = EmployeeStatut.INACTIF
+        employe.chantier_id = None
+        employe.equipe_id = None
     await s.flush()

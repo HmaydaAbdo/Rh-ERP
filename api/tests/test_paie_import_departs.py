@@ -606,3 +606,13 @@ def test_supprimer_le_mois_importe_efface_ses_departs_et_remet_les_fiches_en_pos
             text("SELECT employee_id, motif FROM employe_sortie WHERE employee_id = ANY(:e)"), {"e": jeu.employes}
         ).all()
     assert [tuple(r) for r in restants] == [(jeu.present, "Démission RH")], "un départ saisi par les RH reste"
+
+    with plateforme.moteur.connect() as c:
+        entree = c.execute(
+            text("SELECT max(id) FROM audit_journal WHERE action = 'PAIE_SUPPRESSION_GROUPE'")
+        ).scalar_one()
+    restauration = plateforme.client.post(f"/paie/restauration/{entree}", headers=entetes)
+
+    assert restauration.status_code == 201, restauration.text
+    assert _statut(plateforme, jeu.stc) == ("INACTIF", None)
+    assert _statut(plateforme, jeu.absent) == ("INACTIF", None), "le départ de l'absent revient avec le mois"
