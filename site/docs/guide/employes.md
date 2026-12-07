@@ -1,0 +1,105 @@
+---
+title: "Guide : les employés"
+sidebar_position: 1
+---
+
+Ce guide s'adresse aux utilisateurs de Staport Intelligence. Il explique comment suivre un employé, de son embauche à
+son départ, puis à son retour. Un bouton absent ou grisé signifie que votre compte n'a pas le droit correspondant :
+demandez-le à votre administrateur.
+
+## Une personne, une fiche
+
+Chaque personne a **une seule fiche**, reconnue par sa **CIN**. La fiche montre sa situation du moment : fonction,
+chantier, équipe, salaire, et s'il est « En poste » ou « Sorti ». Le passé reste dans les bulletins de paie, les départs
+enregistrés et les périodes d'emploi.
+
+## Embaucher
+
+Écran **Employés**, bouton « Nouvel employé ».
+
+- Obligatoires : nom et prénom, CIN, date de naissance, date d'embauche, fonction et chantier.
+- Le salaire peut être saisi plus tard : la fiche est alors marquée « Salaire à compléter ».
+- La date d'embauche ne peut pas être dans le futur.
+- Il faut avoir 15 ans au moins à l'embauche. De 15 à 17 ans, une confirmation est demandée.
+- Un chantier clôturé peut être réouvert à cette occasion, si vous en avez le droit.
+- Si la CIN appartient à un ancien employé, l'application vous propose de le **réembaucher** au lieu de créer un doublon.
+
+## Corriger une fiche
+
+Bouton « Modifier ». Vous pouvez corriger les informations, mais :
+
+- le statut « En poste » ou « Sorti » ne se change pas ici (utilisez « Sortie » ou « Réembaucher ») ;
+- un salaire enregistré se remplace, il ne s'efface pas ;
+- changer une CIN ou un matricule CNSS demande une confirmation.
+
+## Enregistrer un départ
+
+Bouton « Sortie » sur la fiche ou dans la liste. Indiquez le mois et le motif : Démission, Fin de contrat, Fin de
+chantier, Licenciement, Retraite, Décès, STC ou Autre (à préciser).
+
+La fiche passe « Sorti », sans chantier ni équipe, et le compte de connexion lié à cette personne est désactivé.
+
+En cas d'erreur, « Annuler la sortie » rétablit la situation précédente, tant qu'aucune paie d'un mois suivant n'existe.
+Un départ venu d'un bulletin « STC » ou « sortie » se corrige en corrigeant le bulletin.
+
+## Réembaucher
+
+Bouton « Réembaucher » sur un employé sorti. Donnez la **nouvelle date d'embauche**, après le départ. Les autres
+informations sont préremplies. Une nouvelle période d'emploi commence et l'ancienneté repart de zéro.
+
+Un départ et un retour dans le même mois sont une simple absence : annulez la sortie.
+
+## Supprimer
+
+La suppression sert uniquement à effacer une fiche **créée par erreur**. Une personne qui a des bulletins, des heures
+supplémentaires ou un départ ne se supprime pas : enregistrez sa sortie.
+
+## Importer depuis Excel
+
+Écran **Employés**, bouton « Importer ». Partez toujours du modèle téléchargé, sans changer ses colonnes. L'application
+analyse le fichier avant d'écrire :
+
+| La CIN du fichier | Ce qui se passe |
+|---|---|
+| est inconnue | une fiche est créée |
+| est celle d'un ancien employé | il est réembauché |
+| est celle d'un employé en poste | sa fiche est mise à jour si une valeur diffère |
+
+Une ligne incorrecte est ignorée, avec sa raison ; les autres sont enregistrées.
+
+Les **déclarations CNSS** s'importent par le même bouton. Ici, une seule ligne refusée annule tout le fichier.
+
+## Ce que la paie fait aux fiches
+
+La fiche suit la dernière paie. Pendant l'import de paie :
+
+- vous **confirmez les départs** (employés en « STC » ou absents du fichier) ;
+- pour un ancien employé présent dans le fichier, vous donnez sa **nouvelle date d'embauche** ;
+- pour une CIN inconnue, vous pouvez créer la fiche sur place, avec les mêmes règles qu'à l'embauche.
+
+Ces actions demandent les mêmes droits que sur la fiche (créer, sortie, réembauche).
+
+## Suivre les mouvements
+
+| Écran | Ce qu'il montre |
+|---|---|
+| **Entrants** | les personnes payées ce mois-ci et pas le mois précédent : nouvelles embauches et retours |
+| **STC / Sortie** | les départs du mois, par motif |
+| **Cycles d'emploi** | toutes les périodes d'emploi, une ligne par embauche |
+
+Ces écrans proposent trois vues : un tableau, des cartes et des graphiques. Les montants ne s'affichent qu'aux
+personnes autorisées à voir les salaires.
+
+### Une période « À vérifier »
+
+Elle signale un retour sans nouvelle date d'embauche, ou une date manquante. Ouvrez la fiche, puis « Modifier », et
+saisissez la bonne date d'embauche, postérieure au dernier départ.
+
+Pour les départs anciens, certaines dates d'embauche ont été déduites de la paie : elles peuvent être plus tardives que
+la date réelle.
+
+## Attestation de travail
+
+Écran **Documents**. Elle est disponible pour un employé en poste et déclaré à la CNSS ; sinon l'application indique ce
+qui manque. La date « depuis le » est celle de la déclaration CNSS. Le document Word peut être retouché avant
+impression.

@@ -125,8 +125,8 @@ Règles :
 | `POST /employees/import/cnss` | `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` |
 | `POST /employees/{id}/attestation-travail` | `DOCUMENT_ADMIN_EDITER` |
 
-Les assistants Paie et Heures supplémentaires qui corrigent ou créent des fiches demandent `EMPLOYEE_UPDATE` (à revoir
-dans la session Paie, KAN-335).
+Les assistants Paie et Heures supplémentaires, et la paie quand elle crée ou efface un départ, suivent ces mêmes droits
+([domaine Paie](../paie/index.md), KAN-335).
 
 ## Frontend
 
