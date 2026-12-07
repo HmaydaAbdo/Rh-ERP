@@ -34,15 +34,18 @@ def _motif(observation: str | None) -> str:
     return "STC" if (observation or "").strip().lower() == "stc" else "Sortie"
 
 
-async def aligner_fiche(s: AsyncSession, employee_id: int, periodes_touchees: Collection[int]) -> None:
+async def aligner_fiche(s: AsyncSession, employee_id: int, periodes_touchees: Collection[int]) -> bool:
     """Remet la fiche en accord avec ses bulletins (idempotent), et les départs des mois touchés avec leurs bulletins.
 
     Seuls les départs des mois écrits, modifiés ou supprimés suivent leur bulletin : un départ d'un autre mois (import,
-    absence, motif libre) n'est jamais effacé ni renommé ici."""
+    absence, motif libre) n'est jamais effacé ni renommé ici.
+
+    Retourne vrai si un départ d'un mois touché a été créé ou effacé : l'appelant vérifie alors le droit de sortie."""
     await s.flush()
     employe = await s.get(Employee, employee_id)
     if employe is None:
-        return
+        return False
+    depart_change = False
     bulletins = list((await s.execute(select(Paie).where(Paie.employee_id == employee_id))).scalars())
     departs = list((await s.execute(select(EmployeeSortie).where(EmployeeSortie.employee_id == employee_id))).scalars())
 
@@ -62,24 +65,26 @@ async def aligner_fiche(s: AsyncSession, employee_id: int, periodes_touchees: Co
                 )
             )
             periodes_depart.add(periode)
+            depart_change = depart_change or periode in periodes_touchees
     for depart in departs:
         if depart.periode not in periodes_touchees or depart.motif not in _MOTIFS_DU_BULLETIN:
             continue
         if depart.periode not in constates:
             await s.delete(depart)
             periodes_depart.discard(depart.periode)
+            depart_change = True
         else:
             depart.motif = constates[depart.periode]
 
     if not bulletins:
-        return
+        return depart_change
     dernier = max(bulletins, key=lambda b: b.periode)
     pertinents = periodes_depart
     if employe.statut == EmployeeStatut.ACTIF:
         debut = mois(employe.date_embauche)
         if dernier.periode < debut:  # réembauché sans bulletin de la nouvelle période : la fiche ne bouge pas
             await s.flush()
-            return
+            return depart_change
         pertinents = {periode for periode in periodes_depart if periode >= debut}
     employe.fonction_id = dernier.fonction_id
     reste_sorti = employe.statut == EmployeeStatut.INACTIF and bool(pertinents)
@@ -92,9 +97,10 @@ async def aligner_fiche(s: AsyncSession, employee_id: int, periodes_touchees: Co
         employe.chantier_id = dernier.chantier_id
         employe.equipe_id = dernier.equipe_id
     await s.flush()
+    return depart_change
 
 
-async def retirer_departs_du_mois_importe(s: AsyncSession, periode: int) -> None:
+async def retirer_departs_du_mois_importe(s: AsyncSession, periode: int) -> bool:
     """Le mois n'a plus aucun bulletin : les départs que son import avait enregistrés disparaissent avec lui (KAN-340).
 
     L'employé d'un tel départ redevient « En poste » avec la date d'embauche, le chantier et l'équipe que le départ
@@ -102,7 +108,7 @@ async def retirer_departs_du_mois_importe(s: AsyncSession, periode: int) -> None
     inconnu. Un départ saisi par les RH ou déduit d'un bulletin n'est jamais touché ici."""
     await s.flush()
     if await s.scalar(select(func.count()).select_from(Paie).where(Paie.periode == periode)):
-        return
+        return False
     departs = list(
         (
             await s.execute(
@@ -143,13 +149,15 @@ async def retirer_departs_du_mois_importe(s: AsyncSession, periode: int) -> None
         employe.chantier_id = chantier
         employe.equipe_id = equipe
     await s.flush()
+    return bool(departs)
 
 
-async def retablir_departs_importes(s: AsyncSession, instantanes: Collection[Mapping[str, Any]]) -> None:
+async def retablir_departs_importes(s: AsyncSession, instantanes: Collection[Mapping[str, Any]]) -> bool:
     """Mois restauré : les départs d'import retirés avec lui reviennent, et leurs employés ressortent (KAN-340).
 
     Rien n'est rétabli pour une personne dont la situation a changé depuis : réembauchée, déjà sortie ou avec un départ
     à ce mois ou après."""
+    retablis = False
     for x in instantanes:
         if not x["import_paie"]:
             continue
@@ -179,4 +187,6 @@ async def retablir_departs_importes(s: AsyncSession, instantanes: Collection[Map
         employe.statut = EmployeeStatut.INACTIF
         employe.chantier_id = None
         employe.equipe_id = None
+        retablis = True
     await s.flush()
+    return retablis

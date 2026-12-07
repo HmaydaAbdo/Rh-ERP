@@ -638,3 +638,32 @@ def test_confirmer_un_depart_ou_un_retour_demande_le_droit_de_la_fiche(
     assert _bulletins(plateforme, jeu) == 0
     assert _statut(plateforme, jeu.stc)[0] == "ACTIF"
     assert _statut(plateforme, jeu.retour)[0] == "INACTIF"
+
+
+def test_saisir_un_bulletin_stc_a_la_main_demande_le_droit_de_sortie(
+    plateforme: Plateforme,
+    connecter: Callable[[str, str], dict[str, Any]],
+    creer_utilisateur: Callable[..., tuple[int, str]],
+    jeu: Jeu,
+) -> None:
+    nom = f"stc-{jeu.marque.lower()}"
+    _, mot_de_passe = creer_utilisateur(roles=("SYSTEM_ADMIN",), refusees=("EMPLOYEE_SORTIE",), username=nom)
+    sans_sortie = {"Authorization": f"Bearer {connecter(nom, mot_de_passe)['accessToken']}"}
+    bulletin: dict[str, Any] = {
+        "employeeId": jeu.stc,
+        "periode": jeu.periode,
+        "fonctionId": jeu.fonction,
+        "chantierId": jeu.chantier,
+        "nombreJoursTravailles": 26,
+        "salaireMensuel": 1000,
+        "salaireTotal": 1000,
+        "observation": "STC",
+    }
+
+    refus = plateforme.client.post("/paie", headers=sans_sortie, json=bulletin)
+
+    assert refus.status_code == 403, refus.text
+    assert _bulletins(plateforme, jeu) == 0
+    assert _statut(plateforme, jeu.stc)[0] == "ACTIF"
+    ordinaire = plateforme.client.post("/paie", headers=sans_sortie, json={**bulletin, "observation": None})
+    assert ordinaire.status_code == 201, ordinaire.text

@@ -84,8 +84,8 @@ paies = APIRouter(prefix="/paie", tags=["Paie"])
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(exiger("PAIE_WRITE")), Depends(exiger("EMPLOYEE_UPDATE"))],
 )
-async def creer(corps: PaieCreationRequete, session: Session, contexte: Contexte) -> PaieReponse:
-    return await contexte.paies.creer(session, corps)
+async def creer(corps: PaieCreationRequete, session: Session, contexte: Contexte, acces: Authentifie) -> PaieReponse:
+    return await contexte.paies.creer(session, corps, DroitsEmploye.de(acces.permissions | acces.roles))
 
 
 @paies.get("/periodes", dependencies=[Depends(exiger("PAIE_READ"))])
@@ -279,9 +279,9 @@ async def corriger_import(
 
 @paies.put("/{identifiant}", dependencies=[Depends(exiger("PAIE_WRITE")), Depends(exiger("EMPLOYEE_UPDATE"))])
 async def modifier(
-    identifiant: int, corps: PaieModificationRequete, session: Session, contexte: Contexte
+    identifiant: int, corps: PaieModificationRequete, session: Session, contexte: Contexte, acces: Authentifie
 ) -> PaieReponse:
-    return await contexte.paies.modifier(session, identifiant, corps)
+    return await contexte.paies.modifier(session, identifiant, corps, DroitsEmploye.de(acces.permissions | acces.roles))
 
 
 @paies.get("/{identifiant}", dependencies=[Depends(exiger("PAIE_READ"))])
@@ -298,10 +298,11 @@ async def rechercher(
 
 @paies.post("/suppression", dependencies=[Depends(exiger("PAIE_PURGE"))])
 async def supprimer_groupe(
-    corps: PaieSuppressionGroupeRequete, session: Session, contexte: Contexte
+    corps: PaieSuppressionGroupeRequete, session: Session, contexte: Contexte, acces: Authentifie
 ) -> PaieSuppression:
+    droits = DroitsEmploye.de(acces.permissions | acces.roles)
     return PaieSuppression(
-        supprimes=await contexte.paies.supprimer_groupe(session, corps.criteres, corps.nombre_attendu)
+        supprimes=await contexte.paies.supprimer_groupe(session, corps.criteres, corps.nombre_attendu, droits)
     )
 
 
@@ -310,8 +311,11 @@ async def supprimer_groupe(
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(exiger("PAIE_RESTORE"))],
 )
-async def restaurer_groupe(identifiant_entree: int, session: Session, contexte: Contexte) -> PaieRestauration:
-    return PaieRestauration(restaures=await contexte.paies.restaurer_groupe(session, identifiant_entree))
+async def restaurer_groupe(
+    identifiant_entree: int, session: Session, contexte: Contexte, acces: Authentifie
+) -> PaieRestauration:
+    droits = DroitsEmploye.de(acces.permissions | acces.roles)
+    return PaieRestauration(restaures=await contexte.paies.restaurer_groupe(session, identifiant_entree, droits))
 
 
 @paies.delete(
@@ -320,5 +324,5 @@ async def restaurer_groupe(identifiant_entree: int, session: Session, contexte: 
     response_class=Response,
     dependencies=[Depends(exiger("PAIE_DELETE"))],
 )
-async def supprimer(identifiant: int, session: Session, contexte: Contexte) -> None:
-    await contexte.paies.supprimer(session, identifiant)
+async def supprimer(identifiant: int, session: Session, contexte: Contexte, acces: Authentifie) -> None:
+    await contexte.paies.supprimer(session, identifiant, DroitsEmploye.de(acces.permissions | acces.roles))

@@ -14,6 +14,8 @@ from staport.domains.common.montant import arrondir_montant
 from staport.domains.common.optimiste import verifier_version
 from staport.domains.common.pagination import Pagination
 from staport.domains.common.schemas import Page, creer_page
+from staport.domains.employee.assistants import autoriser_depart_par_bulletin
+from staport.domains.employee.droits import DroitsEmploye
 from staport.domains.employee.exceptions import EmployeeIntrouvable
 from staport.domains.employee.models import Employee, EmployeeSortie, EmployeeStatut
 from staport.domains.equipe.models import Equipe
@@ -332,7 +334,7 @@ class ServicePaie:
             paie = await self._obtenir(s, i)
             return rep((await repository.fiches(s, [paie]))[0])
 
-    async def creer(self, s: AsyncSession, r: PaieCreationRequete) -> PaieReponse:
+    async def creer(self, s: AsyncSession, r: PaieCreationRequete, droits: DroitsEmploye) -> PaieReponse:
         action = self._auditeur.auditer(s, "PAIE_CREATION", TypeOperation.CREATE, "Paie")
         async with s.begin(), action as cible:
             employe = await s.get(Employee, r.employee_id)
@@ -345,11 +347,12 @@ class ServicePaie:
             x = Paie(**r.model_dump())
             s.add(x)
             await s.flush()
-            await aligner_fiche(s, r.employee_id, {x.periode})
+            if await aligner_fiche(s, r.employee_id, {x.periode}):
+                autoriser_depart_par_bulletin(droits)
             cible.identifiant = x.id
             return rep((await repository.fiches(s, [x]))[0])
 
-    async def modifier(self, s: AsyncSession, i: int, r: PaieModificationRequete) -> PaieReponse:
+    async def modifier(self, s: AsyncSession, i: int, r: PaieModificationRequete, droits: DroitsEmploye) -> PaieReponse:
         action = self._auditeur.auditer(s, "PAIE_MODIFICATION", TypeOperation.UPDATE, "Paie", i)
         async with s.begin(), action:
             x = await self._obtenir(s, i)
@@ -360,7 +363,8 @@ class ServicePaie:
             for k, v in r.model_dump(exclude={"version", "employee_id", "periode"}).items():
                 setattr(x, k, v)
             await s.flush()
-            await aligner_fiche(s, x.employee_id, {x.periode})
+            if await aligner_fiche(s, x.employee_id, {x.periode}):
+                autoriser_depart_par_bulletin(droits)
             await ecouteur_heures_supp.paie_modifiee(s, x.id, x.observation)
             return rep((await repository.fiches(s, [x]))[0])
 
@@ -390,7 +394,7 @@ class ServicePaie:
         if not await repository.ids_existants(s, Chantier, {chantier_id}):
             raise ReferenceInvalide(f"Chantier introuvable avec l'id : {chantier_id}")
 
-    async def supprimer(self, s: AsyncSession, i: int) -> None:
+    async def supprimer(self, s: AsyncSession, i: int, droits: DroitsEmploye) -> None:
         action = self._auditeur.auditer(s, "PAIE_SUPPRESSION", TypeOperation.DELETE, "Paie", i)
         async with s.begin(), action:
             x = await self._obtenir(s, i)
@@ -400,9 +404,12 @@ class ServicePaie:
                 await s.flush()
             except IntegrityError as e:
                 raise PaieLiee("Une contrainte d'intégrité empêche cette opération.") from e
-            await aligner_fiche(s, x.employee_id, {x.periode})
+            if await aligner_fiche(s, x.employee_id, {x.periode}):
+                autoriser_depart_par_bulletin(droits)
 
-    async def supprimer_groupe(self, s: AsyncSession, criteres: PaieRecherche, nombre_attendu: int) -> int:
+    async def supprimer_groupe(
+        self, s: AsyncSession, criteres: PaieRecherche, nombre_attendu: int, droits: DroitsEmploye
+    ) -> int:
         action = self._auditeur.auditer(s, "PAIE_SUPPRESSION_GROUPE", TypeOperation.DELETE, "Paie")
         async with s.begin(), action as cible:
             cible.perimetre = perimetre_groupe(criteres, nombre_attendu)
@@ -417,14 +424,14 @@ class ServicePaie:
             for bulletin in groupe:
                 await s.delete(bulletin)
             await s.flush()
-            for periode in sorted(periodes):
-                await retirer_departs_du_mois_importe(s, periode)
-            for employee_id in sorted(employes):
-                await aligner_fiche(s, employee_id, periodes)
+            changes = [await retirer_departs_du_mois_importe(s, periode) for periode in sorted(periodes)]
+            changes += [await aligner_fiche(s, employee_id, periodes) for employee_id in sorted(employes)]
+            if any(changes):
+                autoriser_depart_par_bulletin(droits)
             cible.nombre_elements = len(groupe)
             return len(groupe)
 
-    async def restaurer_groupe(self, s: AsyncSession, identifiant_entree: int) -> int:
+    async def restaurer_groupe(self, s: AsyncSession, identifiant_entree: int, droits: DroitsEmploye) -> int:
         action = self._auditeur.auditer(s, "PAIE_RESTAURATION_GROUPE", TypeOperation.CREATE, "Paie")
         async with s.begin(), action as cible:
             cible.perimetre = {"entreeAuditSourceId": identifiant_entree}
@@ -439,9 +446,14 @@ class ServicePaie:
             except IntegrityError as e:
                 raise PaieGroupeRestaurationConflit(1) from e
             periodes_restaurees = {bulletin.periode for bulletin in bulletins}
-            await retablir_departs_importes(s, await suppressions_liees(s, identifiant_entree, "EmployeeSortie"))
-            for employee_id in sorted({bulletin.employee_id for bulletin in bulletins}):
+            sorties = await suppressions_liees(s, identifiant_entree, "EmployeeSortie")
+            changes = [await retablir_departs_importes(s, sorties)]
+            changes += [
                 await aligner_fiche(s, employee_id, periodes_restaurees)
+                for employee_id in sorted({bulletin.employee_id for bulletin in bulletins})
+            ]
+            if any(changes):
+                autoriser_depart_par_bulletin(droits)
             cible.nombre_elements = len(bulletins)
             return len(bulletins)
 

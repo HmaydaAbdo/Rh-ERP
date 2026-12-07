@@ -336,6 +336,8 @@ et de la Rémunération. Mettre à jour une fiche demande `EMPLOYEE_UPDATE` et l
 Confirmer un départ demande `EMPLOYEE_SORTIE` ; sans lui, la paie s'importe sans les départs. Un retour demande
 `EMPLOYEE_REEMBAUCHE` et l'écriture de l'Emploi (et de la Rémunération si le salaire change) ; sans eux, le fichier qui
 contient un retour est refusé.
+Hors import, toute écriture de bulletin qui crée ou efface un départ (saisie ou correction d'un « STC », suppression,
+suppression ou restauration d'un mois) demande aussi `EMPLOYEE_SORTIE` ; sinon rien n'est écrit.
 
 Le bulletin reprend les valeurs du fichier après alignement avec la fiche Employé; son équipe est l'équipe enregistrée
 sur la fiche au moment de l'import. `salaireTotal` est repris de la colonne J **tel quel**, jamais recalculé. L'import ne

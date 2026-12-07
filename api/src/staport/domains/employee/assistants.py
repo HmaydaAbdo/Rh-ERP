@@ -15,6 +15,9 @@ from .schemas import AGE_MAJORITE, age_a_l_embauche
 CREATION_INTERDITE = "Créer un employé demande le droit correspondant."
 MODIFICATION_INTERDITE = "Modifier une fiche employé demande le droit correspondant."
 SORTIE_INTERDITE = "Enregistrer un départ demande le droit de sortie : décochez les départs."
+DEPART_PAR_BULLETIN_INTERDIT = (
+    "Ce bulletin « STC » ou « sortie » crée ou efface un départ : cela demande le droit de sortie."
+)
 RETOUR_INTERDIT = (
     "Le fichier contient un retour et réembaucher demande le droit correspondant : retirez sa ligne, "
     "ou faites importer par un utilisateur habilité."
@@ -41,6 +44,11 @@ def autoriser_mise_a_jour(droits: DroitsEmploye, groupes_changes: Iterable[Group
 def autoriser_sortie(droits: DroitsEmploye) -> None:
     if not droits.peut(Action.SORTIE):
         raise ActionNonAutorisee(SORTIE_INTERDITE)
+
+
+def autoriser_depart_par_bulletin(droits: DroitsEmploye) -> None:
+    if not droits.peut(Action.SORTIE):
+        raise ActionNonAutorisee(DEPART_PAR_BULLETIN_INTERDIT)
 
 
 def autoriser_retour(droits: DroitsEmploye, groupes_changes: Iterable[Groupe]) -> None:
