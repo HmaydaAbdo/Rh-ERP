@@ -333,6 +333,9 @@ invite à corriger le fichier.
 avec les règles d'Employés : naissance passée, date d'embauche non future, 15 ans au moins (confirmation de 15 à 17 ans),
 salaire supérieur à 0 ; elle demande `EMPLOYEE_CREATE` et l'écriture de l'Identité, de l'Emploi, des Données personnelles
 et de la Rémunération. Mettre à jour une fiche demande `EMPLOYEE_UPDATE` et l'écriture des seuls groupes dont une valeur change.
+Confirmer un départ demande `EMPLOYEE_SORTIE` ; sans lui, la paie s'importe sans les départs. Un retour demande
+`EMPLOYEE_REEMBAUCHE` et l'écriture de l'Emploi (et de la Rémunération si le salaire change) ; sans eux, le fichier qui
+contient un retour est refusé.
 
 Le bulletin reprend les valeurs du fichier après alignement avec la fiche Employé; son équipe est l'équipe enregistrée
 sur la fiche au moment de l'import. `salaireTotal` est repris de la colonne J **tel quel**, jamais recalculé. L'import ne

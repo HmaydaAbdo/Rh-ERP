@@ -616,3 +616,25 @@ def test_supprimer_le_mois_importe_efface_ses_departs_et_remet_les_fiches_en_pos
     assert restauration.status_code == 201, restauration.text
     assert _statut(plateforme, jeu.stc) == ("INACTIF", None)
     assert _statut(plateforme, jeu.absent) == ("INACTIF", None), "le départ de l'absent revient avec le mois"
+
+
+@pytest.mark.parametrize(("refusee", "avec_retour"), [("EMPLOYEE_SORTIE", False), ("EMPLOYEE_REEMBAUCHE", True)])
+def test_confirmer_un_depart_ou_un_retour_demande_le_droit_de_la_fiche(
+    plateforme: Plateforme,
+    connecter: Callable[[str, str], dict[str, Any]],
+    creer_utilisateur: Callable[..., tuple[int, str]],
+    jeu: Jeu,
+    refusee: str,
+    avec_retour: bool,
+) -> None:
+    nom = f"paie-{jeu.marque.lower()}"
+    _, mot_de_passe = creer_utilisateur(roles=("SYSTEM_ADMIN",), refusees=(refusee,), username=nom)
+    entetes = {"Authorization": f"Bearer {connecter(nom, mot_de_passe)['accessToken']}"}
+    departs = [] if avec_retour else [{"employeId": jeu.stc, "motif": "STC"}]
+
+    reponse = _importer(plateforme, entetes, jeu, _classeur(jeu, avec_retour=avec_retour), departs, retour=avec_retour)
+
+    assert reponse.status_code == 403, reponse.text
+    assert _bulletins(plateforme, jeu) == 0
+    assert _statut(plateforme, jeu.stc)[0] == "ACTIF"
+    assert _statut(plateforme, jeu.retour)[0] == "INACTIF"

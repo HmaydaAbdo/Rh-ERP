@@ -14,6 +14,11 @@ from .schemas import AGE_MAJORITE, age_a_l_embauche
 
 CREATION_INTERDITE = "Créer un employé demande le droit correspondant."
 MODIFICATION_INTERDITE = "Modifier une fiche employé demande le droit correspondant."
+SORTIE_INTERDITE = "Enregistrer un départ demande le droit de sortie : décochez les départs."
+RETOUR_INTERDIT = (
+    "Le fichier contient un retour et réembaucher demande le droit correspondant : retirez sa ligne, "
+    "ou faites importer par un utilisateur habilité."
+)
 
 
 def autoriser_creation(droits: DroitsEmploye, naissance: date, embauche: date, *, mineur_confirme: bool) -> None:
@@ -31,6 +36,18 @@ def autoriser_mise_a_jour(droits: DroitsEmploye, groupes_changes: Iterable[Group
     if not droits.peut(Action.MODIFIER):
         raise ActionNonAutorisee(MODIFICATION_INTERDITE)
     _exiger_groupes(droits, groupes_changes)
+
+
+def autoriser_sortie(droits: DroitsEmploye) -> None:
+    if not droits.peut(Action.SORTIE):
+        raise ActionNonAutorisee(SORTIE_INTERDITE)
+
+
+def autoriser_retour(droits: DroitsEmploye, groupes_changes: Iterable[Groupe]) -> None:
+    """Comme « Réembaucher » sur la fiche : l'action et l'écriture de l'Emploi, plus les groupes qui changent."""
+    if not droits.peut(Action.REEMBAUCHER):
+        raise ActionNonAutorisee(RETOUR_INTERDIT)
+    _exiger_groupes(droits, (Groupe.EMPLOI, *groupes_changes))
 
 
 def _exiger_groupes(droits: DroitsEmploye, groupes: Iterable[Groupe]) -> None:

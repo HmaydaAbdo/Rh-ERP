@@ -38,11 +38,14 @@
                   <p class="app-wizard__consigne">Aucun départ ce mois-ci : tous les employés en poste sont dans le fichier, sans sortant.</p>
                 } @else {
                   <p class="app-wizard__consigne">Ces employés quittent Staport. Décochez ceux qui restent ; un motif est demandé pour chaque départ confirmé, sauf pour un salarié absent du fichier, dont le départ peut être confirmé sans motif.</p>
+                  @if (!store.peutSortir()) {
+                    <stp-message severity="warn" text="Vous ne pouvez pas enregistrer de départ : la paie s’importe sans ces départs, qu’un utilisateur habilité saisira." />
+                  }
                   <ul class="app-wizard__departs">
                     @for (depart of analyse.departs; track depart.employeId) {
                       <li [class.app-wizard__depart--decoche]="!store.departs()[depart.employeId]?.coche">
                         <label class="app-wizard__case">
-                          <input type="checkbox" [checked]="store.departs()[depart.employeId]?.coche" (change)="store.saisirDepart(depart.employeId, { coche: coche($event) })" />
+                          <input type="checkbox" [checked]="store.departs()[depart.employeId]?.coche" [disabled]="!store.peutSortir()" (change)="store.saisirDepart(depart.employeId, { coche: coche($event) })" />
                           <span><strong>{{ depart.nomPrenom }}</strong> <small>CIN {{ depart.cin }} · {{ depart.motif ? depart.motif + ' dans le fichier' : 'absent du fichier' }}</small></span>
                         </label>
                         <input
@@ -76,6 +79,9 @@
                   <p class="app-wizard__consigne">Aucun retour ce mois-ci : aucun employé sorti n’est dans le fichier.</p>
                 } @else {
                   <p class="app-wizard__consigne">Ces employés sortis sont dans le fichier : ils sont réembauchés à l’import, avec l’affectation et le salaire de leur ligne. Confirmez la nouvelle date d’embauche ; décochez un employé dont la ligne ne devait pas y être (il faudra la retirer du fichier).</p>
+                  @if (!store.peutReembaucher()) {
+                    <stp-message severity="error" text="Vous ne pouvez pas réembaucher : retirez ces lignes du fichier, ou faites importer par un utilisateur habilité." />
+                  }
                   <ul class="app-wizard__departs">
                     @for (retour of analyse.retours; track retour.employeId) {
                       <li [class.app-wizard__depart--decoche]="!store.retours()[retour.employeId]?.coche">

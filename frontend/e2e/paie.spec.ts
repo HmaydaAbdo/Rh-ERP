@@ -235,7 +235,7 @@ test.describe('Paie', () => {
       champs: [{ champ: 'chantier', base: 'C059', fichier: 'C168' }] };
     const analyse = { periode: '2026-09', totalLignes: 1, erreurs: [], avertissements: [], chantiersClotures: [], cinInconnus: [], ecarts: [ecart],
       departs: [{ employeId: 7, cin: 'CD5678', nomPrenom: 'BENNANI Omar', motif: null }], retours: [], controlesPeriode: [], blocagesPeriode: [], pret: false };
-    const mock = await mockApi(page, { username: 'paie', permissions: [...DROITS, 'EMPLOYEE_UPDATE'] }, {
+    const mock = await mockApi(page, { username: 'paie', permissions: [...DROITS, 'EMPLOYEE_UPDATE', 'EMPLOYEE_SORTIE'] }, {
       ...routes(),
       'POST /paie/import/analyse': () => analyse,
       'POST /paie/import/corrections': () => ({ ...analyse, ecarts: [], pret: true }),

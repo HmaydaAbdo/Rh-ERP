@@ -13,7 +13,12 @@ from staport.domains.chantier.models import Chantier
 from staport.domains.common.audit_contexte import Auditeur, TypeOperation
 from staport.domains.common.cles import CIN_REGLE, cin_canonique, cin_valide, texte_canonique
 from staport.domains.common.montant import arrondir_montant
-from staport.domains.employee.assistants import autoriser_creation, autoriser_mise_a_jour
+from staport.domains.employee.assistants import (
+    autoriser_creation,
+    autoriser_mise_a_jour,
+    autoriser_retour,
+    autoriser_sortie,
+)
 from staport.domains.employee.droits import DroitsEmploye, Groupe
 from staport.domains.employee.models import Employee, EmployeeSortie, EmployeeStatut
 from staport.domains.equipe.models import Equipe
@@ -42,6 +47,10 @@ from .schemas import (
 
 COLONNE_CIN = 2
 COLONNES_CODES = (1, 11, 12)  # fonction, chantier, équipe
+
+
+# Refus par défaut : sans droits transmis, aucun départ ni retour ne peut être confirmé.
+SANS_DROITS = DroitsEmploye(frozenset())
 
 
 def _identifiants_canoniques(ligne: list[Any]) -> list[Any]:
@@ -750,6 +759,7 @@ class ServiceImportPaie:
         decisions_equipe: PaieImportDecisionsEquipe | None = None,
         periode_confirmee: bool = False,
         *,
+        droits: DroitsEmploye = SANS_DROITS,
         rouvrir_chantiers: bool = False,
         creer_fonctions: bool = False,
     ) -> PaieImportResult:
@@ -800,6 +810,10 @@ class ServiceImportPaie:
                     + (" ou la confirmation explicite « sans motif »." if propose.motif is None else ".")
                 )
         dates_retour = self._dates_retour(analyse.retours, departs_confirmes, periode)
+        if departs_confirmes.departs:
+            autoriser_sortie(droits)
+        if analyse.retours:
+            autoriser_retour(droits, ())
         # La lecture du classeur occupe le processeur : dans un fil, la boucle d'événements reste libre (KAN-233).
         lignes = await asyncio.to_thread(lire_lignes_paie, contenu)
         action = self._auditeur.auditer(session, "PAIE_IMPORT", TypeOperation.CREATE, "Paie")
@@ -833,7 +847,10 @@ class ServiceImportPaie:
                 if cin in retours_cins:  # statut et affectations changent sans requête intercalée (contrainte V33)
                     # Réembauche confirmée : nouvelle date d'embauche, salaire et affectation de la ligne.
                     employe.date_embauche = dates_retour[employe.id]
-                    employe.salaire = montant_ligne(ligne, 6) or Decimal(0)
+                    salaire = montant_ligne(ligne, 6) or Decimal(0)
+                    if employe.salaire != salaire:
+                        autoriser_retour(droits, (Groupe.REMUNERATION,))
+                    employe.salaire = salaire
                     employe.statut = EmployeeStatut.ACTIF
                 if nom and employe.nom_prenom != nom:
                     employe.nom_prenom = nom

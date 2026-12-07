@@ -259,3 +259,9 @@ L'écran « Cycles d'emploi » a été construit avec un tableau seul, sans Cart
 `scripts/check-frontend-domain-coverage.mjs` refuse tout dossier de `portail/` sans domaine déclaré. Les tests locaux
 passaient, la CI a échoué après le push. **Règle** : à la création d'un dossier de domaine, l'ajouter au script et lancer
 `npm run test:coverage` puis la porte avant de pousser.
+
+## Un test ajouté refusé par pyright en CI (2026-12-07, KAN-335)
+
+La CI lance `uv run pyright` sur `src` **et** `tests`. Le contrôle avait été annoncé propre avant l'ajout du dernier
+fichier de test. **Règle** : relancer `uv run pyright` (sans argument) après la dernière modification, tests compris.
+

@@ -111,6 +111,11 @@ export class PaieImportStore {
   readonly peutCorriger = computed(() => this.authService.hasPermission('EMPLOYEE_UPDATE'));
   /** Créer la fiche d'un CIN inconnu demande le droit de créer un employé, avec les règles d'embauche. */
   readonly peutCreer = computed(() => this.authService.hasPermission('EMPLOYEE_CREATE'));
+  /** Confirmer un départ ou un retour demande les mêmes droits que sur la fiche employé. */
+  readonly peutSortir = computed(() => this.authService.hasPermission('EMPLOYEE_SORTIE'));
+  readonly peutReembaucher = computed(
+    () => this.authService.hasPermission('EMPLOYEE_REEMBAUCHE') && this.authService.hasPermission('EMPLOYEE_EMPLOI_WRITE')
+  );
   /** Rouvrir un chantier clôturé demande le droit de lire et d'écrire les chantiers (domaine Chantier). */
   readonly peutRouvrir = computed(() => this.authService.hasPermission('CHANTIER_READ') && this.authService.hasPermission('CHANTIER_WRITE'));
 
@@ -293,7 +298,11 @@ export class PaieImportStore {
     }
     return null;
   }
-  readonly retoursValides = computed(() => (this.analyse()?.retours ?? []).every((r) => this.erreurRetour(r.employeId) === null));
+  readonly retoursValides = computed(() => {
+    const retours = this.analyse()?.retours ?? [];
+    if (retours.length > 0 && !this.peutReembaucher()) return false;
+    return retours.every((r) => this.erreurRetour(r.employeId) === null);
+  });
 
   saisirRetour(employeId: number, saisie: Partial<RetourSaisi>): void {
     this.retours.update((retours) => ({ ...retours, [employeId]: { ...retours[employeId], ...saisie } }));
@@ -576,7 +585,7 @@ export class PaieImportStore {
     const precedents = this.departs();
     const departs: Record<number, DepartSaisi> = {};
     for (const depart of analyse.departs) {
-      departs[depart.employeId] = precedents[depart.employeId] ?? { coche: true, motif: depart.motif ?? '', sansMotif: false };
+      departs[depart.employeId] = precedents[depart.employeId] ?? { coche: this.peutSortir(), motif: depart.motif ?? '', sansMotif: false };
     }
     this.departs.set(departs);
     const retoursPrecedents = this.retours();

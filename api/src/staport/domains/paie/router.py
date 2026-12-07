@@ -246,6 +246,7 @@ async def importer(
         confirmes,
         decisions,
         periode_confirmee,
+        droits=DroitsEmploye.de(acces.permissions | acces.roles),
         **_droits_referentiels(acces),
     )
 

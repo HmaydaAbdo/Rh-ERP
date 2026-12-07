@@ -42,7 +42,7 @@ describe('PaieImportStore', () => {
     service = { analyserImport: vi.fn(), corrigerImport: vi.fn(), importer: vi.fn() };
     chantiers = { getById: vi.fn(), changerStatut: vi.fn() };
     TestBed.configureTestingModule({
-      providers: [PaieImportStore, fournirPermissions(['PAIE_IMPORT', 'PAIE_READ', 'EMPLOYEE_UPDATE', 'EMPLOYEE_CREATE', 'CHANTIER_READ', 'CHANTIER_WRITE']).providers,
+      providers: [PaieImportStore, fournirPermissions(['PAIE_IMPORT', 'PAIE_READ', 'EMPLOYEE_UPDATE', 'EMPLOYEE_CREATE', 'EMPLOYEE_SORTIE', 'EMPLOYEE_REEMBAUCHE', 'EMPLOYEE_EMPLOI_WRITE', 'CHANTIER_READ', 'CHANTIER_WRITE']).providers,
         { provide: PaieService, useValue: service }, { provide: ChantierService, useValue: chantiers }]
     });
     store = TestBed.inject(PaieImportStore);
@@ -222,6 +222,22 @@ describe('PaieImportStore', () => {
       1: { coche: true, motif: 'STC', sansMotif: false },
       2: { coche: true, motif: '', sansMotif: false }
     });
+  });
+
+  it('sans les droits de sortie et de réembauche, ne coche aucun départ et bloque les retours', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [PaieImportStore, fournirPermissions(['PAIE_IMPORT', 'PAIE_READ']).providers,
+        { provide: PaieService, useValue: service }, { provide: ChantierService, useValue: chantiers }]
+    });
+    const sansDroits = TestBed.inject(PaieImportStore);
+    service.analyserImport.mockReturnValue(of(PRETE));
+    sansDroits.ouvrir();
+
+    sansDroits.analyser(fichier);
+
+    expect(sansDroits.departsConfirmes()).toEqual([]);
+    expect(sansDroits.retoursValides()).toBe(false);
   });
 
   it('ne passe le contrôle qu’avec un fichier prêt, et les départs qu’avec un motif pour chaque départ coché', () => {

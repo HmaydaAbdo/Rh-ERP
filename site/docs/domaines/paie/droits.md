@@ -55,6 +55,7 @@ sidebar_position: 3
 | Boutons « Nouveau bulletin » et « Modifier » (liste, détail) | `PAIE_WRITE` et `EMPLOYEE_UPDATE` — `canWrite()` |
 | Boutons « Importer » / « Modèle Excel » | `PAIE_IMPORT` et `PAIE_READ` — `canImport()` (l'assistant commence par l'analyse) |
 | Assistant d'import : « Rouvrir le chantier » (chantier clôturé cité par le fichier) | `CHANTIER_READ` **et** `CHANTIER_WRITE` — `peutRouvrir()` ; il lit puis met à jour le chantier par `GET` / `PUT /chantiers/{id}` ; sans ces droits, l'assistant invite à corriger le fichier |
+| Assistant d'import : confirmer des départs, des retours | `EMPLOYEE_SORTIE` (`peutSortir()`) ; `EMPLOYEE_REEMBAUCHE` et `EMPLOYEE_EMPLOI_WRITE` (`peutReembaucher()`) |
 | Assistant d'import : « Mettre à jour la fiche », « Tout mettre à jour », « Créer l'employé » | mettre à jour : `EMPLOYEE_UPDATE` (`peutCorriger()`) ; créer : `EMPLOYEE_CREATE` (`peutCreer()`) ; sans, l'assistant invite à corriger le fichier |
 | Bouton « Exporter » (assistant d'export, Excel et PDF) | `PAIE_EXPORT` — `canExport()` ; l'assistant lit aussi `/paie/periodes`, `/paie/chantiers` et `/paie/materiel` (`PAIE_READ`) |
 | Bouton « Supprimer » (liste) | `PAIE_DELETE` — `canDelete()` |
