@@ -20,7 +20,7 @@ gratuites et auto-hébergeables comptent ; CopilotKit Intelligence (hébergé) e
 | Authentification du runtime (en-têtes, jeton) | **Utilisée** | jeton rafraîchi avant l'envoi |
 | Inspecteur de développement | **Coupé volontairement** | `enableInspector: false` (KAN-98) |
 | Contrat de production | **Appliqué** | KAN-97 |
-| Outils côté navigateur (`registerFrontendTool`) | **Utilisé (KAN-270)** | un outil `*_regler_filtres` par page de liste (Employés, Chantiers, Équipes, Fonctions, Paie, Heures supp.) : l'agent règle les filtres de la page ouverte, sans navigation, retiré avec la page, réservé au droit `IA_UTILISER` |
+| Outils côté navigateur (`registerFrontendTool`) | **Utilisé (KAN-270)** | un outil `*_regler_filtres` par page de liste (Employés, Chantiers, Équipes, Fonctions, Paie, Heures supp., Cycles d'emploi) : l'agent règle les filtres de la page ouverte, sans navigation, retiré avec la page, réservé au droit `IA_UTILISER` |
 | `registerHumanInTheLoop` | **Reporté à l'épopée E13 (KAN-285)** | première action d'écriture proposée par l'agent ; choix à faire avec `injectInterrupt` (déjà utilisé), une seule voie par cas |
 | `registerComponent` | **Non utilisé** | seulement si un affichage fixe ne peut pas passer par le catalogue A2UI |
 | Surfaces `CopilotSidebar` et `CopilotPopup` | **Non utilisées** | l'espace IA plein écran et le panneau maison du KAN-91 les remplacent ; seulement si un mode d'affichage compact est demandé |

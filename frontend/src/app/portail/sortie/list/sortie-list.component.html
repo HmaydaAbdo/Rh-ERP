@@ -57,7 +57,7 @@
     <ng-template stpCell let-sortie let-col="col">
       @switch (col.field) {
         @case ('nomPrenom') {
-          <a [routerLink]="['/employees', sortie.employeId]">{{ sortie.nomPrenom }}</a>
+          <a class="app-link" [routerLink]="['/employees', sortie.employeId]">{{ sortie.nomPrenom }}</a>
         }
         @case ('periode') {
           <span class="app-capitalize">{{ libellePeriode(sortie.periode) }}</span>

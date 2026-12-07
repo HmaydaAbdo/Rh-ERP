@@ -43,6 +43,9 @@ de push, CI, fusion, données ou production ; les autorisations déjà données 
 
 Deux règles imposées par le propriétaire, sans exception :
 
+- **Tout écran de collection naît avec ses trois vues (rappel du propriétaire, 2026-12-07)** : **Tabulaire**, **Cartes** et
+  **Analytique**, livrées ensemble, jamais le tableau seul. Avant d'écrire un écran, lire « Pattern des trois vues métier »
+  dans [`conventions/frontend.md`](conventions/frontend.md) et partir d'un écran existant qui les a.
 - **Frameworks d'abord.** Tout est bâti sur les frameworks et bibliothèques retenus (FastAPI, Angular, **Deep Agents**,
   LangChain, LangGraph, CopilotKit, AG-UI, A2UI, LiteLLM…) et sur leurs composants et points d'extension officiels. Ne jamais
   réécrire ce qu'un framework fournit déjà, même partiellement, ni copier le comportement d'un de ses composants.

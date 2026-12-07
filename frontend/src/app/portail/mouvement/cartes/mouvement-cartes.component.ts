@@ -5,7 +5,7 @@ import { Params, RouterLink } from '@angular/router';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
 import { MessageComponent } from '../../../shared/ui/message/message.component';
 import { SelectComponent, SelectOption } from '../../../shared/ui/select/select.component';
-import { DimensionMouvement, grouperMouvements, GroupeMouvement, LIBELLES_DIMENSION, LigneMouvement } from '../mouvement-agregats';
+import { DimensionMouvement, grouperMouvements, GroupeMouvement, LIBELLES_DIMENSION, LigneMouvement, TEXTES_MOIS, TextesMouvement } from '../mouvement-agregats';
 
 const PAS = 12;
 
@@ -33,14 +33,14 @@ const PAS = 12;
       }
       <div class="app-busy" [attr.aria-busy]="chargement()">
         @if (chargement()) {
-          <stp-message text="Chargement du mois…" />
+          <stp-message [text]="textes().chargement" />
         }
-        <section class="app-results" aria-label="Résultats du mois">
+        <section class="app-results" [attr.aria-label]="textes().resultats">
           <div class="app-results__head">
             <p class="app-muted" role="status">{{ resume() }}</p>
           </div>
           @if (!chargement() && groupes().length === 0) {
-            <p class="app-muted">Aucun élément ne correspond à ce mois et à ces filtres.</p>
+            <p class="app-muted">{{ textes().videCartes }}</p>
           }
           <ul class="app-entity-grid">
             @for (groupe of visibles(); track groupe.cle; let i = $index) {
@@ -52,10 +52,10 @@ const PAS = 12;
                     </span>
                     <dl class="app-entity__metrics">
                       <div class="app-entity__indicator">
-                        <dt>{{ libelleUnite() }} du mois</dt>
+                        <dt>{{ libelleUnite() }} {{ textes().portee }}</dt>
                         <dd>
                           <strong>{{ groupe.nombre }}</strong>
-                          <small class="app-entity__variation">{{ part(groupe) }} % du mois</small>
+                          <small class="app-entity__variation">{{ part(groupe) }} % {{ textes().part }}</small>
                         </dd>
                       </div>
                       @if (dimension() !== 'categorie') {
@@ -117,6 +117,9 @@ export class MouvementCartesComponent {
   readonly libelleCategorie = input.required<string>();
   /** Avertissement du domaine (mois non comparable pour les entrants). */
   readonly message = input<string | null>(null);
+  readonly textes = input<TextesMouvement>(TEXTES_MOIS);
+  /** Paramètre d'URL qui filtre la liste sur une catégorie. */
+  readonly cleCategorie = input('valeurs');
 
   protected readonly dimension = signal<DimensionMouvement>('chantier');
   private readonly visiblesCount = signal(PAS);
@@ -172,7 +175,7 @@ export class MouvementCartesComponent {
       case 'fonction':
         return { fonctionIds: valeur };
       default:
-        return { valeurs: valeur };
+        return { [this.cleCategorie()]: valeur };
     }
   }
 }

@@ -344,6 +344,42 @@ def test_reembaucher_ouvre_une_nouvelle_periode_et_garde_l_ancienne_sortie(
     deja = reembaucher(version=employe["version"])
     assert deja.status_code == 400  # déjà en poste
 
+    periodes = plateforme.client.get(f"/employees/{cree['id']}/periodes", headers=entetes)
+    assert periodes.status_code == 200, periodes.text
+    assert [
+        (p["numero"], p["dateEmbauche"], p["sortie"], p["motif"], p["enCours"], p["chantier"]) for p in periodes.json()
+    ] == [
+        (1, "2024-01-02", "2024-06", "Fin de chantier", False, chantier["code"]),
+        (2, "2024-09-01", None, None, True, chantier["code"]),
+    ]
+    assert periodes.json()[0]["dureeMois"] == 5
+    cycles = plateforme.client.post("/employees/cycles", headers=entetes, json={})
+    assert cycles.status_code == 200, cycles.text
+    siennes = [ligne for ligne in cycles.json() if ligne["employeId"] == cree["id"]]
+    assert [(x["cin"], x["nombrePeriodes"], x["numero"]) for x in siennes] == [
+        (employe["cin"], 2, 1),
+        (employe["cin"], 2, 2),
+    ]
+
+    def lignes(**filtres: Any) -> list[int]:
+        trouvees = plateforme.client.post("/employees/cycles", headers=entetes, json=filtres).json()
+        return [x["numero"] for x in trouvees if x["employeId"] == cree["id"]]
+
+    assert lignes(cin=employe["cin"], reembauches=True, situation="TERMINEE") == [1]
+    assert lignes(chantierIds=[chantier["id"]], fonctionIds=[fonction["id"]], equipeIds=[0]) == [1, 2]
+    assert lignes(chantierIds=[0]) == []
+    assert lignes(situation="EN_COURS") == [2]
+    assert lignes(situation="A_VERIFIER") == []
+    export = plateforme.client.post("/employees/cycles/export", headers=entetes, json={"cin": employe["cin"]})
+    assert export.status_code == 200, export.text
+    feuille = load_workbook(BytesIO(export.content)).active
+    assert feuille is not None
+    assert [(r[1].value, r[2].value, r[10].value) for r in feuille.iter_rows(min_row=2)] == [
+        (employe["cin"], 1, "Terminée"),
+        (employe["cin"], 2, "En cours"),
+    ]
+    assert plateforme.client.get("/employees/999999999/periodes", headers=entetes).status_code == 404
+
 
 def test_affecter_a_un_chantier_cloture_demande_la_reactivation(plateforme: Plateforme, connecter: Any) -> None:
     entetes, fonction, chantier, marque = _jeu(plateforme, connecter)

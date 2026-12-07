@@ -50,7 +50,7 @@ export function optionsBarres(choix: { indexAxis?: 'x' | 'y'; empile?: boolean; 
     },
     scales: {
       x: horizontal
-        ? { stacked: !!choix.empile, beginAtZero: true, ticks: valeurs, grid: grille(), border: { display: false } }
+        ? { stacked: !!choix.empile, beginAtZero: true, ticks: { ...valeurs, precision: 0 }, grid: grille(), border: { display: false } }
         : { stacked: !!choix.empile, ticks: categories, grid: { display: false }, border: { display: false } },
       y: horizontal
         ? { stacked: !!choix.empile, ticks: categories, grid: { display: false }, border: { display: false } }

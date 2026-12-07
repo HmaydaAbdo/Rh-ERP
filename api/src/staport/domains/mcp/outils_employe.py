@@ -294,7 +294,8 @@ def enregistrer(
         annotations=LECTURE_SEULE,
         description=(
             "Lit la fiche d'un employé à partir de son identifiant : CIN, date d'embauche, fonction, chantier, "
-            "équipe, statut, civilité et la liste de ses départs enregistrés (période et motif) ; la date de "
+            "équipe, statut, civilité, la liste de ses départs enregistrés (période et motif) et ses périodes d'emploi "
+            "(embauche, sortie, durée en mois ; date vide si elle n'est pas connue) ; la date de "
             "naissance, la déclaration CNSS (matricule, date) et le salaire seulement si l'utilisateur a le droit de "
             "les voir, sinon ils sont absents. Identifiant inconnu : le chercher d'abord "
             "avec `employes_rechercher`. Pour l'historique mois par mois, utiliser `employe_parcours`. "
@@ -311,9 +312,19 @@ def enregistrer(
         async with fabrique()() as session:
             employe = await contexte().employees.lire(session, id, droits)
             departs = await contexte().employees.departs(session, id)
+            periodes = await contexte().employees.periodes(session, id)
         return {
             "employe": _fiche(employe, droits),
             "departs": [{"periode": afficher_periode(p), "motif": m.strip() or "NON_PRECISE"} for _, p, m in departs],
+            "periodes": [
+                {
+                    "dateEmbauche": None if p.date_embauche is None else p.date_embauche.isoformat(),
+                    "sortie": None if p.sortie is None else afficher_periode(p.sortie),
+                    "enCours": p.en_cours,
+                    "dureeMois": p.duree_mois,
+                }
+                for p in periodes
+            ],
             "vue": vue("employees", "fiche", {"id": str(id)}),
         }
 

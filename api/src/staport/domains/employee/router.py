@@ -11,7 +11,8 @@ from staport.domains.paie.periode import afficher_periode
 from staport.platform.base_de_donnees import session_requete
 
 from .attestation import TYPE_DOCX
-from .droits import GROUPES, GROUPES_EMBAUCHE, Action, DroitsEmploye, Groupe, Mouvements
+from .cycles import classeur as classeur_cycles
+from .droits import GROUPES, GROUPES_EMBAUCHE, Action, Cycles, DroitsEmploye, Groupe, Mouvements
 from .import_cnss import importer_cnss, modele_cnss
 from .repository import TRIS_PUBLICS
 from .schemas import (
@@ -20,12 +21,15 @@ from .schemas import (
     DimensionEmployes,
     EmployeeAnalytiqueReponse,
     EmployeeCreationRequete,
+    EmployeeCycleReponse,
+    EmployeeCyclesRecherche,
     EmployeeEntrantsMoisReponse,
     EmployeeEntrantsRecherche,
     EmployeeImportAnalyse,
     EmployeeImportReponse,
     EmployeeModificationRequete,
     EmployeeMouvementsRecherche,
+    EmployeePeriodeReponse,
     EmployeeRecherche,
     EmployeeReembauchePreparation,
     EmployeeReembaucheRequete,
@@ -122,6 +126,25 @@ async def reembaucher(
         peut_reactiver_chantier="CHANTIER_WRITE" in droits.autorites,
         peut_reactiver_comptes=GERER_COMPTES in droits.autorites,
     )
+
+
+@employees.post("/cycles", dependencies=[Depends(exiger(Cycles.CONSULTER))])
+async def cycles(corps: EmployeeCyclesRecherche, session: Session, contexte: Contexte) -> list[EmployeeCycleReponse]:
+    return await contexte.employees.cycles(session, corps)
+
+
+@employees.post("/cycles/export", dependencies=[Depends(exiger(Cycles.EXPORTER))])
+async def exporter_cycles(corps: EmployeeCyclesRecherche, session: Session, contexte: Contexte) -> StreamingResponse:
+    return StreamingResponse(
+        classeur_cycles(await contexte.employees.cycles(session, corps)),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=Cycles_emploi.xlsx"},
+    )
+
+
+@employees.get("/{identifiant}/periodes", dependencies=[Depends(exiger(Action.CONSULTER))])
+async def periodes(identifiant: int, session: Session, contexte: Contexte) -> list[EmployeePeriodeReponse]:
+    return await contexte.employees.periodes(session, identifiant)
 
 
 @employees.get("/{identifiant}", dependencies=[Depends(exiger(Action.CONSULTER))])

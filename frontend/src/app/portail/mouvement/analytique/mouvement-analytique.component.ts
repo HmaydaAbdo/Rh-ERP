@@ -9,7 +9,7 @@ import { jeton } from '../../../shared/ui/chart/chart-theme';
 import { MessageComponent } from '../../../shared/ui/message/message.component';
 import { TableCellDirective, TableComponent } from '../../../shared/ui/table/table.component';
 import { hauteurPourLignes, optionsBarres } from '../../perimetre/analytique/graphiques-perimetre';
-import { compterParCategorie, DimensionMouvement, grouperMouvements, LIBELLES_DIMENSION, LigneMouvement, sommeMontants } from '../mouvement-agregats';
+import { compterParCategorie, DimensionMouvement, grouperMouvements, LIBELLES_DIMENSION, LigneMouvement, sommeMontants, TEXTES_MOIS, TextesMouvement } from '../mouvement-agregats';
 
 /** Le nombre maximal de groupes tracés dans un graphique ; le tableau des données les donne tous. */
 const GROUPES_TRACES = 12;
@@ -42,26 +42,33 @@ interface Graphique {
       }
       <div class="app-busy" [attr.aria-busy]="chargement()">
         @if (chargement()) {
-          <stp-message text="Chargement du mois…" />
+          <stp-message [text]="textes().chargement" />
         } @else if (lignes().length === 0) {
-          <p class="app-muted" role="status">Aucune donnée pour ce mois et ces filtres.</p>
+          <p class="app-muted" role="status">{{ textes().videAnalytique }}</p>
         } @else {
-          <section class="app-kpis" aria-label="Chiffres du mois">
+          <section class="app-kpis" [attr.aria-label]="textes().chiffres">
             <div class="app-kpi">
-              <span>{{ libelleUnite() }} du mois</span>
+              <span>{{ libelleUnite() }} {{ textes().portee }}</span>
               <strong>{{ lignes().length }}</strong>
               <small>{{ libelleCategorie() }} : {{ resumeCategories() }}</small>
             </div>
             <div class="app-kpi">
               <span>Chantiers concernés</span>
               <strong>{{ chantiers() }}</strong>
-              <small>où les mouvements sont affectés</small>
+              <small>{{ textes().affectes }}</small>
             </div>
             <div class="app-kpi">
               <span>Équipes concernées</span>
               <strong>{{ equipes() }}</strong>
               <small>équipes distinctes</small>
             </div>
+            @for (chiffre of chiffresSupplementaires(); track chiffre.libelle) {
+              <div class="app-kpi">
+                <span>{{ chiffre.libelle }}</span>
+                <strong>{{ chiffre.valeur }}</strong>
+                <small>{{ chiffre.detail }}</small>
+              </div>
+            }
             @if (montant() !== null) {
               <div class="app-kpi">
                 <span>Montant des bulletins</span>
@@ -113,6 +120,9 @@ export class MouvementAnalytiqueComponent {
   /** Nom de la catégorie du domaine : « Type d’entrée », « Motif ». */
   readonly libelleCategorie = input.required<string>();
   readonly message = input<string | null>(null);
+  readonly textes = input<TextesMouvement>(TEXTES_MOIS);
+  /** Les indicateurs propres au domaine, après les indicateurs communs. */
+  readonly chiffresSupplementaires = input<{ libelle: string; valeur: string | number; detail: string }[]>([]);
 
   private readonly theme = inject(ThemeService);
 

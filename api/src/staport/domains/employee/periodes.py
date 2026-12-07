@@ -3,7 +3,8 @@
 Un mois s'écrit `AAAAMM`. Rien n'est stocké : la date d'embauche de la fiche appartient à la période en cours (ou, pour
 un employé sorti, à celle que son départ a close) et doit rester dans les bornes calculées ici."""
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import date
 
 
@@ -27,3 +28,79 @@ def bornes_embauche(
     if not actif:
         suivants += [d for d in departs if apres is None or d > apres]
     return apres, min(suivants, default=None)
+
+
+@dataclass(frozen=True, slots=True)
+class Affectation:
+    chantier_id: int | None = None
+    equipe_id: int | None = None
+    fonction_id: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Depart:
+    periode: int
+    motif: str
+    date_embauche: date | None = None
+    chantier_id: int | None = None
+    equipe_id: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PeriodeEmploi:
+    """Une embauche et, si elle est close, son départ. `date_embauche` vide : à vérifier sur la fiche."""
+
+    numero: int
+    date_embauche: date | None
+    sortie: int | None
+    motif: str | None
+    en_cours: bool
+    affectation: Affectation
+
+
+def _embauche(candidates: Sequence[date | None], payes: Collection[int], apres: int, jusqu_a: int) -> date | None:
+    """La première date connue qui tombe dans la période ; à défaut, le premier jour de son premier mois payé."""
+    for candidate in candidates:
+        if candidate is not None and apres < mois(candidate) <= jusqu_a:
+            return candidate
+    premier = min((m for m in payes if apres < m <= jusqu_a), default=None)
+    return None if premier is None else date(premier // 100, premier % 100, 1)
+
+
+def periodes_emploi(
+    *,
+    actif: bool,
+    embauche_fiche: date,
+    fiche: Affectation,
+    departs: Collection[Depart],
+    bulletins: Mapping[int, Affectation],
+) -> list[PeriodeEmploi]:
+    """Les périodes d'emploi, de la plus ancienne à la plus récente. `bulletins` : l'affectation de chaque mois payé.
+
+    Chaque départ clôt une période. Un employé en poste a une période de plus, ouverte à la date de la fiche si elle
+    suit son dernier départ (sinon le retour n'a pas été daté). Un employé sorti sans départ enregistré garde une
+    période close, au mois de sortie inconnu. L'affectation d'une période close vient de son départ, complétée par son
+    dernier bulletin ; la fonction, à défaut de bulletin, est celle de la fiche."""
+
+    def close(apres: int, jusqu_a: int, depart: Depart | None) -> Affectation:
+        paye = max((m for m in bulletins if apres < m <= jusqu_a), default=None)
+        dernier = Affectation() if paye is None else bulletins[paye]
+        return Affectation(
+            (depart and depart.chantier_id) or dernier.chantier_id,
+            (depart and depart.equipe_id) or dernier.equipe_id,
+            dernier.fonction_id or fiche.fonction_id,
+        )
+
+    periodes: list[PeriodeEmploi] = []
+    apres = 0
+    for numero, depart in enumerate(sorted(departs, key=lambda d: d.periode), start=1):
+        embauche = _embauche((depart.date_embauche, embauche_fiche), bulletins, apres, depart.periode)
+        affectation = close(apres, depart.periode, depart)
+        periodes.append(PeriodeEmploi(numero, embauche, depart.periode, depart.motif, False, affectation))
+        apres = depart.periode
+    if actif:
+        embauche = embauche_fiche if mois(embauche_fiche) > apres else None
+        periodes.append(PeriodeEmploi(len(periodes) + 1, embauche, None, None, True, fiche))
+    elif not periodes:
+        periodes.append(PeriodeEmploi(1, embauche_fiche, None, None, False, close(0, 999999, None)))
+    return periodes

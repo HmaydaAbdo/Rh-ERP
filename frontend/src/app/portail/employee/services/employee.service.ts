@@ -5,6 +5,7 @@ import { Observable } from 'rxjs';
 import { MouvementRequete } from '../../mouvement/mouvement-filtres';
 
 import { Page } from '../../../shared/models/page.model';
+import { PeriodeEmploi } from '../../cycle/cycle.model';
 import {
   CnssImportResult,
   Civilite,
@@ -52,6 +53,11 @@ export class EmployeeService {
     }
 
     return this.http.post<Page<Employee>>(`${this.baseUrl}/search`, criteria, { params });
+  }
+
+  /** Les périodes d'emploi calculées d'un employé (KAN-339). */
+  periodes(id: number): Observable<PeriodeEmploi[]> {
+    return this.http.get<PeriodeEmploi[]>(`${this.baseUrl}/${id}/periodes`);
   }
 
   getById(id: number): Observable<Employee> {

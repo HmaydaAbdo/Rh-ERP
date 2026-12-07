@@ -55,6 +55,7 @@ sidebar_position: 13
 | | `EMPLOYEE_IDENTITE_WRITE` · `EMPLOYEE_EMPLOI_WRITE` · `EMPLOYEE_PERSONNEL_READ/WRITE` · `EMPLOYEE_REMUNERATION_READ/WRITE` · `EMPLOYEE_CNSS_READ/WRITE` | Lecture et écriture par groupe de champs ([droits Employé](../employee/droits.md)) | `0016_droits_employes` |
 | | `EMPLOYEE_CNSS_IMPORT` | Importer les déclarations CNSS | `0016_droits_employes` |
 | | `ENTRANT_READ` · `ENTRANT_EXPORT` · `SORTIE_READ` · `SORTIE_EXPORT` | Écrans Entrants et STC / Sortie : consulter, exporter en PDF | `0016_droits_employes` |
+| | `CYCLE_READ` · `CYCLE_EXPORT` | Écran Cycles d'emploi : consulter, exporter en Excel (donnés aux rôles qui ont la même action sur les sorties) | `0019_departs_dates_embauche` |
 | | `EMPLOYEE_DELETE` | Supprimer | V4 |
 | | `EMPLOYEE_IMPORT` | Importer depuis Excel (et télécharger le modèle) | V4 |
 | | `EMPLOYEE_EXPORT` | Générer le PDF « Mouvements du mois » de l'écran Employés (les PDF des écrans Entrants et STC / Sortie ont leurs propres permissions depuis `0016`) ; accordée à `SYSTEM_ADMIN` et aux rôles qui ont `PAIE_EXPORT` | V5 (`0005_permission_employee_export`) |

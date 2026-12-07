@@ -51,6 +51,12 @@ export const routes: Routes = [
     loadChildren: () => import('./portail/sortie/sortie.routes').then((m) => m.SORTIE_ROUTES)
   },
   {
+    path: 'cycles',
+    title: 'Cycles d’emploi',
+    canActivate: [authGuard],
+    loadChildren: () => import('./portail/cycle/cycle.routes').then((m) => m.CYCLE_ROUTES)
+  },
+  {
     path: 'entrants',
     title: 'Entrants',
     canActivate: [authGuard],

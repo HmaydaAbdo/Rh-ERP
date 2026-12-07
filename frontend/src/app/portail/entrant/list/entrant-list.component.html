@@ -59,7 +59,7 @@
     <ng-template stpCell let-entrant let-col="col">
       @switch (col.field) {
         @case ('nomPrenom') {
-          <a [routerLink]="['/employees', entrant.employeId]">{{ entrant.nomPrenom }}</a>
+          <a class="app-link" [routerLink]="['/employees', entrant.employeId]">{{ entrant.nomPrenom }}</a>
         }
         @case ('type') {
           <stp-badge [severity]="severiteType(entrant.type)" [value]="libelleType(entrant.type)" />

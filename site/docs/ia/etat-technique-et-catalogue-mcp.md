@@ -31,7 +31,7 @@ Chaque outil exige `IA_UTILISER` (route) et la permission de son domaine (revér
 | Fonction | `fonction_rechercher` | `FUNCTION_READ` | `recherche`, `limite` ≤ 20 | Identifiant, libellé | `functions` / `tabulaire` |
 | | `fonction_fiche` | `FUNCTION_READ` | `id` | Fiche de la fonction | `functions` / `fiche` |
 | Employé | `employes_rechercher` | `EMPLOYEE_READ` | `nom`, `cin`, périmètre, `statut` (`EN_POSTE`/`SORTI`), pages de 20 | Fiches filtrées par groupe de champs (naissance : `EMPLOYEE_PERSONNEL_READ`, salaire : `EMPLOYEE_REMUNERATION_READ`, CNSS : `EMPLOYEE_CNSS_READ` ; tri refusé sur un groupe non lisible) ; toutes les pages accessibles | `employees` / `tabulaire` |
-| | `employe_fiche` | `EMPLOYEE_READ` | `id` | Fiche et départs, groupes non lisibles omis | `employees` / `fiche` |
+| | `employe_fiche` | `EMPLOYEE_READ` | `id` | Fiche, départs et périodes d'emploi, groupes non lisibles omis | `employees` / `fiche` |
 | | `employes_compter` | `EMPLOYEE_READ` | périmètre, `statut` | Effectif, en poste, sortis, âge et ancienneté moyens, embauches 12 mois, tranches | `employees` / `analytique` |
 | | `employes_regrouper` | `EMPLOYEE_READ` | `dimension` (`CHANTIER`/`EQUIPE`/`FONCTION`), périmètre, `statut` | Tous les groupes triés | `employees` / `cartes` |
 | | `employes_sorties` | `SORTIE_READ` | `periode` | Tous les départs du mois, total et par motif | `employees` / `analytique` (mouvements, avec `PAIE_READ`) ou liste « Sorti » |

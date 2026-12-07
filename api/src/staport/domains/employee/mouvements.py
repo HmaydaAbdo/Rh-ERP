@@ -22,6 +22,7 @@ from staport.domains.paie.periode import mois_precedent
 
 from .models import Employee
 from .schemas import (
+    EmployeeAffectationRecherche,
     EmployeeEntrantReponse,
     EmployeeEntrantsMoisReponse,
     EmployeeEntrantsRecherche,
@@ -82,7 +83,7 @@ def anciennete_mois(embauche: date, periode: int) -> int:
 
 
 def correspond(
-    c: EmployeeMouvementsRecherche,
+    c: EmployeeAffectationRecherche,
     *,
     nom_prenom: str,
     cin: str,

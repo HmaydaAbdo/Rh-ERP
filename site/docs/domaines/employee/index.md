@@ -73,7 +73,7 @@ L'assistant RH n'accède aux employés que par des **outils MCP de lecture**, en
 | Outil | Ce qu'il fait | Permission | Audit |
 |---|---|---|---|
 | `employes_rechercher` | Trouve des employés par nom ou CIN partiels et par chantier, équipe, fonction, statut (au moins un critère ; pages de 20 fiches, total et pages suivantes accessibles) | `EMPLOYEE_READ` | `MCP_EMPLOYES_RECHERCHER` |
-| `employe_fiche` | Fiche complète : CIN, dates, fonction, chantier, équipe, statut, départs enregistrés | `EMPLOYEE_READ` | `MCP_EMPLOYE_FICHE` |
+| `employe_fiche` | Fiche complète : CIN, dates, fonction, chantier, équipe, statut, départs enregistrés, périodes d'emploi | `EMPLOYEE_READ` | `MCP_EMPLOYE_FICHE` |
 | `employes_compter` | Effectif, en poste, sortis, âge et ancienneté moyens, embauches 12 mois, tranches (mêmes chiffres que l'Analytique, sans salaire) | `EMPLOYEE_READ` | `MCP_EMPLOYES_COMPTER` |
 | `employes_regrouper` | Tous les groupes par chantier, équipe ou fonction, triés par le critère demandé | `EMPLOYEE_READ` | `MCP_EMPLOYES_REGROUPER` |
 | `employes_sorties` | Tous les départs constatés par la paie d'un mois : total, par motif et employés concernés | `EMPLOYEE_READ` | `MCP_EMPLOYES_SORTIES` |
@@ -271,6 +271,34 @@ réutilisent les définitions du domaine, sans calcul parallèle. Les vues propo
 routes Employé existantes avec leur périmètre. Le catalogue, ses limites et ses contrôles sont
 décrits dans [le catalogue MCP](../../ia/etat-technique-et-catalogue-mcp.md#catalogue-mcp).
 
+## Périodes d'emploi (écran « Cycles d'emploi »)
+
+Une période va d'une embauche à une sortie. Rien n'est enregistré à part : elles sont calculées depuis la fiche, les
+départs et les bulletins (`periodes.py`, KAN-339). La fiche les montre, de la plus récente à la plus ancienne ; l'écran
+« Cycles d'emploi » (menu) les présente en trois vues, sans aucun montant. Les filtres (nom, CIN, fonctions, chantiers,
+équipes, situation, « Réembauchés seulement ») sont dans l'URL, communs aux trois vues ; l'export Excel porte les mêmes lignes.
+
+| Vue | Contenu |
+|---|---|
+| Tabulaire (`/cycles`) | une ligne par période : employé, rang, situation, embauche, sortie, motif, durée, chantier |
+| Cartes (`/cycles/cartes`) | une carte par chantier, équipe, fonction ou situation : nombre de périodes, part du total, « Voir la liste » |
+| Analytique (`/cycles/analytique`) | indicateurs, puis répartition par chantier, équipe et fonction, empilée par situation, chaque graphique avec son tableau de données |
+
+Indicateurs (calculés sur les périodes filtrées) : périodes ; chantiers et équipes concernés ; employés concernés ;
+réembauchés (employés ayant plus d'une période) ; durée moyenne des périodes terminées, en mois arrondis (les périodes
+en cours ou à vérifier n'y entrent pas).
+
+| Situation | Sens | Que faire |
+|---|---|---|
+| En cours | l'employé est en poste | rien |
+| Terminée | un départ l'a close | rien |
+| À vérifier | retour sans nouvelle date d'embauche, ou date et mois de sortie inconnus | corriger la date d'embauche par « Modifier » (elle doit suivre le dernier départ) |
+
+Pour un départ ancien, la migration `0019_departs_dates_embauche` a écrit la date d'embauche déduite (décision du
+2026-12-07) : celle de la fiche si elle tombe dans la période, sinon le premier jour de son premier mois payé. Une date
+ainsi déduite peut donc être postérieure à l'embauche réelle. L'ancienneté d'un départ (écran STC / Sortie, PDF) est
+celle de la période qu'il clôt. L'attestation de travail garde la date de déclaration CNSS (KAN-333).
+
 ## Import Excel
 
 Le modèle téléchargeable comporte huit colonnes (six pour qui ne modifie pas la rémunération : sans les deux dernières), dans cet ordre : date d’embauche, nom et prénom,
@@ -467,5 +495,5 @@ s'affichent dessous (`/entrants`, `/entrants/cartes`, `/entrants/analytique`, de
   chaque ligne). **Limite connue** : l'évolution sur plusieurs mois n'est pas proposée ; elle demanderait une route d'agrégat
   (par exemple un nombre d'entrants et de sortants par mois, par chantier), à décider avec le propriétaire.
 - **Assistant.** Chaque coque enregistre un outil côté navigateur, réservé à `IA_UTILISER`, qui règle le mois et les filtres de
-  la page ouverte comme la barre : `entrants_regler_filtres` et `sorties_regler_filtres` (`filtres/<domaine>-outils-assistant.ts`).
+  la page ouverte comme la barre : `entrants_regler_filtres` et `sorties_regler_filtres` (l'écran Cycles d'emploi a de même `cycles_regler_filtres`) (`filtres/<domaine>-outils-assistant.ts`).
   L'agent ne change pas de page et ne lit rien.

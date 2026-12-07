@@ -99,6 +99,8 @@
       </dl>
     </section>
 
+    <app-employee-periodes [employeId]="employee.id" [version]="employee.version" />
+
     @if (voitParcours()) {
       <app-paie-parcours [employeId]="employee.id" />
     }

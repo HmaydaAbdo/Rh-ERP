@@ -40,6 +40,13 @@ class Mouvements(StrEnum):
     SORTIES_EXPORTER = "SORTIE_EXPORT"
 
 
+class Cycles(StrEnum):
+    """Écran Cycles d'emploi (KAN-339) : sa propre lecture et son propre export ; il n'affiche aucun montant."""
+
+    CONSULTER = "CYCLE_READ"
+    EXPORTER = "CYCLE_EXPORT"
+
+
 class Groupe(StrEnum):
     IDENTITE = "IDENTITE"
     EMPLOI = "EMPLOI"

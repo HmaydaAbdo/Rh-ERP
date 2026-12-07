@@ -300,16 +300,34 @@ class EmployeeRegroupementReponse(ModeleApi):
     actifs: int
 
 
-class EmployeeMouvementsRecherche(ModeleApi):
-    """Mois et filtres communs aux sorties, aux entrants et aux PDF de mouvements (mêmes critères que l'écran)."""
+class EmployeeAffectationRecherche(ModeleApi):
+    """Nom, CIN, fonctions, chantiers et équipes : les filtres communs des écrans qui listent des employés."""
 
-    periode: PeriodePaie
     nom_prenom: Annotated[str | None, Field(max_length=150)] = None
     cin: Annotated[str | None, Field(max_length=30)] = None
     fonction_ids: Annotated[list[int] | None, Field(max_length=50)] = None
     chantier_ids: Annotated[list[int] | None, Field(max_length=50)] = None
     # `0` désigne les mouvements sans équipe, comme dans les autres recherches.
     equipe_ids: Annotated[list[int] | None, Field(max_length=50)] = None
+
+
+class SituationPeriode(StrEnum):
+    EN_COURS = "EN_COURS"
+    TERMINEE = "TERMINEE"
+    A_VERIFIER = "A_VERIFIER"
+
+
+class EmployeeCyclesRecherche(EmployeeAffectationRecherche):
+    """Filtres des trois vues de l'écran Cycles d'emploi, repris par son export."""
+
+    reembauches: bool = Field(default=False, description="Seulement les employés à plusieurs périodes.")
+    situation: SituationPeriode | None = None
+
+
+class EmployeeMouvementsRecherche(EmployeeAffectationRecherche):
+    """Mois et filtres communs aux sorties, aux entrants et aux PDF de mouvements (mêmes critères que l'écran)."""
+
+    periode: PeriodePaie
 
 
 class EmployeeSortiesRecherche(EmployeeMouvementsRecherche):
@@ -358,6 +376,32 @@ class EmployeeSortiesMoisReponse(ModeleApi):
     nombre: int
     par_motif: dict[str, int]
     sorties: list[EmployeeSortieReponse]
+
+
+class EmployeePeriodeReponse(ModeleApi):
+    """Une période d'emploi, calculée (KAN-339). `date_embauche` vide : la date n'est pas connue, à vérifier."""
+
+    numero: int
+    date_embauche: date | None = None
+    sortie: PeriodePaie | None = None
+    motif: str | None = None
+    en_cours: bool
+    duree_mois: int | None = None
+    chantier: str | None = None
+
+
+class EmployeeCycleReponse(EmployeePeriodeReponse):
+    """Une ligne de l'écran Cycles d'emploi : la période et son employé."""
+
+    employe_id: int
+    nom_prenom: str
+    cin: str
+    nombre_periodes: int
+    chantier_id: int | None = None
+    equipe_id: int | None = None
+    equipe: str | None = None
+    fonction_id: int | None = None
+    fonction: str | None = None
 
 
 class EmployeeEntrantReponse(ModeleApi):

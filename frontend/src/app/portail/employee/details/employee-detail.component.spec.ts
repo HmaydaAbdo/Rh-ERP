@@ -34,7 +34,7 @@ const EMPLOYE: Employee = {
 const LECTURE = ['EMPLOYEE_READ', 'EMPLOYEE_PERSONNEL_READ', 'EMPLOYEE_CNSS_READ'];
 
 describe('EmployeeDetailComponent', () => {
-  const service = { getById: vi.fn() };
+  const service = { getById: vi.fn(), periodes: vi.fn(() => of([])) };
   const audit = { historique: vi.fn() };
   const paie = { parcours: vi.fn() };
 

@@ -18,6 +18,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Employés', icon: 'users', route: '/employees', permission: 'EMPLOYEE_READ' },
   { label: 'STC / Sortie', icon: 'log-out', route: '/sorties', permission: 'SORTIE_READ' },
   { label: 'Entrants', icon: 'log-in', route: '/entrants', permission: 'ENTRANT_READ' },
+  { label: 'Cycles d’emploi', icon: 'history', route: '/cycles', permission: 'CYCLE_READ' },
   { label: 'Documents', icon: 'file-text', route: '/documents', permission: 'DOCUMENT_ADMIN_EDITER' },
   { label: 'Chantiers', icon: 'building', route: '/chantiers', permission: 'CHANTIER_READ' },
   { label: 'Carte', icon: 'map-pinned', route: '/carte', permission: 'CARTE_READ' },

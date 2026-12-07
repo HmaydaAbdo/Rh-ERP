@@ -27,6 +27,8 @@ from staport.domains.paie.observation import est_stc_ou_sortie
 
 from . import repository
 from .comptes import ComptesEmploye
+from .cycles import cycles as lire_cycles
+from .cycles import filtrer, sans_employe
 from .droits import GROUPES, DroitsEmploye, Groupe, message_refus
 from .exceptions import (
     ActionNonAutorisee,
@@ -64,6 +66,8 @@ from .schemas import (
     DimensionEmployes,
     EmployeeAnalytiqueReponse,
     EmployeeCreationRequete,
+    EmployeeCycleReponse,
+    EmployeeCyclesRecherche,
     EmployeeEntrantsMoisReponse,
     EmployeeEntrantsRecherche,
     EmployeeImportAnalyse,
@@ -72,6 +76,7 @@ from .schemas import (
     EmployeeImportReponse,
     EmployeeLigneIgnoree,
     EmployeeModificationRequete,
+    EmployeePeriodeReponse,
     EmployeeRecherche,
     EmployeeReembauchePreparation,
     EmployeeReembaucheRequete,
@@ -463,6 +468,15 @@ class ServiceEmployee:
         """Départs enregistrés d'un employé `(employé, mois, motif)`, du plus ancien au plus récent."""
         async with s.begin():
             return await repository.sorties(s, i)
+
+    async def cycles(self, s: AsyncSession, recherche: EmployeeCyclesRecherche) -> list[EmployeeCycleReponse]:
+        async with s.begin():
+            return filtrer(await lire_cycles(s), recherche)
+
+    async def periodes(self, s: AsyncSession, i: int) -> list[EmployeePeriodeReponse]:
+        async with s.begin():
+            await self._obtenir(s, i)
+            return [sans_employe(ligne) for ligne in await lire_cycles(s, i)]
 
     @staticmethod
     async def _verifier_references(
@@ -970,17 +984,17 @@ class ServiceEmployee:
         async with s.begin():
             rows = (
                 await s.execute(
-                    select(EmployeeSortie.motif, Employee, Fonction.libelle)
+                    select(EmployeeSortie.motif, Employee, Fonction.libelle, EmployeeSortie.date_embauche)
                     .join(Employee, Employee.id == EmployeeSortie.employee_id)
                     .join(Fonction, Fonction.id == Employee.fonction_id)
                     .where(EmployeeSortie.periode == periode)
                     .order_by(Employee.nom_prenom, EmployeeSortie.employee_id)
                 )
             ).all()
-            derniers = await derniers_bulletins(s, [employe.id for _, employe, _ in rows], periode)
+            derniers = await derniers_bulletins(s, [employe.id for _, employe, _, _ in rows], periode)
         motifs: dict[str, int] = {}
         sorties: list[EmployeeSortieReponse] = []
-        for brut, employe, fonction_fiche in rows:
+        for brut, employe, fonction_fiche, embauche_close in rows:
             motif = brut.strip() or "NON_PRECISE"
             dernier = derniers.get(employe.id)
             if filtres is not None and not correspond(
@@ -996,6 +1010,8 @@ class ServiceEmployee:
             motifs[motif] = motifs.get(motif, 0) + 1
             if filtres is not None and filtres.motifs and motif not in filtres.motifs:
                 continue
+            # L'embauche de la période close ; une réembauche ultérieure ne change pas l'ancienneté du départ.
+            embauche = embauche_close or (employe.date_embauche if mois(employe.date_embauche) <= periode else None)
             sorties.append(
                 EmployeeSortieReponse(
                     employe_id=employe.id,
@@ -1003,8 +1019,8 @@ class ServiceEmployee:
                     cin=employe.cin,
                     periode=periode,
                     motif=motif,
-                    date_embauche=employe.date_embauche,
-                    anciennete_mois=anciennete_mois(employe.date_embauche, periode),
+                    date_embauche=embauche,
+                    anciennete_mois=None if embauche is None else anciennete_mois(embauche, periode),
                     statut_actuel=employe.statut,
                     salaire=employe.salaire if avec_montants else None,
                     type_salaire=employe.type_salaire if avec_montants else None,

@@ -20,6 +20,31 @@ export interface LigneMouvement {
   montant?: number | null;
 }
 
+/** Les mots des vues Cartes et Analytique qui dépendent de ce que les lignes couvrent : un mois, ou tout l'historique. */
+export interface TextesMouvement {
+  /** Suit l'unité : « Entrants du mois ». Vide quand les lignes ne portent pas sur un mois. */
+  portee: string;
+  /** Suit le pourcentage d'une carte : « 40 % du mois ». */
+  part: string;
+  chargement: string;
+  resultats: string;
+  chiffres: string;
+  affectes: string;
+  videCartes: string;
+  videAnalytique: string;
+}
+
+export const TEXTES_MOIS: TextesMouvement = {
+  portee: 'du mois',
+  part: 'du mois',
+  chargement: 'Chargement du mois…',
+  resultats: 'Résultats du mois',
+  chiffres: 'Chiffres du mois',
+  affectes: 'où les mouvements sont affectés',
+  videCartes: 'Aucun élément ne correspond à ce mois et à ces filtres.',
+  videAnalytique: 'Aucune donnée pour ce mois et ces filtres.'
+};
+
 export type DimensionMouvement = 'chantier' | 'equipe' | 'fonction' | 'categorie';
 
 export const LIBELLES_DIMENSION: Record<DimensionMouvement, string> = {

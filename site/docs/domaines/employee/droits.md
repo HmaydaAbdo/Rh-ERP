@@ -27,6 +27,7 @@ Décision du 2026-12-04 (KAN-338). La déclaration unique est `api/src/staport/d
 | Exporter (PDF « Mouvements du mois » de l'écran Employés) | `EMPLOYEE_EXPORT` |
 | Écran Entrants : consulter, exporter en PDF | `ENTRANT_READ`, `ENTRANT_EXPORT` |
 | Écran STC / Sortie : consulter, exporter en PDF | `SORTIE_READ`, `SORTIE_EXPORT` |
+| Écran Cycles d'emploi : consulter, exporter en Excel (KAN-339) | `CYCLE_READ`, `CYCLE_EXPORT` |
 
 ### Groupes de champs
 
@@ -107,6 +108,9 @@ Règles :
 | `POST /employees/search` | `EMPLOYEE_READ` |
 | `POST /employees/regroupements` | `EMPLOYEE_READ` |
 | `POST /employees/analytique` | `EMPLOYEE_READ` (âges : `EMPLOYEE_PERSONNEL_READ`) |
+| `GET /employees/{id}/periodes` | `EMPLOYEE_READ` |
+| `POST /employees/cycles` | `CYCLE_READ` |
+| `POST /employees/cycles/export` | `CYCLE_EXPORT` |
 | `POST /employees/sorties-mois` | `SORTIE_READ` (montants : `EMPLOYEE_REMUNERATION_READ`) |
 | `POST /employees/entrants-mois` | `ENTRANT_READ` (montants : `EMPLOYEE_REMUNERATION_READ`) |
 | `POST /employees/sorties-mois/pdf` | `SORTIE_EXPORT` (colonne Montant et masses : `EMPLOYEE_REMUNERATION_READ`) |
@@ -137,6 +141,8 @@ dans la session Paie, KAN-335).
 | Âge de la fiche | `EMPLOYEE_PERSONNEL_READ` ; CNSS de la fiche : `EMPLOYEE_CNSS_READ` |
 | Parcours de paie dans la fiche | `EMPLOYEE_REMUNERATION_READ` et `PAIE_READ` |
 | Liens sidebar et routes « Entrants » (`/entrants`…) et « STC / Sortie » (`/sorties`…) | `ENTRANT_READ`, `SORTIE_READ` ; boutons « Exporter en PDF » : `ENTRANT_EXPORT`, `SORTIE_EXPORT` |
+| Lien sidebar et route « Cycles d'emploi » (`/cycles`) | `CYCLE_READ` ; bouton « Exporter en Excel » : `CYCLE_EXPORT` ; lien vers la fiche : `EMPLOYEE_READ` |
+| Section « Périodes d'emploi » de la fiche | `EMPLOYEE_READ` |
 | Montants des cartes, de l'analytique et des listes Entrants et STC / Sortie | `EMPLOYEE_REMUNERATION_READ` |
 | Analytique Employés : masses et tranches de salaire | `PAIE_READ` et `EMPLOYEE_REMUNERATION_READ` ; « Mouvements mois par mois » (décomptes sans montant) : `PAIE_READ` seul |
 | Boutons « Exporter en PDF » et « Mouvements du mois (PDF) » | `EMPLOYEE_EXPORT` |

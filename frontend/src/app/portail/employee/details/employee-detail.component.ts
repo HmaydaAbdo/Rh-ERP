@@ -17,6 +17,7 @@ import { EmployeeDroits } from '../models/employee-droits';
 import { Employee } from '../models/employee.model';
 import { libelleStatutEmploye } from '../models/employee-statut';
 import { EmployeeService } from '../services/employee.service';
+import { EmployeePeriodesComponent } from '../periodes/employee-periodes.component';
 import { EmployeeReembaucheComponent } from '../reembauche/employee-reembauche.component';
 import { EmployeeSortieComponent } from '../sortie/employee-sortie.component';
 import { EmployeeSuppressionComponent } from '../suppression/employee-suppression.component';
@@ -39,7 +40,7 @@ function duree(depuis: string, aujourdhui: Date): { annees: number; mois: number
  */
 @Component({
   selector: 'app-employee-detail',
-  imports: [DatePipe, DecimalPipe, RouterLink, AuditHistoriqueComponent, DialogComponent, ButtonComponent, BadgeComponent, IconComponent, MessageComponent, PaieParcoursComponent, EmployeeSortieComponent, EmployeeReembaucheComponent, EmployeeSuppressionComponent],
+  imports: [DatePipe, DecimalPipe, RouterLink, AuditHistoriqueComponent, DialogComponent, ButtonComponent, BadgeComponent, IconComponent, MessageComponent, PaieParcoursComponent, EmployeePeriodesComponent, EmployeeSortieComponent, EmployeeReembaucheComponent, EmployeeSuppressionComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './employee-detail.component.html'
 })

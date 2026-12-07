@@ -249,3 +249,7 @@ Onze tests de bout en bout échouaient, y compris sur des écrans non touchés :
 ## Un test qui déclare l'audit sans le vérifier laisse une opération non journalisée (2026-12-04, KAN-331)
 
 L'import des fiches employés n'écrivait rien au journal des opérations, alors que `test_audit.py` déclarait `EMPLOYE_IMPORT` pour sa route : ce test compare seulement la liste des routes déclarées à celle des routes exposées. **À faire :** pour toute route déclarée auditée, un test lit la ligne écrite dans `audit_journal` (action, résultat, nombre d'éléments).
+
+## Un nouvel écran livré avec sa seule vue tableau (2026-12-07, KAN-339)
+
+L'écran « Cycles d'emploi » a été construit avec un tableau seul, sans Cartes ni Analytique, et la question posée au propriétaire ne portait que sur les colonnes. La convention existait (`conventions/frontend.md`, « Pattern des trois vues métier ») mais n'avait pas été relue après le changement de session. **À faire :** avant tout écran de collection, relire cette section, partir d'un écran à trois vues, et compter les trois vues (avec leurs tests) dans le plan de la tâche.

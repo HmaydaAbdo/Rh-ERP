@@ -4,6 +4,7 @@ Même image PostgreSQL que les autres tests (`conftest.py`). Sans Docker, les te
 """
 
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -54,7 +55,7 @@ def test_la_base_construit_le_schema_et_les_donnees_de_reference(creer_base: Cal
     moteur = create_engine(url)
     with moteur.connect() as c:
         version = c.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert version == "0018_sortie_import_paie"
+        assert version == "0019_departs_dates_embauche"
         tables = set(c.execute(text("SELECT tablename FROM pg_tables WHERE schemaname='public'")).scalars())
         assert {"employe", "paie", "heures_supp", "audit_journal", "permission", "role"} <= tables
         titulaires = c.execute(
@@ -115,7 +116,8 @@ def test_deploiement_sur_base_neuve_et_relance_sont_idempotents(
     moteur = create_engine(url)
     with moteur.connect() as connexion:
         assert (
-            connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0018_sortie_import_paie"
+            connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+            == "0019_departs_dates_embauche"
         )
         assert connexion.execute(text("SELECT count(*) FROM role")).scalar_one() > 0
         assert connexion.execute(
@@ -198,7 +200,8 @@ def test_une_base_de_production_restauree_monte_a_la_derniere_revision_et_perd_l
     moteur = create_engine(url)
     with moteur.connect() as connexion:
         assert (
-            connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0018_sortie_import_paie"
+            connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+            == "0019_departs_dates_embauche"
         )
         assert connexion.execute(text("SELECT to_regclass('public.flyway_schema_history')")).scalar_one() is None
         # Les rôles existants sont conservés ; seul CHARGE_RH (révision 0010) s'ajoute.
@@ -696,4 +699,54 @@ def test_la_revision_0015_fusionne_les_fonctions_mal_orthographiees_et_valide_le
                 "WHERE conname LIKE 'ck_%_sans_espaces_exterieurs' AND NOT convalidated"
             )
         ).scalar_one()
+    moteur.dispose()
+
+
+def test_la_revision_0019_date_les_anciens_departs_et_ouvre_les_droits_des_cycles(
+    creer_base: Callable[[str], str],
+) -> None:
+    url = creer_base("departs_dates_embauche")
+    command.upgrade(_config(url), "0018_sortie_import_paie")
+    moteur = create_engine(url)
+    with moteur.begin() as c:
+        fonction = c.execute(text("INSERT INTO fonction (libelle) VALUES ('MACON') RETURNING id")).scalar_one()
+        chantier = c.execute(text("INSERT INTO chantier (code) VALUES ('C001') RETURNING id")).scalar_one()
+        employe = c.execute(
+            text(
+                "INSERT INTO employe (nom_prenom, cin, date_naissance, date_embauche, fonction_id, statut) "
+                "VALUES ('ESSAI UN', 'ZZ000001', '1990-01-01', '2024-01-15', :f, 'INACTIF') RETURNING id"
+            ),
+            {"f": fonction},
+        ).scalar_one()
+        c.execute(
+            text(
+                "INSERT INTO paie (employee_id, periode, fonction_id, chantier_id, nombre_jours_travailles, "
+                "salaire_mensuel, salaire_total) VALUES (:e, 202409, :f, :c, 26, 120, 120)"
+            ),
+            {"e": employe, "f": fonction, "c": chantier},
+        )
+        # Premier départ : date de la fiche. Deuxième : premier mois payé. Troisième : rien à déduire.
+        c.execute(
+            text(
+                "INSERT INTO employe_sortie (employee_id, periode, motif) "
+                "VALUES (:e, 202406, 'STC'), (:e, 202412, 'STC'), (:e, 202503, 'STC')"
+            ),
+            {"e": employe},
+        )
+
+    command.upgrade(_config(url), "head")
+
+    with moteur.connect() as c:
+        dates = c.execute(text("SELECT periode, date_embauche FROM employe_sortie ORDER BY periode")).all()
+        assert [tuple(x) for x in dates] == [(202406, date(2024, 1, 15)), (202412, date(2024, 9, 1)), (202503, None)]
+        assert c.execute(text("SELECT count(*) FROM employe_sortie_aud WHERE revtype = 1")).scalar_one() == 2
+        droits = c.execute(
+            text(
+                "SELECT p.code, count(*) FROM role_permission rp JOIN permission p ON p.id = rp.permission_id "
+                "WHERE p.code IN ('SORTIE_READ', 'CYCLE_READ', 'SORTIE_EXPORT', 'CYCLE_EXPORT') GROUP BY p.code"
+            )
+        ).all()
+        nombres = dict(droits)
+        assert nombres["CYCLE_READ"] == nombres["SORTIE_READ"] > 0
+        assert nombres["CYCLE_EXPORT"] == nombres["SORTIE_EXPORT"] > 0
     moteur.dispose()
