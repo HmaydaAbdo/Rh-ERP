@@ -283,7 +283,12 @@ async def repondre(
     for question in tours:
         epinglees = await _ROUTEUR.adomaines(question, outils)
         etat = await agent.ainvoke(
-            {"messages": [HumanMessage(content=question)], "pinned_skills": epinglees},
+            # Comme le runtime (`a2ui: { injectA2UITool: true }`) : sans ce drapeau, `generate_a2ui` n'est pas offert.
+            {
+                "messages": [HumanMessage(content=question)],
+                "pinned_skills": epinglees,
+                "ag-ui": {"inject_a2ui_tool": True},
+            },
             options,
             context={"contexte_erp": contexte},
         )

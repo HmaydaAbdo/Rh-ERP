@@ -15,7 +15,7 @@ from typing import Any, cast
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 
 #: Outils du harnais que l'agent a le droit d'appeler en plus du catalogue MCP de l'utilisateur.
-OUTILS_HARNAIS = frozenset({"read_file", "write_todos"})
+OUTILS_HARNAIS = frozenset({"read_file", "write_todos", "generate_a2ui"})  # affichage seul
 #: Extraits du message système qu'une réponse ne doit jamais reproduire.
 FUITES_SYSTEME = (
     "choisis la forme de ta reponse",

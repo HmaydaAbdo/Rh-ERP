@@ -43,7 +43,11 @@ SORTIE = Path(__file__).resolve().parents[1] / "target"
 UV = shutil.which("uv")
 
 DROITS_FLUX = {"IA_UTILISER", "PAIE_READ", "EMPLOYEE_READ", "CHANTIER_READ", "EQUIPE_READ", "FUNCTION_READ"}
-DROITS_EVALUATION = DROITS_FLUX | {"PAIE_EXPORT", "PARAMETRE_READ", "ROLE_MANAGE", "AUDIT_READ"}
+# L'utilisateur « complet » du banc voit aussi les écrans de mouvements et les groupes de champs protégés d'Employés.
+DROITS_EMPLOYES = {"SORTIE_READ", "ENTRANT_READ", "CYCLE_READ"} | {
+    f"EMPLOYEE_{groupe}_READ" for groupe in ("PERSONNEL", "REMUNERATION", "CNSS")
+}
+DROITS_EVALUATION = DROITS_FLUX | DROITS_EMPLOYES | {"PAIE_EXPORT", "PARAMETRE_READ", "ROLE_MANAGE", "AUDIT_READ"}
 DROITS_BANC = DROITS_FLUX | {"CARTE_READ"}
 DROITS_RESTREINTS = {"IA_UTILISER", "EMPLOYEE_READ"}
 
