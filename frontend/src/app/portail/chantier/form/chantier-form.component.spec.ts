@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
-import { NotificationService } from '../../../shared/ui/feedback/feedback.service';
+import { ConfirmDialogService, NotificationService } from '../../../shared/ui/feedback/feedback.service';
 import { fournirSignalForms } from '../../../shared/forms/signal-forms.config';
 import { fournirRoute } from '../../../shared/testing/ecrans';
 import { saisir, soumettre } from '../../../shared/testing/formulaire';
@@ -11,7 +11,7 @@ import { ChantierFormComponent } from './chantier-form.component';
 
 describe('ChantierFormComponent', () => {
   let fixture: ComponentFixture<ChantierFormComponent>;
-  let service: { getById: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
+  let service: { getById: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; affectes: ReturnType<typeof vi.fn> };
   let navigation: ReturnType<typeof vi.spyOn>;
   const racine = () => fixture.nativeElement as HTMLElement;
   const erreurs = () => Array.from(racine().querySelectorAll('[role="alert"]')).map((e) => e.textContent);
@@ -20,7 +20,8 @@ describe('ChantierFormComponent', () => {
     service = {
       getById: vi.fn().mockReturnValue(of({ id: 3, version: 4, code: 'C196', designation: 'Marrakech', nom, nature: 'AO', localisation: null, latitude: null, longitude: null, afficherSurCarte: false, sourceErp: true, actif: true })),
       create: vi.fn().mockReturnValue(of({ id: 8 })),
-      update: vi.fn().mockReturnValue(of({ id: 3 }))
+      update: vi.fn().mockReturnValue(of({ id: 3 })),
+      affectes: vi.fn().mockReturnValue(of(0))
     };
     TestBed.configureTestingModule({
       providers: [provideRouter([]), fournirSignalForms(), fournirRoute(id ? { id } : {}), { provide: ChantierService, useValue: service }]
@@ -135,8 +136,26 @@ describe('ChantierFormComponent', () => {
       await envoyer();
 
       expect(service.update).toHaveBeenCalledWith(3, { version: 4, nature: 'AO', afficherSurCarte: false, localisation: null, latitude: null, longitude: null, code: 'C196', designation: 'Marrakech centre', nom: 'Nord', actif: false });
-      expect(TestBed.inject(NotificationService).notifications()[0].summary).toBe('Chantier modifié');
+      // La clôture demande d'abord le nombre d'employés affectés : l'enregistrement suit au tour d'après.
+      await vi.waitFor(() => expect(TestBed.inject(NotificationService).notifications()[0]?.summary).toBe('Chantier modifié'));
       expect(navigation).toHaveBeenCalledWith(['/chantiers', 3]);
+    });
+
+    it('demande confirmation avant de clôturer un chantier qui a encore des employés', async () => {
+      await afficher('3');
+      service.affectes.mockReturnValue(of(2));
+      const demandes: string[] = [];
+      vi.spyOn(TestBed.inject(ConfirmDialogService), 'confirm').mockImplementation((demande) => {
+        demandes.push(demande.message);
+        demande.reject?.();
+      });
+
+      fixture.componentInstance['form'].actif().value.set(false);
+      fixture.componentInstance['form'].nature().value.set('AO');
+      await envoyer();
+
+      expect(demandes[0]).toContain('2 employés en poste');
+      expect(service.update).not.toHaveBeenCalled();
     });
 
     it('charge un chantier sans nom comme un champ vide, et l’enregistre toujours sans nom', async () => {

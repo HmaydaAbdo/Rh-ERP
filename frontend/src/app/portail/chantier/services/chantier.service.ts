@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 
 import { Page } from '../../../shared/models/page.model';
 import {
@@ -47,6 +47,11 @@ export class ChantierService {
   /** Clôture un chantier en cours, ou rouvre un chantier clôturé : la mise à jour garde tous ses autres champs. */
   changerStatut(chantier: Chantier, actif: boolean): Observable<Chantier> {
     return this.http.put<Chantier>(`${this.baseUrl}/${chantier.id}/statut`, { actif, version: chantier.version });
+  }
+
+  /** Le nombre d'employés en poste affectés au chantier, annoncé avant de le clôturer. */
+  affectes(id: number): Observable<number> {
+    return this.http.get<{ nombre: number }>(`${this.baseUrl}/${id}/affectes`).pipe(map((reponse) => reponse.nombre));
   }
 
   carte(): Observable<ChantierCarte[]> {

@@ -28,6 +28,7 @@ sidebar_position: 3
 | Routes `/chantiers/new` et `/chantiers/:id/edit` | `authGuard` + `permissionGuard` (`CHANTIER_WRITE`) |
 | Bouton « Nouveau chantier » (en-tête commun aux trois vues) et « Modifier » (liste, détail) | `CHANTIER_WRITE` — `canWrite()` |
 | Boutons « Clôturer » / « Rouvrir » (liste, détail) | `CHANTIER_WRITE` — `canWrite()` ; mise à jour par `PUT /chantiers/{id}/statut` |
+| Nombre d'employés annoncé avant une clôture | `CHANTIER_WRITE` — `GET /chantiers/{id}/affectes` |
 | Bouton « Synchroniser maintenant » (en-tête commun aux trois vues) | `CHANTIER_SYNC` — `ChantierActionsComponent.canSync()` |
 | Bouton « Supprimer » (liste) | `CHANTIER_DELETE` — `canDelete()` |
 | Icône d'accès à la liste Employé depuis Cartes | Visible uniquement avec `EMPLOYEE_READ` ; les fiches Employé ne contribuent pas aux chiffres de Cartes et Analytique |

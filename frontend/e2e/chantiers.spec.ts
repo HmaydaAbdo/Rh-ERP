@@ -87,6 +87,7 @@ test.describe('Chantiers', () => {
   test('filtre par statut dans le tableau et clôture un chantier après confirmation', async ({ page }) => {
     const mock = await mockApi(page, { username: 'rh', permissions: DROITS }, {
       'POST /chantiers/search': () => pageDe([NADOR]),
+      'GET /chantiers/1/affectes': () => ({ nombre: 22 }),
       'PUT /chantiers/1/statut': () => ({ ...NADOR, actif: false, version: 1 })
     });
     await page.goto('/chantiers?actif=true');
@@ -96,6 +97,7 @@ test.describe('Chantiers', () => {
     await page.getByRole('button', { name: 'Clôturer le chantier C168' }).click();
     const dialogue = page.getByRole('alertdialog');
     await expect(dialogue).toContainText('C168');
+    await expect(dialogue).toContainText('22 employés en poste y sont encore affectés');
     await dialogue.getByRole('button', { name: 'Clôturer' }).click();
 
     await expect.poll(() => (mock.bodies['PUT /chantiers/1/statut'] ?? []).at(-1)).toMatchObject({ actif: false });

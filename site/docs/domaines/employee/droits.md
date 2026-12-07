@@ -111,6 +111,7 @@ Règles :
 | `GET /employees/{id}/periodes` | `EMPLOYEE_READ` |
 | `POST /employees/cycles` | `CYCLE_READ` |
 | `POST /employees/cycles/export` | `CYCLE_EXPORT` |
+| `GET /employees/mouvements-mois/dernier` | `SORTIE_READ`, `ENTRANT_READ` ou `EMPLOYEE_EXPORT` |
 | `POST /employees/sorties-mois` | `SORTIE_READ` (montants : `EMPLOYEE_REMUNERATION_READ`) |
 | `POST /employees/entrants-mois` | `ENTRANT_READ` (montants : `EMPLOYEE_REMUNERATION_READ`) |
 | `POST /employees/sorties-mois/pdf` | `SORTIE_EXPORT` (colonne Montant et masses : `EMPLOYEE_REMUNERATION_READ`) |

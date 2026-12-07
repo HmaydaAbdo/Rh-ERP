@@ -14,12 +14,20 @@ export const STATUT_CHANTIER_OPTIONS: { label: string; value: boolean }[] = [
   { label: libelleStatutChantier(false), value: false }
 ];
 
+/** La phrase qui annonce les employés en poste restés sur un chantier qu'on clôture ; vide quand il n'y en a pas. */
+export function annonceAffectes(affectes: number): string {
+  if (affectes <= 0) {
+    return '';
+  }
+  return affectes === 1 ? '1 employé en poste y est encore affecté : il le reste après la clôture.' : `${affectes} employés en poste y sont encore affectés : ils le restent après la clôture.`;
+}
+
 /** La confirmation demandée avant de clôturer un chantier en cours, ou de rouvrir un chantier clôturé. */
-export function confirmationStatutChantier(chantier: Chantier): { header: string; message: string; acceptLabel: string } {
+export function confirmationStatutChantier(chantier: Chantier, affectes = 0): { header: string; message: string; acceptLabel: string } {
   return chantier.actif
     ? {
         header: 'Clôturer ce chantier',
-        message: `Clôturer le chantier ${chantier.code} ? Un fichier de paie qui le cite sera arrêté à l'import, jusqu'à ce qu'il soit rouvert.`,
+        message: [`Clôturer le chantier ${chantier.code} ?`, annonceAffectes(affectes), "Un fichier de paie qui le cite sera arrêté à l'import, jusqu'à ce qu'il soit rouvert."].filter(Boolean).join(' '),
         acceptLabel: 'Clôturer'
       }
     : {

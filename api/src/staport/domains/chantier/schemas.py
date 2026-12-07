@@ -24,6 +24,12 @@ class ChantierModificationRequete(ChantierCreationRequete):
     actif: bool
 
 
+class ChantierAffectesReponse(ModeleApi):
+    """Employés en poste affectés au chantier : annoncés avant de le clôturer."""
+
+    nombre: int
+
+
 class ChantierStatutRequete(ModeleApi):
     version: int
     actif: bool

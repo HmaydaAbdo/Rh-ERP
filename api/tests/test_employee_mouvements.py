@@ -208,3 +208,23 @@ def test_les_filtres_s_appliquent_aux_sorties_selon_le_dernier_bulletin(
     assert sorties(chantierIds=[jeu.chantiers[1]])["nombre"] == 0
     assert sorties(equipeIds=[0], nomPrenom="delta")["nombre"] == 1
     assert sorties(equipeIds=[jeu.equipe])["nombre"] == 0
+
+
+def test_les_ecrans_de_mouvements_s_ouvrent_sur_le_dernier_mois_paye(
+    plateforme: Plateforme,
+    connecter: Callable[[str, str], dict[str, Any]],
+    creer_utilisateur: Callable[..., tuple[int, str]],
+    jeu: Jeu,
+) -> None:
+    with plateforme.moteur.begin() as c:
+        dernier = c.execute(text("SELECT max(periode) FROM paie")).scalar_one()
+    nom = f"mois-{jeu.marque.lower()}"
+    _, mot_de_passe = creer_utilisateur(roles=(), username=nom)
+    sans_droit = {"Authorization": f"Bearer {connecter(nom, mot_de_passe)['accessToken']}"}
+
+    reponse = plateforme.client.get("/employees/mouvements-mois/dernier", headers=_entetes(connecter))
+    refus = plateforme.client.get("/employees/mouvements-mois/dernier", headers=sans_droit)
+
+    assert reponse.status_code == 200, reponse.text
+    assert reponse.json() == {"periode": f"{dernier // 100:04d}-{dernier % 100:02d}"}
+    assert refus.status_code == 403, refus.text

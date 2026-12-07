@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import httpx
 from httpx import AsyncClient
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +15,7 @@ from staport.domains.common.cles import texte_canonique
 from staport.domains.common.optimiste import verifier_version
 from staport.domains.common.pagination import Pagination
 from staport.domains.common.schemas import Page, creer_page
+from staport.domains.employee.models import Employee, EmployeeStatut
 
 from . import repository
 from .exceptions import (
@@ -26,6 +28,7 @@ from .exceptions import (
 from .metriques import MetriquesSynchronisation
 from .models import Chantier
 from .schemas import (
+    ChantierAffectesReponse,
     ChantierCarteReponse,
     ChantierCreationRequete,
     ChantierModificationRequete,
@@ -188,6 +191,16 @@ class ServiceChantier:
             x.actif = r.actif
             await s.flush()
             return _rep(x)
+
+    async def affectes(self, s: AsyncSession, i: int) -> ChantierAffectesReponse:
+        async with s.begin():
+            await self._obtenir(s, i)
+            nombre = await s.scalar(
+                select(func.count())
+                .select_from(Employee)
+                .where(Employee.chantier_id == i, Employee.statut == EmployeeStatut.ACTIF)
+            )
+        return ChantierAffectesReponse(nombre=nombre or 0)
 
     async def carte(self, s: AsyncSession) -> Sequence[ChantierCarteReponse]:
         async with s.begin():

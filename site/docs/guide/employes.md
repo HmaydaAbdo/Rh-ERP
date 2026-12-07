@@ -21,7 +21,8 @@ enregistrés et les périodes d'emploi.
 - Le salaire peut être saisi plus tard : la fiche est alors marquée « Salaire à compléter ».
 - La date d'embauche ne peut pas être dans le futur.
 - Il faut avoir 15 ans au moins à l'embauche. De 15 à 17 ans, une confirmation est demandée.
-- Un chantier clôturé peut être réouvert à cette occasion, si vous en avez le droit.
+- Un chantier clôturé peut être réouvert à cette occasion, si vous en avez le droit. Quand on clôture un chantier,
+  l'application annonce le nombre d'employés en poste qui y sont encore affectés.
 - Si la CIN appartient à un ancien employé, l'application vous propose de le **réembaucher** au lieu de créer un doublon.
 
 ## Corriger une fiche
@@ -86,6 +87,8 @@ Ces actions demandent les mêmes droits que sur la fiche (créer, sortie, réemb
 | **Entrants** | les personnes payées ce mois-ci et pas le mois précédent : nouvelles embauches et retours |
 | **STC / Sortie** | les départs du mois, par motif |
 | **Cycles d'emploi** | toutes les périodes d'emploi, une ligne par embauche |
+
+« Entrants » et « STC / Sortie » s'ouvrent sur le dernier mois qui a une paie.
 
 Ces écrans proposent trois vues : un tableau, des cartes et des graphiques. Les montants ne s'affichent qu'aux
 personnes autorisées à voir les salaires.

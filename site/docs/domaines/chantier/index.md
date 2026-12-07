@@ -243,6 +243,9 @@ Index : `idx_chantier_actif` (statut), `idx_chantier_source_erp`.
   (`actif = false`) ; l'API et la base gardent le booléen `actif`. Depuis la liste et depuis la fiche, **« Clôturer »** et
   **« Rouvrir »** (avec confirmation, droit `CHANTIER_WRITE`) changent le statut ; le formulaire de modification garde aussi le
   champ. Un chantier clôturé reste consultable et reste référencé par l'historique.
+  Avant une clôture (liste, fiche ou formulaire), la confirmation annonce le nombre d'employés **en poste** encore
+  affectés (décision du propriétaire, 2026-12-07) : la clôture reste permise et ils le restent. La paie et les heures
+  supplémentaires d'un chantier clôturé restent acceptées, elles décrivent du travail passé.
 - Seuls les chantiers **en cours** sont acceptés par l'import Excel des employés. L'assistant d'import de la paie signale à
   part un chantier **clôturé** que le fichier cite (« Chantiers clôturés ») et propose **« Rouvrir le chantier »**
   (`CHANTIER_READ` et `CHANTIER_WRITE`) : le chantier est rouvert puis le même fichier est réanalysé, sans le corriger.

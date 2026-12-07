@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { catchError, finalize, of } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/services/auth.service';
 import { ConfirmDialogService, NotificationService } from '../../../shared/ui/feedback/feedback.service';
@@ -39,8 +39,14 @@ export class ChantierDetailComponent {
 
   /** Clôture le chantier en cours, ou rouvre le chantier clôturé, après confirmation. */
   protected onChangerStatut(chantier: Chantier): void {
+    // Une clôture annonce les employés encore affectés ; sans réponse, la confirmation reste demandée sans le nombre.
+    const affectes$ = chantier.actif ? this.chantierService.affectes(chantier.id).pipe(catchError(() => of(0))) : of(0);
+    affectes$.subscribe((affectes) => this.confirmerStatut(chantier, affectes));
+  }
+
+  private confirmerStatut(chantier: Chantier, affectes: number): void {
     this.confirmationService.confirm({
-      ...confirmationStatutChantier(chantier),
+      ...confirmationStatutChantier(chantier, affectes),
       rejectLabel: 'Annuler',
       accept: () => {
         this.changement.set(true);

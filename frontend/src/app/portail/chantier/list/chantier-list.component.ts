@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { distinctUntilChanged, finalize, map, skip } from 'rxjs';
+import { catchError, distinctUntilChanged, finalize, map, of, skip } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/services/auth.service';
 import { CollectionTableComponent, CollectionTableConfig } from '../../../shared/ui/collection-table/collection-table.component';
@@ -110,8 +110,14 @@ export class ChantierListComponent {
 
   /** Clôture un chantier en cours, ou rouvre un chantier clôturé, après confirmation. */
   protected onChangerStatut(chantier: Chantier): void {
+    // Une clôture annonce les employés encore affectés ; sans réponse, la confirmation reste demandée sans le nombre.
+    const affectes$ = chantier.actif ? this.chantierService.affectes(chantier.id).pipe(catchError(() => of(0))) : of(0);
+    affectes$.subscribe((affectes) => this.confirmerStatut(chantier, affectes));
+  }
+
+  private confirmerStatut(chantier: Chantier, affectes: number): void {
     this.confirmationService.confirm({
-      ...confirmationStatutChantier(chantier),
+      ...confirmationStatutChantier(chantier, affectes),
       rejectLabel: 'Annuler',
       accept: () => {
         this.statutEnCoursId.set(chantier.id);

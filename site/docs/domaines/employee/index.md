@@ -244,9 +244,10 @@ Les tranches sont : âge `<25`, `25–34`, `35–44`, `45–54`, `55+`; ancienne
 | `POST /employees/search` | `EMPLOYEE_READ` | Page de fiches; critères invalides `400` |
 | `POST /employees/regroupements?dimension=CHANTIER\|EQUIPE\|FONCTION` | `EMPLOYEE_READ` | Groupes du périmètre; critères/dimension invalides `400` |
 | `POST /employees/analytique` | `EMPLOYEE_READ` | Chiffres et tranches du périmètre; critères invalides `400` |
-| `POST /employees/sorties-mois` | `EMPLOYEE_READ` | Départs du mois, regroupés par motif, avec le détail de chaque départ : date d'embauche, ancienneté au départ, fonction, chantier, équipe, situation actuelle (sorti ou revenu en poste) et dernier bulletin à la date du départ. Salaire, type de salaire, jours, montant et observation du bulletin ne sont rendus qu'avec `PAIE_READ` ; la page **STC / Sortie** du portail les affiche |
-| `POST /employees/entrants-mois` | `EMPLOYEE_READ` | Entrants du mois : payés ce mois-ci mais pas le mois civil précédent (même définition que le rapport de paie et `/paie/effectifs`). Type `NOUVELLE_EMBAUCHE` (aucun bulletin antérieur) ou `RETOUR` (déjà payé auparavant). `comparable=false` et liste vide si le mois ou le précédent n'a aucun bulletin. Mêmes filtres que les sorties, plus `types`. Montants rendus avec `PAIE_READ` seulement ; page **Entrants** du portail |
-| `POST /employees/sorties-mois/pdf`, `POST /employees/entrants-mois/pdf` | `EMPLOYEE_EXPORT` | PDF A4 paysage du périmètre filtré : chiffres du mois en tête, liste triée par ordre alphabétique du nom (sans regroupement par chantier), pied « Page n/N ». Non audité (lecture) ; montants masqués sans `PAIE_READ` |
+| `POST /employees/sorties-mois` | `SORTIE_READ` | Départs du mois, regroupés par motif, avec le détail de chaque départ : date d'embauche, ancienneté au départ, fonction, chantier, équipe, situation actuelle (sorti ou revenu en poste) et dernier bulletin à la date du départ. Salaire, type de salaire, jours, montant et observation du bulletin ne sont rendus qu'avec `EMPLOYEE_REMUNERATION_READ` ; la page **STC / Sortie** du portail les affiche |
+| `POST /employees/entrants-mois` | `ENTRANT_READ` | Entrants du mois : payés ce mois-ci mais pas le mois civil précédent (même définition que le rapport de paie et `/paie/effectifs`). Type `NOUVELLE_EMBAUCHE` (aucun bulletin antérieur) ou `RETOUR` (déjà payé auparavant). `comparable=false` et liste vide si le mois ou le précédent n'a aucun bulletin. Mêmes filtres que les sorties, plus `types`. Montants rendus avec `EMPLOYEE_REMUNERATION_READ` seulement ; page **Entrants** du portail |
+| `POST /employees/sorties-mois/pdf`, `POST /employees/entrants-mois/pdf` | `SORTIE_EXPORT`, `ENTRANT_EXPORT` | PDF A4 paysage du périmètre filtré : chiffres du mois en tête, liste triée par ordre alphabétique du nom (sans regroupement par chantier), pied « Page n/N ». Non audité (lecture) ; montants masqués sans `EMPLOYEE_REMUNERATION_READ` |
+| `GET /employees/mouvements-mois/dernier` | `SORTIE_READ`, `ENTRANT_READ` ou `EMPLOYEE_EXPORT` | Le dernier mois qui a une paie (`{"periode": null}` sans aucune paie). Les pages **Entrants**, **STC / Sortie** et le PDF « Mouvements du mois » s'ouvrent dessus quand l'adresse ne nomme pas de mois |
 | `POST /employees/mouvements-mois/pdf` | `EMPLOYEE_EXPORT` | PDF combiné des entrées et sorties du mois : cartes de synthèse (entrants, sortants, solde net, effectif payé, chantiers concernés, masses), puis un tableau de sortants et un tableau d'entrants, triés par ordre alphabétique du nom. Bouton « Mouvements du mois (PDF) » de la page Employés |
 | `DELETE /employees/{id}` | `EMPLOYEE_DELETE` | `204`; absent `404`, fiche utilisée `409` |
 | `POST /employees/import` | `EMPLOYEE_IMPORT` et les écritures de la création | Multipart `file`, paramètres `confirmerMineurs`, `reactiverChantiers`; résultat `200`, fichier ou lignes invalides `400`. Audité `EMPLOYE_IMPORT` (nom, taille et empreinte du fichier, lignes lues, fiches créées ; échec si des lignes sont rejetées) |
@@ -293,6 +294,10 @@ en cours ou à vérifier n'y entrent pas).
 | En cours | l'employé est en poste | rien |
 | Terminée | un départ l'a close | rien |
 | À vérifier | retour sans nouvelle date d'embauche, ou date et mois de sortie inconnus | corriger la date d'embauche par « Modifier » (elle doit suivre le dernier départ) |
+
+Reprise du 2026-12-07 (migration `0020_retours_sans_date`) : un retour non daté après « STC » ou « Sortie » prend pour date
+d'embauche le premier jour du premier mois repayé ; un départ « conakry » ou « sans motif » suivi d'un seul mois sans
+paie était une absence et a été retiré. Les autres cas restent « à vérifier ».
 
 Pour un départ ancien, la migration `0019_departs_dates_embauche` a écrit la date d'embauche déduite (décision du
 2026-12-07) : celle de la fiche si elle tombe dans la période, sinon le premier jour de son premier mois payé. Une date

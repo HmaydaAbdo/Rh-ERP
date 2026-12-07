@@ -1,10 +1,11 @@
 import { DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { finalize, Observable, Subscription } from 'rxjs';
+import { finalize, map, Observable, of, shareReplay, Subscription, switchMap } from 'rxjs';
 
 import { NotificationService } from '../../shared/ui/feedback/feedback.service';
 import { telechargerFichier } from '../../shared/utils/telecharger-fichier';
+import { DernierMoisService } from './dernier-mois.service';
 import { lireMouvementFiltres, moisCourant, MouvementFiltres, MouvementRequete, versParametresMouvement, versRequete } from './mouvement-filtres';
 
 /**
@@ -19,6 +20,8 @@ export abstract class EtatMouvement<R> {
   private readonly destroyRef = inject(DestroyRef);
   private readonly notifications = inject(NotificationService);
   private requete: Subscription | null = null;
+  /** Demandé au plus une fois, et seulement quand l'URL ne nomme pas de mois. */
+  private readonly dernierMois$ = inject(DernierMoisService).dernierMois().pipe(shareReplay(1));
 
   readonly filtres = signal<MouvementFiltres>(lireMouvementFiltres(this.route.snapshot.queryParamMap, moisCourant()));
   readonly resultat = signal<R | null>(null);
@@ -35,11 +38,19 @@ export abstract class EtatMouvement<R> {
 
   /** À appeler une fois par le constructeur de la classe fille : suit l'URL, et recharge à chaque changement de mois ou de filtre. */
   protected suivreUrl(): void {
-    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
-      const filtres = lireMouvementFiltres(params, moisCourant());
-      this.filtres.set(filtres);
-      this.charger(filtres);
-    });
+    this.route.queryParamMap
+      .pipe(
+        switchMap((params) => {
+          // Un mois nommé par l'URL s'applique tout de suite ; sinon l'écran s'ouvre sur le dernier mois payé.
+          const nomme = lireMouvementFiltres(params, '').periode;
+          return (nomme ? of(nomme) : this.dernierMois$).pipe(map((mois) => lireMouvementFiltres(params, mois)));
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((filtres) => {
+        this.filtres.set(filtres);
+        this.charger(filtres);
+      });
     this.destroyRef.onDestroy(() => this.requete?.unsubscribe());
   }
 

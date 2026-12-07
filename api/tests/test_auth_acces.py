@@ -330,6 +330,7 @@ EXIGENCES: dict[tuple[str, str], set[str]] = {
     ("POST", "/chantiers"): {"CHANTIER_WRITE"},
     ("PUT", "/chantiers/{identifiant}"): {"CHANTIER_WRITE"},
     ("PUT", "/chantiers/{identifiant}/statut"): {"CHANTIER_WRITE"},
+    ("GET", "/chantiers/{identifiant}/affectes"): {"CHANTIER_WRITE"},
     ("GET", "/chantiers/{identifiant}"): {"CHANTIER_READ"},
     ("GET", "/chantiers/carte"): {"CARTE_READ"},
     ("POST", "/chantiers/search"): {"CHANTIER_READ"},
@@ -349,6 +350,7 @@ EXIGENCES: dict[tuple[str, str], set[str]] = {
     ("POST", "/employees/analytique"): {"EMPLOYEE_READ"},
     ("POST", "/employees/regroupements"): {"EMPLOYEE_READ"},
     ("POST", "/employees/sorties-mois"): {"SORTIE_READ"},
+    ("GET", "/employees/mouvements-mois/dernier"): {"SORTIE_READ", "ENTRANT_READ", "EMPLOYEE_EXPORT"},
     ("POST", "/employees/entrants-mois"): {"ENTRANT_READ"},
     ("POST", "/employees/sorties-mois/pdf"): {"SORTIE_EXPORT"},
     ("POST", "/employees/entrants-mois/pdf"): {"ENTRANT_EXPORT"},
@@ -453,7 +455,7 @@ def _routes(p: Plateforme) -> set[tuple[str, str]]:
 
 def test_les_routes_des_domaines_sont_decouvertes_et_chacune_declare_son_acces(plateforme: Plateforme) -> None:
     declarees = PUBLIQUES | AUTHENTIFIEES | set(EXIGENCES) | set(REQUIS_CUMULATIFS)
-    assert len(declarees) == 118
+    assert len(declarees) == 120
     assert _routes(plateforme) == declarees  # une route ajoutée sans exigence déclarée fait échouer ce test
 
 

@@ -8,6 +8,7 @@ import { EntrantEtat, libelleType } from '../entrant-etat';
 import { EntrantsMois } from '../models/entrant.model';
 import { EntrantService } from '../services/entrant.service';
 import { EntrantListComponent, severiteType } from './entrant-list.component';
+import { DernierMoisService } from '../../mouvement/dernier-mois.service';
 
 const OCTOBRE: EntrantsMois = {
   periode: '2026-10',
@@ -33,6 +34,7 @@ describe('EntrantListComponent', () => {
         fournirPermissions(['ENTRANT_READ']).providers,
         EntrantEtat,
         { provide: EntrantService, useValue: service },
+        { provide: DernierMoisService, useValue: { dernierMois: () => of('2026-10') } },
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: parametres.value }, queryParamMap: parametres.asObservable() } }
       ]
     });

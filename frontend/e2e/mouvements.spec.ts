@@ -79,6 +79,18 @@ for (const domaine of DOMAINES) {
       expect(mock.calls.filter((appel) => appel === domaine.route).length).toBeLessThanOrEqual(4);
     });
 
+    test('s’ouvre sur le dernier mois payé quand l’adresse n’en nomme aucun', async ({ page }) => {
+      await mockApi(
+        page,
+        { username: 'rh', permissions: ['EMPLOYEE_READ', 'ENTRANT_READ', 'SORTIE_READ'] },
+        { [domaine.route]: () => domaine.donnees, 'GET /employees/mouvements-mois/dernier': () => ({ periode: '2026-10' }) }
+      );
+      await page.goto(`/${domaine.nom}`);
+
+      await expect(page.getByRole('gridcell', { name: 'Adam Alaoui' })).toBeVisible();
+      await expect(page.getByRole('button', { name: /Choisir le mois : octobre 2026/ })).toBeVisible();
+    });
+
     test('exporte le PDF seulement avec le droit d’export', async ({ page }) => {
       await mockApi(page, { username: 'lecteur', permissions: ['EMPLOYEE_READ', 'ENTRANT_READ', 'SORTIE_READ'] }, { [domaine.route]: () => domaine.donnees });
       await page.goto(`/${domaine.nom}/cartes`);

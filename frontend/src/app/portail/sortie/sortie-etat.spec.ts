@@ -7,6 +7,7 @@ import { NotificationService } from '../../shared/ui/feedback/feedback.service';
 import { SortieEtat } from './sortie-etat';
 import { SortiesMois } from './models/sortie.model';
 import { SortieService } from './services/sortie.service';
+import { DernierMoisService } from '../mouvement/dernier-mois.service';
 
 const OCTOBRE: SortiesMois = {
   periode: '2026-10',
@@ -29,6 +30,7 @@ describe('SortieEtat', () => {
         provideRouter([]),
         SortieEtat,
         { provide: SortieService, useValue: service },
+        { provide: DernierMoisService, useValue: { dernierMois: () => of('2026-10') } },
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: parametres.value }, queryParamMap: parametres.asObservable() } }
       ]
     });
@@ -45,6 +47,13 @@ describe('SortieEtat', () => {
     creer({ periode: '2026-09', nom: 'ali', valeurs: 'STC' });
 
     expect(service.sortiesDuMois).toHaveBeenCalledWith(expect.objectContaining({ periode: '2026-09', nomPrenom: 'ali', motifs: ['STC'] }));
+  });
+
+  it('s’ouvre sur le dernier mois payé quand l’URL n’en nomme aucun', () => {
+    const etat = creer();
+
+    expect(service.sortiesDuMois).toHaveBeenCalledWith(expect.objectContaining({ periode: '2026-10' }));
+    expect(etat.filtres().periode).toBe('2026-10');
   });
 
   it('recharge quand l’URL change', () => {

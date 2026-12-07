@@ -336,6 +336,12 @@ class EmployeeMouvementsRecherche(EmployeeAffectationRecherche):
     periode: PeriodePaie
 
 
+class EmployeeDernierMoisReponse(ModeleApi):
+    """Le mois sur lequel les écrans de mouvements s'ouvrent : le dernier qui a une paie, `None` sans aucune paie."""
+
+    periode: PeriodePaie | None
+
+
 class EmployeeSortiesRecherche(EmployeeMouvementsRecherche):
     motifs: Annotated[list[str] | None, Field(max_length=50)] = None
 

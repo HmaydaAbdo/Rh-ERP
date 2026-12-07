@@ -7,6 +7,7 @@ import { ButtonComponent } from '../../../shared/ui/button/button.directive';
 import { DialogComponent } from '../../../shared/ui/dialog/dialog.component';
 import { MonthPickerComponent } from '../../../shared/ui/month-picker/month-picker.component';
 import { telechargerFichier } from '../../../shared/utils/telecharger-fichier';
+import { DernierMoisService } from '../../mouvement/dernier-mois.service';
 import { moisCourant, versRequete } from '../../mouvement/mouvement-filtres';
 import { AUCUN_FILTRE, EmployeeFiltres } from '../filtres/employee-filtres';
 import { EmployeeImportWizardComponent } from '../import/employee-import-wizard.component';
@@ -33,6 +34,7 @@ export class EmployeeActionsComponent {
 
   private readonly employeeService = inject(EmployeeService);
   private readonly messageService = inject(NotificationService);
+  private readonly dernierMois = inject(DernierMoisService);
 
   // Chaque action suit sa permission et les groupes qu'elle écrit (`EmployeeDroits`) : sans la Rémunération, créer et
   // importer restent possibles, les fiches naissent « Salaire à compléter ».
@@ -50,6 +52,7 @@ export class EmployeeActionsComponent {
 
   protected ouvrirMouvements(): void {
     this.dialogueMouvements.set(true);
+    this.dernierMois.dernierMois().subscribe((mois) => this.moisMouvements.set(mois));
   }
 
   /** Télécharge le PDF des entrées et sorties du mois choisi, pour les filtres de la page (le statut ne filtre pas ici). */

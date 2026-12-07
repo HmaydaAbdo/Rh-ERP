@@ -9,6 +9,7 @@ from staport.platform.base_de_donnees import session_requete
 
 from .repository import TRIS_PUBLICS
 from .schemas import (
+    ChantierAffectesReponse,
     ChantierCreationRequete,
     ChantierModificationRequete,
     ChantierRecherche,
@@ -37,6 +38,11 @@ async def modifier(
     identifiant: int, corps: ChantierModificationRequete, session: Session, contexte: Contexte
 ) -> ChantierReponse:
     return await contexte.chantiers.modifier(session, identifiant, corps)
+
+
+@chantiers.get("/{identifiant}/affectes", dependencies=[Depends(exiger("CHANTIER_WRITE"))])
+async def affectes(identifiant: int, session: Session, contexte: Contexte) -> ChantierAffectesReponse:
+    return await contexte.chantiers.affectes(session, identifiant)
 
 
 @chantiers.put("/{identifiant}/statut", dependencies=[Depends(exiger("CHANTIER_WRITE"))])

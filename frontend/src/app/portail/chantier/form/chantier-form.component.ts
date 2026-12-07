@@ -1,15 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { form, FormField, FormRoot, maxLength, required, hidden, pattern, validate } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { catchError, firstValueFrom, of } from 'rxjs';
 
-import { NotificationService } from '../../../shared/ui/feedback/feedback.service';
+import { ConfirmDialogService, NotificationService } from '../../../shared/ui/feedback/feedback.service';
 import { focaliserPremiereErreur } from '../../../shared/forms/focus-first-error';
 import { attendreEnregistrement } from '../../../shared/forms/soumission';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
 import { FieldErrorComponent } from '../../../shared/ui/field-error/field-error.component';
 import { IconComponent } from '../../../shared/ui/icon/icon.component';
 import { SelectComponent } from '../../../shared/ui/select/select.component';
-import { STATUT_CHANTIER_OPTIONS } from '../models/chantier-statut';
+import { annonceAffectes, STATUT_CHANTIER_OPTIONS } from '../models/chantier-statut';
 import { ChantierService } from '../services/chantier.service';
 import { NatureChantier, NATURE_CHANTIER_OPTIONS } from '../models/chantier.model';
 
@@ -25,6 +26,8 @@ export class ChantierFormComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly messageService = inject(NotificationService);
+  private readonly confirmationService = inject(ConfirmDialogService);
+  private etaitActif = false;
 
   protected readonly actifOptions = STATUT_CHANTIER_OPTIONS;
   protected readonly natureOptions = NATURE_CHANTIER_OPTIONS;
@@ -69,6 +72,7 @@ export class ChantierFormComponent {
       this.chantierId.set(id);
       this.chantierService.getById(id).subscribe((chantier) => {
         this.version.set(chantier.version);
+        this.etaitActif = chantier.actif;
         this.modele.set({ code: chantier.code, designation: chantier.designation, nom: chantier.nom ?? '', actif: chantier.actif,
           nature: chantier.nature ?? '', afficherSurCarte: chantier.afficherSurCarte,
           modeLocalisation: chantier.localisation ? 'LIEN' : 'COORDONNEES', localisation: chantier.localisation ?? '',
@@ -86,6 +90,9 @@ export class ChantierFormComponent {
       latitude: saisie.modeLocalisation === 'COORDONNEES' && saisie.latitude !== '' ? Number(saisie.latitude) : null,
       longitude: saisie.modeLocalisation === 'COORDONNEES' && saisie.longitude !== '' ? Number(saisie.longitude) : null };
     const id = this.chantierId();
+    if (id !== null && this.etaitActif && !saisie.actif && !(await this.confirmerCloture(id, saisie.code))) {
+      return;
+    }
 
     const chantier = await attendreEnregistrement(
       id !== null ? this.chantierService.update(id, { ...dto, actif: saisie.actif, version: this.version()! }) : this.chantierService.create(dto)
@@ -100,5 +107,23 @@ export class ChantierFormComponent {
     });
     this.form().reset();
     this.router.navigate(['/chantiers', chantier.id]);
+  }
+
+  /** Clôturer par le formulaire demande la même confirmation que le bouton, quand des employés y sont encore affectés. */
+  private async confirmerCloture(id: number, code: string): Promise<boolean> {
+    const affectes = await firstValueFrom(this.chantierService.affectes(id).pipe(catchError(() => of(0))));
+    if (affectes <= 0) {
+      return true;
+    }
+    return new Promise((resoudre) =>
+      this.confirmationService.confirm({
+        header: 'Clôturer ce chantier',
+        message: `Clôturer le chantier ${code} ? ${annonceAffectes(affectes)}`,
+        acceptLabel: 'Clôturer',
+        rejectLabel: 'Annuler',
+        accept: () => resoudre(true),
+        reject: () => resoudre(false)
+      })
+    );
   }
 }

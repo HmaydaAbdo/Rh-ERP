@@ -20,7 +20,7 @@ const TOUTES = ['CHANTIER_READ', 'CHANTIER_WRITE', 'CHANTIER_DELETE'];
 
 describe('ChantierListComponent', () => {
   let fixture: ComponentFixture<ChantierListComponent>;
-  let service: { search: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn>; changerStatut: ReturnType<typeof vi.fn> };
+  let service: { search: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn>; changerStatut: ReturnType<typeof vi.fn>; affectes: ReturnType<typeof vi.fn> };
   let navigation: ReturnType<typeof vi.spyOn>;
   const racine = () => fixture.nativeElement as HTMLElement;
   const bouton = (nom: string) => racine().querySelector(`button[aria-label="${nom}"]`) as HTMLButtonElement | null;
@@ -29,7 +29,8 @@ describe('ChantierListComponent', () => {
     service = {
       search: vi.fn().mockReturnValue(of(page(CHANTIERS))),
       delete: vi.fn().mockReturnValue(of(undefined)),
-      changerStatut: vi.fn().mockImplementation((c: Chantier, actif: boolean) => of({ ...c, actif }))
+      changerStatut: vi.fn().mockImplementation((c: Chantier, actif: boolean) => of({ ...c, actif })),
+      affectes: vi.fn().mockReturnValue(of(0))
     };
     TestBed.configureTestingModule({ providers: [provideRouter([]), fournirPermissions(permissions).providers, { provide: ChantierService, useValue: service }] });
     navigation = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

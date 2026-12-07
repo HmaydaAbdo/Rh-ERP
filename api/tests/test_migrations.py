@@ -55,7 +55,7 @@ def test_la_base_construit_le_schema_et_les_donnees_de_reference(creer_base: Cal
     moteur = create_engine(url)
     with moteur.connect() as c:
         version = c.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert version == "0019_departs_dates_embauche"
+        assert version == "0020_retours_sans_date"
         tables = set(c.execute(text("SELECT tablename FROM pg_tables WHERE schemaname='public'")).scalars())
         assert {"employe", "paie", "heures_supp", "audit_journal", "permission", "role"} <= tables
         titulaires = c.execute(
@@ -116,8 +116,7 @@ def test_deploiement_sur_base_neuve_et_relance_sont_idempotents(
     moteur = create_engine(url)
     with moteur.connect() as connexion:
         assert (
-            connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0019_departs_dates_embauche"
+            connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0020_retours_sans_date"
         )
         assert connexion.execute(text("SELECT count(*) FROM role")).scalar_one() > 0
         assert connexion.execute(
@@ -200,8 +199,7 @@ def test_une_base_de_production_restauree_monte_a_la_derniere_revision_et_perd_l
     moteur = create_engine(url)
     with moteur.connect() as connexion:
         assert (
-            connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0019_departs_dates_embauche"
+            connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0020_retours_sans_date"
         )
         assert connexion.execute(text("SELECT to_regclass('public.flyway_schema_history')")).scalar_one() is None
         # Les rôles existants sont conservés ; seul CHARGE_RH (révision 0010) s'ajoute.
@@ -749,4 +747,68 @@ def test_la_revision_0019_date_les_anciens_departs_et_ouvre_les_droits_des_cycle
         nombres = dict(droits)
         assert nombres["CYCLE_READ"] == nombres["SORTIE_READ"] > 0
         assert nombres["CYCLE_EXPORT"] == nombres["SORTIE_EXPORT"] > 0
+    moteur.dispose()
+
+
+def test_la_revision_0020_date_les_retours_et_retire_les_departs_qui_n_etaient_qu_une_absence(
+    creer_base: Callable[[str], str],
+) -> None:
+    url = creer_base("retours_sans_date")
+    command.upgrade(_config(url), "0019_departs_dates_embauche")
+    moteur = create_engine(url)
+    with moteur.begin() as c:
+        fonction = c.execute(text("INSERT INTO fonction (libelle) VALUES ('MACON') RETURNING id")).scalar_one()
+        chantier = c.execute(text("INSERT INTO chantier (code) VALUES ('C001') RETURNING id")).scalar_one()
+        identifiants: dict[str, int] = {}
+        # CIN : (motif du départ de 2026-08, premier mois repayé)
+        for cin, motif, reprise in (
+            ("RETOUR1", "STC", 202610),
+            ("RETOUR2", "Sortie", 202609),
+            ("ABSENT1", "sans motif", 202609),
+            ("LONGUE1", "conakry", 202611),
+            ("AUTRE01", "Démission", 202609),
+            ("PARTI01", "STC", None),
+        ):
+            employe = c.execute(
+                text(
+                    "INSERT INTO employe (nom_prenom, cin, date_naissance, date_embauche, fonction_id, chantier_id, "
+                    "statut) VALUES (:cin, :cin, '1990-01-01', '2024-01-15', :f, :c, 'ACTIF') RETURNING id"
+                ),
+                {"cin": cin, "f": fonction, "c": chantier},
+            ).scalar_one()
+            identifiants[cin] = employe
+            c.execute(
+                text("INSERT INTO employe_sortie (employee_id, periode, motif) VALUES (:e, 202608, :m)"),
+                {"e": employe, "m": motif},
+            )
+            if reprise is not None:
+                c.execute(
+                    text(
+                        "INSERT INTO paie (employee_id, periode, fonction_id, chantier_id, nombre_jours_travailles, "
+                        "salaire_mensuel, salaire_total) VALUES (:e, :p, :f, :c, 26, 120, 120)"
+                    ),
+                    {"e": employe, "p": reprise, "f": fonction, "c": chantier},
+                )
+
+    command.upgrade(_config(url), "head")
+
+    with moteur.connect() as c:
+        dates = dict(c.execute(text("SELECT cin, date_embauche FROM employe")).all())
+        assert dates["RETOUR1"] == date(2026, 10, 1)
+        assert dates["RETOUR2"] == date(2026, 9, 1)
+        # Absence, longue absence, autre motif, jamais repayé : la fiche ne bouge pas.
+        assert {dates[cin] for cin in ("ABSENT1", "LONGUE1", "AUTRE01", "PARTI01")} == {date(2024, 1, 15)}
+        restants = set(c.execute(text("SELECT employee_id FROM employe_sortie")).scalars())
+        assert restants == set(identifiants.values()) - {identifiants["ABSENT1"]}
+        assert c.execute(text("SELECT count(*) FROM employe_aud WHERE revtype = 1")).scalar_one() == 2
+        assert c.execute(text("SELECT count(*) FROM employe_sortie_aud WHERE revtype = 2")).scalar_one() == 1
+        journal = dict(
+            c.execute(
+                text(
+                    "SELECT action, nombre_elements FROM audit_journal "
+                    "WHERE perimetre ->> 'migration' = '0020_retours_sans_date'"
+                )
+            ).all()
+        )
+        assert journal == {"EMPLOYE_MODIFICATION": 2, "EMPLOYE_SORTIE_SUPPRESSION": 1}
     moteur.dispose()

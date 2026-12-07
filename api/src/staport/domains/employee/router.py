@@ -23,6 +23,7 @@ from .schemas import (
     EmployeeCreationRequete,
     EmployeeCycleReponse,
     EmployeeCyclesRecherche,
+    EmployeeDernierMoisReponse,
     EmployeeEntrantsMoisReponse,
     EmployeeEntrantsRecherche,
     EmployeeImportAnalyse,
@@ -179,6 +180,14 @@ async def regroupements(
     corps: EmployeeRecherche | None = None,
 ) -> list[EmployeeRegroupementReponse]:
     return await contexte.employees.regrouper(session, corps, dimension, droits)
+
+
+@employees.get(
+    "/mouvements-mois/dernier",
+    dependencies=[Depends(exiger(Mouvements.SORTIES_CONSULTER, Mouvements.ENTRANTS_CONSULTER, Action.EXPORTER))],
+)
+async def dernier_mois_mouvements(session: Session, contexte: Contexte) -> EmployeeDernierMoisReponse:
+    return EmployeeDernierMoisReponse(periode=await contexte.paies.derniere_periode(session))
 
 
 @employees.post("/sorties-mois", dependencies=[Depends(exiger(Mouvements.SORTIES_CONSULTER))])

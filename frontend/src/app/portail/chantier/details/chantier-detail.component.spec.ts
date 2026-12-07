@@ -12,7 +12,7 @@ import { ChantierDetailComponent } from './chantier-detail.component';
 const CHANTIER: Chantier = { id: 3, version: 0, code: 'C196', designation: 'Autoroute Marrakech', nom: null, nature: null, localisation: null, latitude: null, longitude: null, afficherSurCarte: false, sourceErp: false, actif: true };
 
 describe('ChantierDetailComponent', () => {
-  const service = { getById: vi.fn(), changerStatut: vi.fn() };
+  const service = { getById: vi.fn(), changerStatut: vi.fn(), affectes: vi.fn().mockReturnValue(of(0)) };
   let fixture: ComponentFixture<ChantierDetailComponent>;
 
   function afficher(permissions: string[], chantier: Chantier = CHANTIER) {

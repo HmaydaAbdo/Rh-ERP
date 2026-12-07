@@ -8,6 +8,7 @@ import { SortiesMois } from '../models/sortie.model';
 import { SortieService } from '../services/sortie.service';
 import { SortieEtat } from '../sortie-etat';
 import { formaterAnciennete, libelleMotif, severiteMotif, SortieListComponent } from './sortie-list.component';
+import { DernierMoisService } from '../../mouvement/dernier-mois.service';
 
 const OCTOBRE: SortiesMois = {
   periode: '2026-10',
@@ -32,6 +33,7 @@ describe('SortieListComponent', () => {
         SortieEtat,
         fournirPermissions(permissions).providers,
         { provide: SortieService, useValue: service },
+        { provide: DernierMoisService, useValue: { dernierMois: () => of('2026-10') } },
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: parametres.value }, queryParamMap: parametres.asObservable() } }
       ]
     });
