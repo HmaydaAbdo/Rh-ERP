@@ -11,8 +11,8 @@ sidebar_position: 14
 | Équipes | `POST /equipes/import` | `EQUIPE_IMPORT` | [equipe/README.md](equipe/index.md) |
 | Fonctions | `POST /functions/import` | `FUNCTION_IMPORT` | [function/README.md](function/index.md) |
 | Employés | `POST /employees/import` | `EMPLOYEE_IMPORT` | [employee/README.md](employee/index.md) |
-| Paie | assistant : `POST /paie/import/analyse`, `/paie/import/corrections`, `/paie/import` (`?periode=aaaa-MM`) | `PAIE_IMPORT` (+ `PAIE_READ` ; corrections : + `EMPLOYEE_UPDATE`) | [paie/README.md](paie/index.md), « Import Excel (assistant) » |
-| Heures supplémentaires | assistant par mois et chantier : `/heures-supp/import/*` | `HEURES_SUP_IMPORT` + `PAIE_READ` ; corrections : + `EMPLOYEE_UPDATE` | Classeur `Nom`, `Prenom`, `CIN`, `Funct`, `HS`; lignes HS=0 conservées et comptées; valeur HS vide bloquante; jamais de remplacement. [README](heures-supp/index.md) |
+| Paie | assistant : `POST /paie/import/analyse`, `/paie/import/corrections`, `/paie/import` (`?periode=aaaa-MM`) | `PAIE_IMPORT` (+ `PAIE_READ` ; corrections : + droits d'Employés) | [paie/README.md](paie/index.md), « Import Excel (assistant) » |
+| Heures supplémentaires | assistant par mois et chantier : `/heures-supp/import/*` | `HEURES_SUP_IMPORT` + `PAIE_READ` ; corrections : + droits d'Employés | Classeur `Nom`, `Prenom`, `CIN`, `Funct`, `HS`; lignes HS=0 conservées et comptées; valeur HS vide bloquante; jamais de remplacement. [README](heures-supp/index.md) |
 
 Il n'existe pas d'import pour les chantiers (alimentés par la [synchronisation ERP](chantier/index.md)).
 
@@ -36,7 +36,8 @@ Pour **ré-importer un mois de paie**, supprimer d'abord les bulletins concerné
 
 **Exception — la Paie et les fiches employés** (décision du 2026-10-18, ADR 0010) : l'import de la paie ne crée ni ne
 modifie un bulletin existant, mais son assistant **met à jour les fiches employés** que l'utilisateur choisit d'aligner
-sur le fichier (et crée les CIN inconnus). Ces écritures sont des choix explicites de l'utilisateur, faites avant l'import.
+sur le fichier (et crée les CIN inconnus). Ces écritures sont des choix explicites de l'utilisateur, faites avant l'import, avec les règles
+d'embauche et les droits d'Employés (KAN-335).
 
 **Évolution validée pour la migration Python** : nom, fonction, chantier et équipe renseignée sont alignés
 automatiquement lors de la création des bulletins. Une équipe vide sur le bulletin ne supprime pas

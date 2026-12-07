@@ -333,7 +333,7 @@ export interface PaieImportControlePeriode {
 /** Corrections des fiches depuis l'assistant (POST /paie/import/corrections). */
 export interface PaieImportCorrections {
   aligner: { employeId: number }[];
-  creer: { numeroLigne: number; dateNaissance: string; dateEmbauche: string }[];
+  creer: { numeroLigne: number; dateNaissance: string; dateEmbauche: string; confirmerMineur?: boolean }[];
 }
 
 /** Bilan d'un import réussi (POST /paie/import). */

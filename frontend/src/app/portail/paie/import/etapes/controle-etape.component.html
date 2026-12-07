@@ -14,7 +14,7 @@
           <p>Les {{ analyse.totalLignes }} ligne(s) concordent avec les fiches des employés. Passez aux départs.</p>
         </div>
       </div>
-    } @else if (!store.peutCorriger()) {
+    } @else if (!store.peutCorriger() && !store.peutCreer()) {
       <p class="app-wizard__consigne">Vous ne pouvez pas modifier les fiches des employés : corrigez le fichier, puis réimportez-le.</p>
     }
 
@@ -193,13 +193,24 @@
             <span>CIN {{ inconnu.cin }} · ligne {{ inconnu.numeroLigne }}</span>
             <span>{{ inconnu.fonction }} · {{ inconnu.chantier }}@if (inconnu.equipe) { · {{ inconnu.equipe }} } · {{ inconnu.salaire | number: '1.0-0' }} DH</span>
           </div>
-          @if (store.peutCorriger()) {
+          @if (store.peutCreer()) {
             <div class="app-cas__champs">
               <label class="app-controle__champ"><span>Date de naissance</span>
               <stp-date-input [ariaLabel]="'Date de naissance de ' + (inconnu.nomPrenom ?? inconnu.cin)" [value]="store.creations()[inconnu.numeroLigne]?.dateNaissance ?? null" (valueChange)="store.saisirCreation(inconnu.numeroLigne, { dateNaissance: $event })" /></label>
               <label class="app-controle__champ"><span>Date d’embauche</span>
               <stp-date-input [ariaLabel]="'Date d’embauche de ' + (inconnu.nomPrenom ?? inconnu.cin)" [value]="store.creations()[inconnu.numeroLigne]?.dateEmbauche ?? null" (valueChange)="store.saisirCreation(inconnu.numeroLigne, { dateEmbauche: $event })" /></label>
             </div>
+            @if (store.refusCreation(inconnu.numeroLigne); as refus) {
+              <stp-message severity="error" [text]="refus" />
+            }
+            @if (store.estMineur(inconnu.numeroLigne)) {
+              <label class="app-check">
+                <input type="checkbox" class="stp-checkbox" [checked]="store.creations()[inconnu.numeroLigne]?.confirmerMineur ?? false" (change)="store.saisirCreation(inconnu.numeroLigne, { confirmerMineur: !store.creations()[inconnu.numeroLigne]?.confirmerMineur })" />
+                <span>Je confirme l’embauche d’un mineur</span>
+              </label>
+            }
+          } @else {
+            <p class="app-wizard__consigne">Vous ne pouvez pas créer d’employé : corrigez le CIN dans le fichier, ou demandez la création de la fiche.</p>
           }
         </article>
         <div class="app-cas__actions">
@@ -207,11 +218,11 @@
             <button stp-button variant="text" icon="arrow-left" type="button" (click)="store.reculer()">Précédent</button>
             <button stp-button variant="secondary" icon="chevrons-right" type="button" (click)="store.passer()">Passer</button>
           }
-          @if (store.peutCorriger()) {
+          @if (store.peutCreer()) {
             <button stp-button icon="user-plus" type="button" [disabled]="!store.creationComplete(inconnu.numeroLigne) || store.occupe()" (click)="store.creer(inconnu.numeroLigne)">Créer et passer au suivant</button>
           }
         </div>
-        @if (store.peutCorriger() && analyse.cinInconnus.length > 1) {
+        @if (store.peutCreer() && analyse.cinInconnus.length > 1) {
           <div class="app-cas__gain">
             <span>Gagner du temps : la date d'embauche et le type de salaire sont souvent les mêmes.</span>
             <button stp-button variant="secondary" type="button" [disabled]="!store.creations()[inconnu.numeroLigne]?.dateEmbauche" (click)="store.propagerCreation(inconnu.numeroLigne)">Recopier sur les {{ analyse.cinInconnus.length - 1 }} autres</button>

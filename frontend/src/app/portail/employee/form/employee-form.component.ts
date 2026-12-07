@@ -24,6 +24,7 @@ import { Employee, EmployeeSearchCriteria, Civilite, CIVILITE_OPTIONS, EmployeeC
 import { STATUT_EMPLOYE_OPTIONS } from '../models/employee-statut';
 import { EmployeeReembaucheComponent } from '../reembauche/employee-reembauche.component';
 import { EmployeeService } from '../services/employee.service';
+import { AGE_MAJORITE, AGE_MINIMUM, ageALEmbauche } from '../models/age-embauche';
 
 const TYPE_SALAIRE_OPTIONS: { label: string; value: TypeSalaire }[] = [
   { label: 'Mensuel', value: 'MENSUEL' },
@@ -32,17 +33,6 @@ const TYPE_SALAIRE_OPTIONS: { label: string; value: TypeSalaire }[] = [
 
 /** Même règle que l'API (`type_pour`) : jusqu'à 500 DH journalier, au-delà mensuel. */
 const SEUIL_JOURNALIER = 500;
-
-/** Mêmes bornes que l'API : refus sous 15 ans, confirmation sous 18 ans, à la date d'embauche. */
-const AGE_MINIMUM = 15;
-const AGE_MAJORITE = 18;
-
-function ageALEmbauche(naissance: Date, embauche: Date): number {
-  const anniversairePasse =
-    embauche.getMonth() > naissance.getMonth() ||
-    (embauche.getMonth() === naissance.getMonth() && embauche.getDate() >= naissance.getDate());
-  return embauche.getFullYear() - naissance.getFullYear() - (anniversairePasse ? 0 : 1);
-}
 
 /** Même forme canonique que l'API : majuscules, sans aucun espace. */
 function cinCanonique(cin: string): string {

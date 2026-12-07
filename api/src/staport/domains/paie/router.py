@@ -10,6 +10,7 @@ from staport.domains.auth.dependencies import Authentifie, Contexte, exiger
 from staport.domains.auth.securite import JetonInvalide
 from staport.domains.common.pagination import Pagination, pagination
 from staport.domains.common.schemas import Page
+from staport.domains.employee.droits import DroitsEmploye
 from staport.platform.base_de_donnees import session_requete
 
 from .exceptions import ReferenceExportRefusee
@@ -251,7 +252,7 @@ async def importer(
 
 @paies.post(
     "/import/corrections",
-    dependencies=[Depends(exiger("PAIE_IMPORT")), Depends(exiger("PAIE_READ")), Depends(exiger("EMPLOYEE_UPDATE"))],
+    dependencies=[Depends(exiger("PAIE_IMPORT")), Depends(exiger("PAIE_READ"))],
 )
 async def corriger_import(
     periode: PeriodeImport,
@@ -266,7 +267,12 @@ async def corriger_import(
     except ValidationError as erreur:
         raise RequestValidationError(erreur.errors()) from erreur
     return await contexte.import_paie.corriger_et_reanalyser(
-        session, await file.read(), periode, corps, **_droits_referentiels(acces)
+        session,
+        await file.read(),
+        periode,
+        corps,
+        DroitsEmploye.de(acces.permissions | acces.roles),
+        **_droits_referentiels(acces),
     )
 
 

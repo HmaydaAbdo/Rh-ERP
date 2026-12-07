@@ -4,10 +4,11 @@ import { Observable, finalize, switchMap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/services/auth.service';
 import { ChantierService } from '../../chantier/services/chantier.service';
-import { PaieImportAnalyse, PaieImportEcart, PaieImportResult } from '../models/paie.model';
+import { PaieImportAnalyse, PaieImportCorrections, PaieImportEcart, PaieImportResult } from '../models/paie.model';
 import { libellePeriode, moisCivilPrecedent } from '../paie-format';
 import { SousCategorie, sousCategoriesEcarts } from './paie-import-categories';
 import { PaieService } from '../services/paie.service';
+import { AGE_MAJORITE, ageALEmbauche, refusEmbauche } from '../../employee/models/age-embauche';
 
 export type EtapeImport = 'fichier' | 'controle' | 'departs' | 'retours' | 'recap';
 export type EtatImport = 'saisie' | 'import' | 'termine';
@@ -66,6 +67,8 @@ function depuisIso(iso: string): Date {
 export interface CreationSaisie {
   dateNaissance: Date | null;
   dateEmbauche: Date | null;
+  /** Confirmation explicite d'un mineur de 15 à 17 ans, exigée aussi par le serveur. */
+  confirmerMineur?: boolean;
 }
 
 /** Choix de l'utilisateur pour un départ proposé : le confirmer (coché) et son motif. */
@@ -106,6 +109,8 @@ export class PaieImportStore {
 
   /** Corriger les fiches depuis l'assistant demande en plus le droit d'écrire les employés. */
   readonly peutCorriger = computed(() => this.authService.hasPermission('EMPLOYEE_UPDATE'));
+  /** Créer la fiche d'un CIN inconnu demande le droit de créer un employé, avec les règles d'embauche. */
+  readonly peutCreer = computed(() => this.authService.hasPermission('EMPLOYEE_CREATE'));
   /** Rouvrir un chantier clôturé demande le droit de lire et d'écrire les chantiers (domaine Chantier). */
   readonly peutRouvrir = computed(() => this.authService.hasPermission('CHANTIER_READ') && this.authService.hasPermission('CHANTIER_WRITE'));
 
@@ -376,15 +381,7 @@ export class PaieImportStore {
   );
 
   creerCompletes(): void {
-    const creer = this.embauchesCompletes().flatMap((inconnu) => {
-      const saisie = this.creations()[inconnu.numeroLigne];
-      if (!saisie?.dateNaissance || !saisie.dateEmbauche) return [];
-      return [{
-        numeroLigne: inconnu.numeroLigne,
-        dateNaissance: dateIso(saisie.dateNaissance),
-        dateEmbauche: dateIso(saisie.dateEmbauche)
-      }];
-    });
+    const creer = this.embauchesCompletes().flatMap((inconnu) => this.creationDe(inconnu.numeroLigne));
     if (creer.length > 0) this.corriger({ aligner: [], creer });
   }
 
@@ -423,20 +420,38 @@ export class PaieImportStore {
     }));
   }
 
+  /** Ce qui empêche l'embauche aux dates saisies, ou `null` (aussi tant que les deux dates manquent). */
+  refusCreation(numeroLigne: number): string | null {
+    const saisie = this.creations()[numeroLigne];
+    return saisie?.dateNaissance && saisie.dateEmbauche ? refusEmbauche(saisie.dateNaissance, saisie.dateEmbauche) : null;
+  }
+
+  estMineur(numeroLigne: number): boolean {
+    const saisie = this.creations()[numeroLigne];
+    if (!saisie?.dateNaissance || !saisie.dateEmbauche || this.refusCreation(numeroLigne)) return false;
+    return ageALEmbauche(saisie.dateNaissance, saisie.dateEmbauche) < AGE_MAJORITE;
+  }
+
   creationComplete(numeroLigne: number): boolean {
     const saisie = this.creations()[numeroLigne];
-    return !!saisie?.dateNaissance && !!saisie.dateEmbauche;
+    if (!saisie?.dateNaissance || !saisie.dateEmbauche || this.refusCreation(numeroLigne)) return false;
+    return !this.estMineur(numeroLigne) || !!saisie.confirmerMineur;
   }
 
   creer(numeroLigne: number): void {
+    const creer = this.creationDe(numeroLigne);
+    if (creer.length > 0) this.corriger({ aligner: [], creer });
+  }
+
+  private creationDe(numeroLigne: number): PaieImportCorrections['creer'] {
     const saisie = this.creations()[numeroLigne];
-    if (!saisie?.dateNaissance || !saisie.dateEmbauche) {
-      return;
-    }
-    this.corriger({
-      aligner: [],
-      creer: [{ numeroLigne, dateNaissance: dateIso(saisie.dateNaissance), dateEmbauche: dateIso(saisie.dateEmbauche) }]
-    });
+    if (!saisie?.dateNaissance || !saisie.dateEmbauche || !this.creationComplete(numeroLigne)) return [];
+    return [{
+      numeroLigne,
+      dateNaissance: dateIso(saisie.dateNaissance),
+      dateEmbauche: dateIso(saisie.dateEmbauche),
+      ...(this.estMineur(numeroLigne) ? { confirmerMineur: true } : {})
+    }];
   }
 
   /** Rouvre un chantier clôturé que le fichier cite, puis réanalyse le fichier (inchangé). */

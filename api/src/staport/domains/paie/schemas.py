@@ -4,9 +4,10 @@ from datetime import date
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from staport.domains.common.schemas import ModeleApi, Montant, Nombre, Page
+from staport.domains.employee.schemas import verifier_embauche
 
 from .periode import PeriodePaie
 
@@ -570,6 +571,12 @@ class PaieImportCreationCorrection(ModeleApi):
     numero_ligne: int
     date_naissance: date
     date_embauche: date
+    confirmer_mineur: bool = False
+
+    @model_validator(mode="after")
+    def embauche(self):
+        verifier_embauche(self.date_naissance, self.date_embauche)
+        return self
 
 
 class PaieImportCorrections(ModeleApi):

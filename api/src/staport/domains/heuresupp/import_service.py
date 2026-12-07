@@ -15,6 +15,8 @@ from staport.domains.chantier.models import Chantier
 from staport.domains.common.audit_contexte import Auditeur, TypeOperation
 from staport.domains.common.cles import cin_canonique
 from staport.domains.common.fichier import decrire_fichier
+from staport.domains.employee.assistants import autoriser_creation, autoriser_mise_a_jour
+from staport.domains.employee.droits import DroitsEmploye, Groupe
 from staport.domains.employee.models import Employee, TypeSalaire
 from staport.domains.function.models import Fonction
 from staport.domains.paie.models import Paie
@@ -284,6 +286,7 @@ class ServiceImportHeuresSupp:
         chantier_id: int,
         corrections: ImportCorrections,
         forfaits: ImportForfaits | None,
+        droits: DroitsEmploye,
     ) -> ImportAnalyse:
         action = self._auditeur.auditer(s, "HEURES_SUP_IMPORT_CORRECTION", TypeOperation.CREATE, "Employee")
         async with s.begin(), action as cible:
@@ -310,6 +313,7 @@ class ServiceImportHeuresSupp:
                     raise HeuresSuppInvalide("Un employé ne peut être aligné qu'une fois par correction.")
                 alignes.add(alignement.employe_id)
                 employe, ligne = ecarts[alignement.employe_id]
+                autoriser_mise_a_jour(droits, [Groupe.IDENTITE] if employe.nom_prenom != ligne.nom_prenom else [])
                 employe.nom_prenom = ligne.nom_prenom
             traitees: set[int] = set()
             for creation in corrections.creer:
@@ -326,6 +330,9 @@ class ServiceImportHeuresSupp:
                     raise HeuresSuppInvalide(
                         f"La fonction sélectionnée pour la ligne {creation.numero_ligne} n'existe plus."
                     )
+                autoriser_creation(
+                    droits, creation.date_naissance, creation.date_embauche, mineur_confirme=creation.confirmer_mineur
+                )
                 s.add(
                     Employee(
                         nom_prenom=ligne_inconnue.nom_prenom,

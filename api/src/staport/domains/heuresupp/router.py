@@ -6,9 +6,10 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from staport.domains.auth.dependencies import Contexte, exiger
+from staport.domains.auth.dependencies import Authentifie, Contexte, exiger
 from staport.domains.common.pagination import Pagination, pagination
 from staport.domains.common.schemas import Page
+from staport.domains.employee.droits import DroitsEmploye
 from staport.domains.paie.periode import PeriodePaie, lire_periode
 from staport.platform.base_de_donnees import session_requete
 
@@ -199,7 +200,6 @@ async def analyser_import(
     dependencies=[
         Depends(exiger("HEURES_SUP_IMPORT")),
         Depends(exiger("PAIE_READ")),
-        Depends(exiger("EMPLOYEE_UPDATE")),
         Depends(exiger("FUNCTION_READ")),
     ],
 )
@@ -209,6 +209,7 @@ async def corriger(
     corrections: Annotated[str, Form()],
     session: Session,
     contexte: Contexte,
+    acces: Authentifie,
     forfaits: Annotated[str | None, Form()] = None,
 ) -> ImportAnalyse:
     return await contexte.import_heures_supp.corriger(
@@ -219,6 +220,7 @@ async def corriger(
         cible.chantier_id,
         _partie(ImportCorrections, corrections) or ImportCorrections(),
         _partie(ImportForfaits, forfaits),
+        DroitsEmploye.de(acces.permissions | acces.roles),
     )
 
 

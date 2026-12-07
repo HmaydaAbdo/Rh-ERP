@@ -428,7 +428,6 @@ REQUIS_CUMULATIFS: dict[tuple[str, str], set[str]] = {
     ("POST", "/heures-supp/import/corrections"): {
         "HEURES_SUP_IMPORT",
         "PAIE_READ",
-        "EMPLOYEE_UPDATE",
         "FUNCTION_READ",
     },
     ("POST", "/heures-supp/import"): {"HEURES_SUP_IMPORT", "PAIE_READ", "EMPLOYEE_READ"},
@@ -438,7 +437,7 @@ REQUIS_CUMULATIFS: dict[tuple[str, str], set[str]] = {
     ("POST", "/paie"): {"PAIE_WRITE", "EMPLOYEE_UPDATE"},
     ("PUT", "/paie/{identifiant}"): {"PAIE_WRITE", "EMPLOYEE_UPDATE"},
     ("POST", "/paie/import/analyse"): {"PAIE_IMPORT", "PAIE_READ"},
-    ("POST", "/paie/import/corrections"): {"PAIE_IMPORT", "PAIE_READ", "EMPLOYEE_UPDATE"},
+    ("POST", "/paie/import/corrections"): {"PAIE_IMPORT", "PAIE_READ"},
 }
 
 

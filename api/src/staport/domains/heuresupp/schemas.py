@@ -4,12 +4,13 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BeforeValidator, Field
+from pydantic import BeforeValidator, Field, model_validator
 
 from staport.domains.common.cles import Cin
 from staport.domains.common.montant import arrondir_si_nombre
 from staport.domains.common.schemas import ModeleApi, Nombre
 from staport.domains.employee.models import TypeSalaire
+from staport.domains.employee.schemas import verifier_embauche
 from staport.domains.paie.periode import PeriodePaie
 
 Heures = Annotated[Decimal, BeforeValidator(arrondir_si_nombre), Field(ge=0, max_digits=8, decimal_places=0)]
@@ -120,12 +121,6 @@ class HeuresSuppAnalytique(ModeleApi):
     definitions: Definitions
 
 
-def _dans_le_passe(valeur: date) -> date:
-    if valeur >= date.today():
-        raise ValueError("La date doit être dans le passé.")
-    return valeur
-
-
 class ImportPrerequis(ModeleApi):
     periode: PeriodePaie
     chantier_id: int
@@ -204,10 +199,16 @@ class ImportAlignement(ModeleApi):
 
 class ImportCreation(ModeleApi):
     numero_ligne: int
-    date_naissance: Annotated[date, AfterValidator(_dans_le_passe)]
+    date_naissance: date
     date_embauche: date
     fonction_id: int
-    salaire: Annotated[Decimal, BeforeValidator(arrondir_si_nombre), Field(ge=0, max_digits=10, decimal_places=0)]
+    salaire: Annotated[Decimal, BeforeValidator(arrondir_si_nombre), Field(gt=0, max_digits=10, decimal_places=0)]
+    confirmer_mineur: bool = False
+
+    @model_validator(mode="after")
+    def embauche(self):
+        verifier_embauche(self.date_naissance, self.date_embauche)
+        return self
 
 
 class ImportCorrections(ModeleApi):

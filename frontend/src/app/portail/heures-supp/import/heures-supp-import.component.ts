@@ -22,6 +22,8 @@ import { HeuresSuppCreationEmploye, HeuresSuppImportAnalyse, HeuresSuppImportFor
 import { libellePeriode } from '../../paie/paie-format';
 import { PaieService } from '../../paie/services/paie.service';
 import { HeuresSuppService } from '../services/heures-supp.service';
+import { AuthService } from '../../../core/auth/services/auth.service';
+import { AGE_MAJORITE, ageALEmbauche, refusEmbauche } from '../../employee/models/age-embauche';
 
 type DonneeCreation = Omit<HeuresSuppCreationEmploye, 'numeroLigne'>;
 type BrouillonCreation = DonneeCreation;
@@ -34,6 +36,8 @@ const VIDE: BrouillonCreation = { dateNaissance: '', dateEmbauche: '', fonctionI
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class HeuresSuppImportComponent {
+  /** Créer la fiche d'un CIN inconnu demande le droit de créer un employé, avec les règles d'embauche. */
+  protected readonly peutCreer = inject(AuthService).hasPermission('EMPLOYEE_CREATE');
   protected readonly colonnesRecap: TableColumn[] = [
     { field: 'cin', header: 'CIN' },
     { field: 'nomPrenom', header: 'Employé' },
@@ -149,6 +153,14 @@ export class HeuresSuppImportComponent {
   protected saisirDate(numero: number, cle: 'dateNaissance' | 'dateEmbauche', valeur: Date | null): void {
     this.modifierCreation(numero, cle, valeur ? `${valeur.getFullYear()}-${String(valeur.getMonth() + 1).padStart(2, '0')}-${String(valeur.getDate()).padStart(2, '0')}` : '');
   }
+  protected refusCreation(numero: number): string | null {
+    const naissance = this.dateCreation(numero, 'dateNaissance'); const embauche = this.dateCreation(numero, 'dateEmbauche');
+    return naissance && embauche ? refusEmbauche(naissance, embauche) : null;
+  }
+  protected estMineur(numero: number): boolean {
+    const naissance = this.dateCreation(numero, 'dateNaissance'); const embauche = this.dateCreation(numero, 'dateEmbauche');
+    return !!naissance && !!embauche && !this.refusCreation(numero) && ageALEmbauche(naissance, embauche) < AGE_MAJORITE;
+  }
   protected choisirFichier(event: Event): void { this.fichier.set((event.target as HTMLInputElement).files?.[0] ?? null); this.analyse.set(null); }
   protected creation(numero: number): BrouillonCreation { return this.creations()[numero] ?? VIDE; }
   protected valeurSalaire(numero: number): number | null { const valeur = this.creation(numero).salaire; return Number.isFinite(valeur) ? valeur : null; }
@@ -178,7 +190,10 @@ export class HeuresSuppImportComponent {
     const forfaits = this.lireForfaits();
     for (const ligne of analyse.lignes.filter((l) => l.employeId === null)) {
       const c = this.creation(ligne.numeroLigne);
-      if (!c.dateNaissance || !c.dateEmbauche || !c.fonctionId || !Number.isFinite(c.salaire) || c.salaire < 0 ) { this.erreur.set('Complétez les dates, la fonction et le salaire de chaque nouvel employé.'); return; }
+      if (!c.dateNaissance || !c.dateEmbauche || !c.fonctionId || !Number.isFinite(c.salaire) || c.salaire <= 0) { this.erreur.set('Complétez les dates, la fonction et un salaire supérieur à 0 pour chaque nouvel employé.'); return; }
+      const refus = this.refusCreation(ligne.numeroLigne);
+      if (refus) { this.erreur.set(`Ligne ${ligne.numeroLigne} : ${refus}`); return; }
+      if (this.estMineur(ligne.numeroLigne) && !c.confirmerMineur) { this.erreur.set(`Ligne ${ligne.numeroLigne} : confirmez l’embauche du mineur.`); return; }
     }
     const creer: HeuresSuppCreationEmploye[] = analyse.lignes.filter((l) => l.employeId === null).map((l) => ({ numeroLigne: l.numeroLigne, ...this.creation(l.numeroLigne) }));
     const corrections = { aligner: this.alignements().map((employeId) => ({ employeId })), creer };

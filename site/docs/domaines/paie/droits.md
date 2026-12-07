@@ -22,7 +22,7 @@ sidebar_position: 3
 | `POST /paie/effectifs` | `PAIE_READ` (mouvements de l'Analytique des employés, affichés seulement avec cette permission) |
 | `GET /paie/employes/{id}/parcours` | `PAIE_READ` |
 | `POST /paie/import/analyse` | `PAIE_IMPORT` **et** `PAIE_READ` (l'analyse montre les salaires des fiches) |
-| `POST /paie/import/corrections` | `PAIE_IMPORT` **et** `EMPLOYEE_UPDATE` **et** `PAIE_READ` (met à jour ou crée des fiches employés) |
+| `POST /paie/import/corrections` | `PAIE_IMPORT` **et** `PAIE_READ` ; puis, selon la correction, `EMPLOYEE_CREATE` ou `EMPLOYEE_UPDATE` et l'écriture des groupes touchés |
 | `POST /paie/import` | `PAIE_IMPORT` |
 | `GET /paie/import/modele` | `PAIE_IMPORT` |
 | `GET /paie/periodes` | `PAIE_READ` |
@@ -55,7 +55,7 @@ sidebar_position: 3
 | Boutons « Nouveau bulletin » et « Modifier » (liste, détail) | `PAIE_WRITE` et `EMPLOYEE_UPDATE` — `canWrite()` |
 | Boutons « Importer » / « Modèle Excel » | `PAIE_IMPORT` et `PAIE_READ` — `canImport()` (l'assistant commence par l'analyse) |
 | Assistant d'import : « Rouvrir le chantier » (chantier clôturé cité par le fichier) | `CHANTIER_READ` **et** `CHANTIER_WRITE` — `peutRouvrir()` ; il lit puis met à jour le chantier par `GET` / `PUT /chantiers/{id}` ; sans ces droits, l'assistant invite à corriger le fichier |
-| Assistant d'import : « Mettre à jour la fiche », « Tout mettre à jour », « Créer l'employé » | `EMPLOYEE_UPDATE` — `peutCorriger()` ; sans elle, l'assistant invite à corriger le fichier |
+| Assistant d'import : « Mettre à jour la fiche », « Tout mettre à jour », « Créer l'employé » | mettre à jour : `EMPLOYEE_UPDATE` (`peutCorriger()`) ; créer : `EMPLOYEE_CREATE` (`peutCreer()`) ; sans, l'assistant invite à corriger le fichier |
 | Bouton « Exporter » (assistant d'export, Excel et PDF) | `PAIE_EXPORT` — `canExport()` ; l'assistant lit aussi `/paie/periodes`, `/paie/chantiers` et `/paie/materiel` (`PAIE_READ`) |
 | Bouton « Supprimer » (liste) | `PAIE_DELETE` — `canDelete()` |
 | Bouton de suppression en groupe sur chaque carte de la vue Cartes (mois, chantier, équipe, fonction ; pas pour « Sans équipe ») | `PAIE_PURGE` — `canPurge()` |

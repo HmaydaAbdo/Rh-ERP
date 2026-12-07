@@ -125,6 +125,7 @@ export interface HeuresSuppCreationEmploye {
   dateEmbauche: string;
   fonctionId: number;
   salaire: number;
+  confirmerMineur?: boolean;
 }
 export interface HeuresSuppImportCorrections {
   aligner: { employeId: number }[];

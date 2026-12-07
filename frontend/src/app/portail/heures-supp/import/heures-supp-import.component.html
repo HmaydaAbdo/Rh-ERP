@@ -82,7 +82,9 @@
                 </dl>
                 @if (a.erreurs.length) { <stp-message severity="error"><p>Corrigez les éléments suivants avant l’import :</p><ul>@for (message of a.erreurs; track $index) { <li>{{ message }}</li> }</ul></stp-message> }
                 @for (ligne of a.lignes; track ligne.cin) {
-                  @if (ligne.employeId === null) {
+                  @if (ligne.employeId === null && !peutCreer) {
+                    <stp-message severity="warn" [text]="'CIN ' + ligne.cin + ' sans fiche. Vous ne pouvez pas créer d’employé : corrigez le fichier, ou demandez la création de la fiche.'" />
+                  } @else if (ligne.employeId === null) {
                     <article class="app-wizard__correction">
                       <div><strong>{{ ligne.nomFichier }}</strong><span>{{ ligne.cin }}</span></div>
                       <p>Aucune fiche Employé ne correspond à ce CIN. Complétez les informations nécessaires à sa création.</p>
@@ -90,8 +92,15 @@
                         <label class="field" for="hs-naissance-{{ ligne.numeroLigne }}">Date de naissance <stp-date-input inputId="hs-naissance-{{ ligne.numeroLigne }}" [ariaLabel]="'Date de naissance de ' + ligne.cin" [value]="dateCreation(ligne.numeroLigne, 'dateNaissance')" (valueChange)="saisirDate(ligne.numeroLigne, 'dateNaissance', $event)" /></label>
                         <label class="field" for="hs-embauche-{{ ligne.numeroLigne }}">Date d’embauche <stp-date-input inputId="hs-embauche-{{ ligne.numeroLigne }}" [ariaLabel]="'Date d’embauche de ' + ligne.cin" [value]="dateCreation(ligne.numeroLigne, 'dateEmbauche')" (valueChange)="saisirDate(ligne.numeroLigne, 'dateEmbauche', $event)" /></label>
                         <label class="field" for="hs-fonction-{{ ligne.numeroLigne }}">Fonction <app-lazy-select inputId="hs-fonction-{{ ligne.numeroLigne }}" ariaLabel="Fonction du nouvel employé" placeholder="Rechercher une fonction" optionLabel="libelle" dataKey="id" [source]="fonctions" [value]="creation(ligne.numeroLigne).fonctionId || null" (valueChange)="choisirFonction(ligne.numeroLigne, $event)" /></label>
-                        <label class="field" for="hs-salaire-{{ ligne.numeroLigne }}">Salaire de référence (DH) <stp-number-input inputId="hs-salaire-{{ ligne.numeroLigne }}" ariaLabel="Salaire de référence en DH" [value]="valeurSalaire(ligne.numeroLigne)" [min]="0" (valueChange)="saisirSalaire(ligne.numeroLigne, $event)" /></label>
+                        <label class="field" for="hs-salaire-{{ ligne.numeroLigne }}">Salaire de référence (DH) <stp-number-input inputId="hs-salaire-{{ ligne.numeroLigne }}" ariaLabel="Salaire de référence en DH" [value]="valeurSalaire(ligne.numeroLigne)" [min]="1" (valueChange)="saisirSalaire(ligne.numeroLigne, $event)" /></label>
                       </div>
+                      @if (refusCreation(ligne.numeroLigne); as refus) { <stp-message severity="error" [text]="refus" /> }
+                      @if (estMineur(ligne.numeroLigne)) {
+                        <label class="app-check">
+                          <input type="checkbox" class="stp-checkbox" [checked]="creation(ligne.numeroLigne).confirmerMineur ?? false" (change)="modifierCreation(ligne.numeroLigne, 'confirmerMineur', !creation(ligne.numeroLigne).confirmerMineur)" />
+                          <span>Je confirme l’embauche d’un mineur</span>
+                        </label>
+                      }
                     </article>
                   } @else if (ligne.identiteEcart || ligne.fonctionEcart) {
                     <label class="app-wizard__aligner"><input type="checkbox" [checked]="estAligne(ligne.employeId)" (change)="basculerAlignement(ligne.employeId)" />

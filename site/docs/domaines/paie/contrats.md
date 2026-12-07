@@ -163,7 +163,7 @@ Le contrat HTTP FastAPI du wizard utilise `multipart/form-data` sur les trois é
 texte JSON `{ aligner: [{ employeId }], creer: [{ numeroLigne, dateNaissance,
 dateEmbauche }] }`. Le serveur relit et réanalyse le classeur à chaque correction; les
 identifiants et numéros de ligne doivent correspondre aux propositions de cette analyse. La route
-de correction exige `PAIE_IMPORT`, `PAIE_READ` et `EMPLOYEE_UPDATE`; l'analyse exige `PAIE_IMPORT` et
+de correction exige `PAIE_IMPORT` et `PAIE_READ` (puis les droits d'Employés de la correction demandée, avec `confirmerMineur` pour un mineur); l'analyse exige `PAIE_IMPORT` et
 `PAIE_READ`. Les contrôles de contrat sont couverts par `api/tests/test_paie_contrat.py` (KAN-226).
 
 Le modèle Excel utilisateur respecte l'ordre historique suivant (trois lignes d'en-tête) :

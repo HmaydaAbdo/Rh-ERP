@@ -1,0 +1,39 @@
+"""Règles d'Employés appliquées quand un assistant d'import (Paie, heures supplémentaires) écrit une fiche (KAN-335).
+
+Les assistants gardent la création sur place, avec les règles de l'écran Employés (décision du 2026-12-07) : le droit de
+l'action, l'écriture de chaque groupe de champs touché et, pour un mineur de 15 à 17 ans, une confirmation explicite.
+Les règles de dates sont dans le schéma de la correction (`schemas.verifier_embauche`).
+"""
+
+from collections.abc import Iterable
+from datetime import date
+
+from .droits import GROUPES_EMBAUCHE, Action, DroitsEmploye, Groupe, message_refus
+from .exceptions import ActionNonAutorisee, MineurNonConfirme
+from .schemas import AGE_MAJORITE, age_a_l_embauche
+
+CREATION_INTERDITE = "Créer un employé demande le droit correspondant."
+MODIFICATION_INTERDITE = "Modifier une fiche employé demande le droit correspondant."
+
+
+def autoriser_creation(droits: DroitsEmploye, naissance: date, embauche: date, *, mineur_confirme: bool) -> None:
+    """Créer une fiche avec le salaire du fichier ou de la saisie : la Rémunération est donc exigée aussi."""
+    if not droits.peut(Action.CREER):
+        raise ActionNonAutorisee(CREATION_INTERDITE)
+    _exiger_groupes(droits, (*GROUPES_EMBAUCHE, Groupe.REMUNERATION))
+    age = age_a_l_embauche(naissance, embauche)
+    if age < AGE_MAJORITE and not mineur_confirme:
+        raise MineurNonConfirme(age)
+
+
+def autoriser_mise_a_jour(droits: DroitsEmploye, groupes_changes: Iterable[Groupe]) -> None:
+    """Seuls les groupes dont une valeur change sont exigés : une valeur inchangée n'est pas une écriture."""
+    if not droits.peut(Action.MODIFIER):
+        raise ActionNonAutorisee(MODIFICATION_INTERDITE)
+    _exiger_groupes(droits, groupes_changes)
+
+
+def _exiger_groupes(droits: DroitsEmploye, groupes: Iterable[Groupe]) -> None:
+    for groupe in groupes:
+        if not droits.ecrit(groupe):
+            raise ActionNonAutorisee(message_refus(groupe))

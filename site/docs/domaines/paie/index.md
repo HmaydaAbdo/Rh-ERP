@@ -62,7 +62,7 @@ règles détaillées suivent dans les sections suivantes.
 | Lecture, recherche, options | `GET /paie/{id}`, `POST /paie/search`, `/paie/options/chantiers`, `/paie/options/equipes`, `/paie/periodes`, `/paie/periodes/search`, `/paie/chantiers`, `/paie/chantiers/search`, `/paie/materiel` | `PAIE_READ` | — |
 | Suppression | `DELETE /paie/{id}` ; groupée `POST /paie/suppression` | `PAIE_DELETE` ; `PAIE_PURGE` | `PAIE_SUPPRESSION`, `PAIE_SUPPRESSION_GROUPE` |
 | Restauration | `POST /paie/restauration/{idEntreeAudit}` | `PAIE_RESTORE` | `PAIE_RESTAURATION_GROUPE` |
-| Assistant d'import | `POST /paie/import/analyse`, `/paie/import/corrections`, `/paie/import` ; `GET /paie/import/modele` | `PAIE_IMPORT` (+ `PAIE_READ` pour l'analyse, + `EMPLOYEE_UPDATE` pour les corrections des fiches) | `PAIE_IMPORT`, `PAIE_IMPORT_CORRECTION` |
+| Assistant d'import | `POST /paie/import/analyse`, `/paie/import/corrections`, `/paie/import` ; `GET /paie/import/modele` | `PAIE_IMPORT` (+ `PAIE_READ` pour l'analyse, + les droits d'Employés pour créer ou mettre à jour des fiches) | `PAIE_IMPORT`, `PAIE_IMPORT_CORRECTION` |
 | Export Excel | `POST /paie/export` | `PAIE_EXPORT` | `PAIE_EXPORT_EXCEL` |
 | Rapport PDF | `POST /paie/report/pdf` | `PAIE_EXPORT` | `PAIE_RAPPORT_PDF` |
 | Parcours d'un employé | `GET /paie/employes/{id}/parcours` | `PAIE_READ` | — |
@@ -326,8 +326,13 @@ l'ERP, les équipes ont leur propre domaine). Une **fonction** inconnue est **cr
 chantier clôturé est **rouvert par l'import** pour qui a `CHANTIER_WRITE` (`chantiersARouvrir`). Les deux opérations ont lieu
 dans la transaction de l'import, sont tracées dans le journal d'audit (`fonctions_creees`, `chantiers_rouverts`) et comptées
 dans le bilan. Sans le droit, le comportement est le blocage décrit ci-dessus.
-Les corrections demandent `PAIE_IMPORT`, `EMPLOYEE_UPDATE` et `PAIE_READ` ; sans `EMPLOYEE_UPDATE`, l'assistant n'offre que de
-corriger le fichier.
+Les corrections demandent `PAIE_IMPORT` et `PAIE_READ`, puis les droits d'Employés ci-dessous ; sans eux, l'assistant
+invite à corriger le fichier.
+
+**Écriture d'une fiche par un assistant (KAN-335, décision du 2026-12-07).** La création d'un CIN inconnu reste sur place,
+avec les règles d'Employés : naissance passée, date d'embauche non future, 15 ans au moins (confirmation de 15 à 17 ans),
+salaire supérieur à 0 ; elle demande `EMPLOYEE_CREATE` et l'écriture de l'Identité, de l'Emploi, des Données personnelles
+et de la Rémunération. Mettre à jour une fiche demande `EMPLOYEE_UPDATE` et l'écriture des seuls groupes dont une valeur change.
 
 Le bulletin reprend les valeurs du fichier après alignement avec la fiche Employé; son équipe est l'équipe enregistrée
 sur la fiche au moment de l'import. `salaireTotal` est repris de la colonne J **tel quel**, jamais recalculé. L'import ne

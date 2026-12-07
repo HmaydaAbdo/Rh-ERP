@@ -253,3 +253,9 @@ L'import des fiches employés n'écrivait rien au journal des opérations, alors
 ## Un nouvel écran livré avec sa seule vue tableau (2026-12-07, KAN-339)
 
 L'écran « Cycles d'emploi » a été construit avec un tableau seul, sans Cartes ni Analytique, et la question posée au propriétaire ne portait que sur les colonnes. La convention existait (`conventions/frontend.md`, « Pattern des trois vues métier ») mais n'avait pas été relue après le changement de session. **À faire :** avant tout écran de collection, relire cette section, partir d'un écran à trois vues, et compter les trois vues (avec leurs tests) dans le plan de la tâche.
+
+## Un nouveau dossier de domaine refusé par la CI (2026-12-07, KAN-339)
+
+`scripts/check-frontend-domain-coverage.mjs` refuse tout dossier de `portail/` sans domaine déclaré. Les tests locaux
+passaient, la CI a échoué après le push. **Règle** : à la création d'un dossier de domaine, l'ajouter au script et lancer
+`npm run test:coverage` puis la porte avant de pousser.

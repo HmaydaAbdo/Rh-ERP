@@ -53,6 +53,15 @@ def _coherence_des_dates(naissance: date | None, declaration_cnss: date | None) 
         raise regle_metier("dateDeclarationCnss", "la date de déclaration CNSS ne peut pas être future")
 
 
+def verifier_embauche(naissance: date, embauche: date) -> None:
+    """Les dates d'une embauche, quel que soit l'écran : naissance passée, embauche non future, 15 ans au moins."""
+    _coherence_des_dates(naissance, None)
+    if embauche > date.today():
+        raise regle_metier("dateEmbauche", EMBAUCHE_FUTURE)
+    if age_a_l_embauche(naissance, embauche) < AGE_MINIMUM:
+        raise regle_metier("dateNaissance", AGE_INSUFFISANT)
+
+
 class EmployeeCreationRequete(ModeleApi):
     """Une embauche : date d'embauche non future, 15 ans au moins à l'embauche.
 
@@ -79,11 +88,8 @@ class EmployeeCreationRequete(ModeleApi):
 
     @model_validator(mode="after")
     def embauche(self):
-        _coherence_des_dates(self.date_naissance, self.date_declaration_cnss)
-        if self.date_embauche > date.today():
-            raise regle_metier("dateEmbauche", EMBAUCHE_FUTURE)
-        if age_a_l_embauche(self.date_naissance, self.date_embauche) < AGE_MINIMUM:
-            raise regle_metier("dateNaissance", AGE_INSUFFISANT)
+        verifier_embauche(self.date_naissance, self.date_embauche)
+        _coherence_des_dates(None, self.date_declaration_cnss)
         if self.salaire is None and self.type_salaire is not None:
             raise regle_metier("typeSansSalaire", "un type de salaire exige un salaire")
         return self

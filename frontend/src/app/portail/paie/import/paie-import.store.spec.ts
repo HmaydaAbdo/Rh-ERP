@@ -42,7 +42,7 @@ describe('PaieImportStore', () => {
     service = { analyserImport: vi.fn(), corrigerImport: vi.fn(), importer: vi.fn() };
     chantiers = { getById: vi.fn(), changerStatut: vi.fn() };
     TestBed.configureTestingModule({
-      providers: [PaieImportStore, fournirPermissions(['PAIE_IMPORT', 'PAIE_READ', 'EMPLOYEE_UPDATE', 'CHANTIER_READ', 'CHANTIER_WRITE']).providers,
+      providers: [PaieImportStore, fournirPermissions(['PAIE_IMPORT', 'PAIE_READ', 'EMPLOYEE_UPDATE', 'EMPLOYEE_CREATE', 'CHANTIER_READ', 'CHANTIER_WRITE']).providers,
         { provide: PaieService, useValue: service }, { provide: ChantierService, useValue: chantiers }]
     });
     store = TestBed.inject(PaieImportStore);
@@ -282,6 +282,20 @@ describe('PaieImportStore', () => {
       aligner: [],
       creer: [{ numeroLigne: 7, dateNaissance: '1990-01-02', dateEmbauche: '2026-10-01' }]
     });
+  });
+
+  it('refuse moins de 15 ans et attend la confirmation d’un mineur avant de créer', () => {
+    store.saisirCreation(7, { dateNaissance: new Date(2012, 0, 2), dateEmbauche: new Date(2026, 9, 1) });
+    expect(store.refusCreation(7)).toContain('15 ans');
+    expect(store.creationComplete(7)).toBe(false);
+
+    store.saisirCreation(7, { dateNaissance: new Date(2010, 0, 2) });
+    expect(store.estMineur(7)).toBe(true);
+    expect(store.creationComplete(7)).toBe(false);
+
+    store.saisirCreation(7, { confirmerMineur: true });
+    expect(store.creationComplete(7)).toBe(true);
+    expect(store.peutCreer()).toBe(true);
   });
 
   it('importe avec les seuls départs cochés, puis annonce la fin', () => {

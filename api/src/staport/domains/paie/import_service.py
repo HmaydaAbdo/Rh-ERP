@@ -13,6 +13,8 @@ from staport.domains.chantier.models import Chantier
 from staport.domains.common.audit_contexte import Auditeur, TypeOperation
 from staport.domains.common.cles import CIN_REGLE, cin_canonique, cin_valide, texte_canonique
 from staport.domains.common.montant import arrondir_montant
+from staport.domains.employee.assistants import autoriser_creation, autoriser_mise_a_jour
+from staport.domains.employee.droits import DroitsEmploye, Groupe
 from staport.domains.employee.models import Employee, EmployeeSortie, EmployeeStatut
 from staport.domains.equipe.models import Equipe
 from staport.domains.function.models import Fonction
@@ -956,6 +958,7 @@ class ServiceImportPaie:
         contenu: bytes,
         periode: int,
         corrections: PaieImportCorrections,
+        droits: DroitsEmploye,
         *,
         rouvrir_chantiers: bool = False,
         creer_fonctions: bool = False,
@@ -1032,7 +1035,21 @@ class ServiceImportPaie:
                             raise ErreurImportPaie(
                                 "La correction référence une Fonction, un Chantier ou une Équipe absente."
                             )
-                        employe.nom_prenom = str(ligne[0]).strip()
+                        nom = str(ligne[0]).strip()
+                        salaire = montant_ligne(ligne, 6) or Decimal(0)
+                        affectation_change = employe.fonction_id != fonction or (
+                            employe.statut == EmployeeStatut.ACTIF
+                            and (
+                                employe.chantier_id != chantier or (equipe is not None and employe.equipe_id != equipe)
+                            )
+                        )
+                        changes = (
+                            (Groupe.IDENTITE, employe.nom_prenom != nom),
+                            (Groupe.EMPLOI, affectation_change),
+                            (Groupe.REMUNERATION, employe.salaire != salaire),
+                        )
+                        autoriser_mise_a_jour(droits, [groupe for groupe, change in changes if change])
+                        employe.nom_prenom = nom
                         employe.fonction_id = fonction
                         # Un inactif n'a ni chantier ni équipe (contrainte d'affectation) : son retour passe par la
                         # réembauche, jamais par l'alignement de la fiche (KAN-340).
@@ -1040,7 +1057,6 @@ class ServiceImportPaie:
                             employe.chantier_id = chantier
                             if equipe is not None:
                                 employe.equipe_id = equipe
-                        salaire = montant_ligne(ligne, 6) or Decimal(0)
                         if employe.salaire != salaire:
                             employe.salaire = salaire  # le type se déduit du montant (modèle Employee)
                     journal.nombre_elements = len(corrections.aligner)
@@ -1065,6 +1081,12 @@ class ServiceImportPaie:
                             raise ErreurImportPaie(
                                 "La création référence une Fonction, un Chantier ou une Équipe absente."
                             )
+                        autoriser_creation(
+                            droits,
+                            correction.date_naissance,
+                            correction.date_embauche,
+                            mineur_confirme=correction.confirmer_mineur,
+                        )
                         employe = Employee(
                             nom_prenom=str(ligne[0]).strip(),
                             cin=cin,
