@@ -1,5 +1,8 @@
 """KAN-335 : les assistants d'import (Paie, heures supplémentaires) créent les fiches avec les règles d'Employés."""
 
+# Les outils de fichier d'import sont repris de `test_paie_import_http`.
+# pyright: reportPrivateUsage=false
+
 import json
 from datetime import date, timedelta
 from typing import Any
