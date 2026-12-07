@@ -195,6 +195,28 @@ def test_le_routage_n_a_aucun_plafond_de_domaines_et_ignore_une_question_vide() 
     assert routeur.domaines("Bonjour", []) == []
 
 
+def test_les_outils_de_fichiers_n_evincent_aucun_domaine_metier() -> None:
+    """Défaut observé en conversation : « créer un graphique » d'un classeur prenait une place des meilleurs outils,
+    le domaine Employés n'était plus épinglé et l'assistant disait ne pas avoir l'outil."""
+    metier = _outils_du_catalogue()
+    classeur = [
+        StructuredTool(name=nom, description=texte, args_schema={"type": "object", "properties": {}}, func=_vide)
+        for nom, texte in (
+            ("create_chart", "Add or replace a chart. Returns its name and cells. `source` is a plain block."),
+            ("write_range", "Write values into cells, overwriting them, whatever the sheet's protection."),
+        )
+    ]
+    question = "Affiche un graphique en barres de l'effectif en poste par fonction (les 8 principales)."
+    routeur = Routeur()
+
+    sans = routeur.domaines(question, metier)
+    avec = routeur.domaines(question, [*metier, *classeur])
+
+    assert "employes" in sans
+    assert set(sans) <= set(avec)
+    assert "tableur" in avec
+
+
 def test_l_espace_de_fichiers_est_propre_a_l_identite() -> None:
     """Le même chemin chez deux utilisateurs désigne deux fichiers distincts ; les compétences restent communes."""
     store = store_avec_competences()

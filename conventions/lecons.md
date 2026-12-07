@@ -265,3 +265,10 @@ passaient, la CI a échoué après le push. **Règle** : à la création d'un do
 La CI lance `uv run pyright` sur `src` **et** `tests`. Le contrôle avait été annoncé propre avant l'ajout du dernier
 fichier de test. **Règle** : relancer `uv run pyright` (sans argument) après la dernière modification, tests compris.
 
+## Le routage mesuré sans les outils de fichiers (2026-12-07, KAN-337)
+
+En conversation réelle, « un graphique de l'effectif par fonction » était refusé (« je n'ai pas l'outil ») trois fois sur
+quatre, alors que le banc réussissait : le service ajoute au catalogue les outils bureautiques, dont « créer un
+graphique » d'un classeur, qui faisaient sortir le domaine Employés des meilleurs outils. **Règle** : mesurer le routage
+sur le catalogue que voit le service (métier **et** bureautique), et vérifier dans les traces les outils réellement
+offerts au modèle avant d'accuser le modèle.

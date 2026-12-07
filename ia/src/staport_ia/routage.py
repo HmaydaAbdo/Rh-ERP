@@ -19,6 +19,7 @@ import numpy as np
 from fastembed import TextEmbedding
 from langchain_core.tools import BaseTool
 
+from staport_ia.bureautique import OUTILS_BUREAUTIQUE
 from staport_ia.competences import OUTILS_PERMANENTS, competence_de
 
 MODELE_EMBEDDINGS = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
@@ -55,9 +56,15 @@ class Routeur:
         return [candidats[i].name for i in np.argsort(-scores)]
 
     def domaines(self, question: str, outils: Sequence[BaseTool]) -> list[str]:
-        """Les compétences à épingler : les domaines des meilleurs outils, dans l'ordre de pertinence."""
+        """Les compétences à épingler : les domaines des meilleurs outils, dans l'ordre de pertinence.
+
+        Les outils de fichiers (classeur, Word, PowerPoint, PDF) ne portent aucune donnée : ils sont retenus quand ils
+        figurent parmi les meilleurs, sans prendre la place d'un outil métier, qui seul fournit les chiffres."""
+        classement = self.classer(question, outils)
+        metier = [nom for nom in classement if nom not in OUTILS_BUREAUTIQUE]
+        choisis = {*classement[:MEILLEURS_OUTILS], *metier[:MEILLEURS_OUTILS]}
         retenus: list[str] = []
-        for nom in self.classer(question, outils)[:MEILLEURS_OUTILS]:
+        for nom in (n for n in classement if n in choisis):
             domaine = competence_de(nom)
             if domaine and domaine not in retenus:
                 retenus.append(domaine)
