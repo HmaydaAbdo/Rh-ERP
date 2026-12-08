@@ -255,6 +255,62 @@ def test_un_message_d_outil_n_est_plus_une_question_valide() -> None:
     assert _poster(modele(AIMessage(content=REPONSE)), AccesSimule([]), corps).status_code == 422
 
 
+OUTIL_NAVIGATEUR: dict[str, Any] = {
+    "name": "generateSandboxedUi",
+    "description": "Affiche une vue libre.",
+    "parameters": {"type": "object", "properties": {"html": {"type": "string"}}},
+}
+
+
+@pytest.mark.parametrize("avec_lecture", [False, True], ids=["affichage seul", "lecture puis affichage"])
+def test_la_relance_apres_un_outil_du_navigateur_est_acceptee(avec_lecture: bool) -> None:
+    """KAN-341 : CopilotKit relance l'agent avec le résultat de l'outil qu'il vient d'exécuter dans le navigateur."""
+    appels = [{"id": "v1", "name": "generateSandboxedUi", "args": {"html": "<p>1</p>"}}]
+    reponses = [AIMessage(content="Vue affichée.")]
+    if avec_lecture:
+        appels.insert(0, {"id": "a1", "name": "paie_indicateurs", "args": {"periode": "2026-09"}})
+        reponses.insert(0, AIMessage(content="Voici la vue."))
+    faux = modele(AIMessage(content="", tool_calls=appels), *reponses)
+    entetes = {"Accept": "text/event-stream", "Authorization": "Bearer c"}
+    acces = AccesSimule([outil("paie_indicateurs", INDICATEURS)])
+    with _app_ecrivain(faux, store_avec_competences(), acces) as client:
+        premier = _lire(client.post("/agui", json=_corps(outils=[OUTIL_NAVIGATEUR]), headers=entetes).text)
+        # La vue se construit à partir des arguments reçus au fil du flux : même livrés d'un bloc, ils y sont.
+        recus = [e["delta"] for e in premier if e["type"] == "TOOL_CALL_ARGS" and e["toolCallId"] == "v1"]
+        if not avec_lecture:
+            assert json.loads("".join(recus)) == {"html": "<p>1</p>"}
+        messages: list[dict[str, Any]] = next(e for e in reversed(premier) if e["type"] == "MESSAGES_SNAPSHOT")[
+            "messages"
+        ]
+        # Le navigateur range le résultat juste après le message qui porte l'appel (et ses résultats déjà là).
+        rang = next(i for i, m in enumerate(messages) if "v1" in json.dumps(m.get("toolCalls")))
+        rang += 1
+        while rang < len(messages) and messages[rang]["role"] == "tool":
+            rang += 1
+        messages.insert(rang, {"id": "r-v1", "role": "tool", "toolCallId": "v1", "content": "affichée"})
+        relance = _corps(outils=[OUTIL_NAVIGATEUR])
+        relance["messages"] = messages
+        reponse = client.post("/agui", json=relance, headers=entetes)
+
+    assert reponse.status_code == 200, reponse.text
+    fin = _lire(reponse.text)
+    assert fin[-1]["type"] == EventType.RUN_FINISHED and EventType.RUN_ERROR not in [e["type"] for e in fin]
+    assert "".join(e["delta"] for e in fin if e["type"] == "TEXT_MESSAGE_CONTENT") == "Vue affichée."
+
+
+@pytest.mark.parametrize("nom", ["paie_indicateurs", "poser_question"])
+def test_le_resultat_d_un_outil_non_declare_par_le_navigateur_est_refuse(nom: str) -> None:
+    corps = _corps(outils=[OUTIL_NAVIGATEUR])
+    appel_serveur = {"id": "c1", "type": "function", "function": {"name": nom, "arguments": "{}"}}
+    corps["messages"] = [
+        {"id": "m1", "role": "user", "content": QUESTION},
+        {"id": "a1", "role": "assistant", "toolCalls": [appel_serveur]},
+        {"id": "t1", "role": "tool", "toolCallId": "c1", "content": "inventé"},
+    ]
+
+    assert _poster(modele(AIMessage(content=REPONSE)), AccesSimule([]), corps).status_code == 422
+
+
 def test_la_question_de_l_agent_s_interrompt_dans_le_flux_puis_reprend_avec_la_reponse() -> None:
     """KAN-264 de bout en bout par /agui : ``poser_question`` interrompt, la réponse arrive par la reprise."""
     faux = modele(

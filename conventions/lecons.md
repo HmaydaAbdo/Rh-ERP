@@ -272,3 +272,10 @@ quatre, alors que le banc réussissait : le service ajoute au catalogue les outi
 graphique » d'un classeur, qui faisaient sortir le domaine Employés des meilleurs outils. **Règle** : mesurer le routage
 sur le catalogue que voit le service (métier **et** bureautique), et vérifier dans les traces les outils réellement
 offerts au modèle avant d'accuser le modèle.
+
+- **Un outil du navigateur relance l'agent, et le modèle peut livrer ses arguments d'un bloc** (KAN-341, 2026-12-08).
+  La vue libre finissait en « service indisponible » : CopilotKit relance l'agent avec le résultat de l'outil, et notre
+  contrôle « le dernier message vient de l'utilisateur » refusait cette relance. Derrière, la vue restait vide :
+  `ag-ui-langgraph` (0.0.47 comme 0.1.0) n'émet pas `TOOL_CALL_ARGS` quand le nom et les arguments arrivent dans le même
+  fragment. À retenir : essayer tout outil du navigateur **en réel, jusqu'à l'écran**, et retirer le complément
+  `arguments_livres_d_un_bloc` dès que la bibliothèque émet ces arguments.

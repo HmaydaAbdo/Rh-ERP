@@ -20,7 +20,18 @@ from contextvars import ContextVar
 from typing import Any, Protocol, cast
 
 import httpx
-from ag_ui.core import BaseEvent, EventType, RunAgentInput, RunErrorEvent, RunStartedEvent, UserMessage
+from ag_ui.core import (
+    AssistantMessage,
+    BaseEvent,
+    EventType,
+    RunAgentInput,
+    RunErrorEvent,
+    RunStartedEvent,
+    ToolCallArgsEvent,
+    ToolCallStartEvent,
+    ToolMessage,
+    UserMessage,
+)
 from ag_ui.encoder import EventEncoder
 from copilotkit import LangGraphAGUIAgent
 from fastapi import APIRouter, HTTPException, Request, status
@@ -187,12 +198,31 @@ def est_reprise(entree: RunAgentInput) -> bool:
     )
 
 
+def suit_un_outil_du_navigateur(entree: RunAgentInput) -> bool:
+    """La relance de CopilotKit (KAN-341) : depuis la dernière question, le navigateur rend le résultat d'un appel à un
+    outil qu'il déclare lui-même (``RunAgentInput.tools``). Le résultat d'un outil du serveur n'est jamais attendu de
+    lui. Il le range juste après l'appel : une réponse écrite de l'agent peut donc le suivre."""
+    declares = {outil.name for outil in entree.tools or []}
+    appels: set[str] = set()
+    rendu = False
+    for message in entree.messages:
+        if isinstance(message, UserMessage):
+            appels.clear()
+            rendu = False
+        elif isinstance(message, AssistantMessage):
+            appels.update(a.id for a in message.tool_calls or [] if a.function.name in declares)
+        elif isinstance(message, ToolMessage):
+            rendu = rendu or message.tool_call_id in appels
+    return rendu
+
+
 def verifier_question(entree: RunAgentInput) -> None:
     """422 si le dernier message n'est pas une question de l'utilisateur, ou s'il est vide. Aucune longueur maximale
     (décision du propriétaire : aucun plafond appliqué par nous). La réponse à une question de l'agent
     (``poser_question``) et l'accord avant écriture sont des reprises d'interruption : elles n'apportent pas de
-    nouvelle question et sont vérifiées par le fil propre à l'utilisateur, jamais par leur texte."""
-    if est_reprise(entree):
+    nouvelle question et sont vérifiées par le fil propre à l'utilisateur, jamais par leur texte. La relance qui suit
+    un outil du navigateur n'apporte pas non plus de question."""
+    if est_reprise(entree) or suit_un_outil_du_navigateur(entree):
         return
     dernier = entree.messages[-1] if entree.messages else None
     if not isinstance(dernier, UserMessage):
@@ -248,6 +278,22 @@ async def sans_questions_refusees(
     return entree.model_copy(update={"messages": [m for m in entree.messages if m.id not in refusees]})
 
 
+def arguments_livres_d_un_bloc(evenement: BaseEvent) -> ToolCallArgsEvent | None:
+    """Les arguments que ``ag-ui-langgraph`` perd (KAN-341) : quand le modèle livre le nom de l'outil et ses arguments
+    dans le même fragment, il n'émet que ``TOOL_CALL_START``. Le fragment d'origine les porte encore (``raw_event``) ;
+    sans eux, la vue libre reste vide. À retirer quand la bibliothèque les émettra."""
+    if not isinstance(evenement, ToolCallStartEvent) or not isinstance(evenement.raw_event, dict):
+        return None
+    brut = cast(dict[str, Any], evenement.raw_event)
+    if brut.get("event") != "on_chat_model_stream":
+        return None
+    fragment: Any = brut["data"]["chunk"]
+    cle = "tool_call_chunks"
+    appels = cast(list[dict[str, Any]], fragment.get(cle) if isinstance(fragment, dict) else getattr(fragment, cle))
+    arguments = appels[0].get("args") if appels else None
+    return ToolCallArgsEvent(tool_call_id=evenement.tool_call_id, delta=arguments) if arguments else None
+
+
 async def evenements(
     entree: RunAgentInput,
     fabrique: FabriqueAgent,
@@ -288,7 +334,10 @@ async def evenements(
             demarre = demarre or evenement.type == EventType.RUN_STARTED
             if thread_id is not None and hasattr(evenement, "thread_id"):
                 evenement = evenement.model_copy(update={"thread_id": thread_id})
+            arguments = arguments_livres_d_un_bloc(evenement)
             yield evenement.model_copy(update={"raw_event": None}) if evenement.raw_event is not None else evenement
+            if arguments is not None:
+                yield arguments
     except Exception as panne:  # le détail reste côté serveur, sans contenu RH
         arret = controle.drain_requested
         bloquee = bloquee and not arret
