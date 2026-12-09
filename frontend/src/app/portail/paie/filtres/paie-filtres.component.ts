@@ -12,6 +12,8 @@ import { EquipeReferenceService } from '../../../shared/reference-data/equipe-re
 import { FunctionReferenceService } from '../../../shared/reference-data/function-reference.service';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
 import { IconComponent } from '../../../shared/ui/icon/icon.component';
+import { SelectComponent } from '../../../shared/ui/select/select.component';
+import { OPTIONS_SUR_CARTE } from '../../chantier/sur-carte';
 import { libellePeriode } from '../paie-format';
 import { PaieService } from '../services/paie.service';
 import { PaieChantierOptionSource, PaieEquipeOptionSource } from '../services/paie-option.sources';
@@ -35,7 +37,7 @@ const DEBOUNCE_FILTRES_MS = 300;
  */
 @Component({
   selector: 'app-paie-filtres',
-  imports: [FormField, FormRoot, CdkConnectedOverlay, CdkOverlayOrigin, MonthPickerComponent, LazySelectComponent, IconComponent, ButtonComponent],
+  imports: [FormField, FormRoot, CdkConnectedOverlay, CdkOverlayOrigin, MonthPickerComponent, LazySelectComponent, SelectComponent, IconComponent, ButtonComponent],
   templateUrl: './paie-filtres.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -49,6 +51,7 @@ export class PaieFiltresComponent {
 
   /** Un sélecteur appelle la route de recherche de son référentiel : sans la permission de lecture correspondante, il
    * recevrait un refus (403) à chaque ouverture — il n'est donc pas proposé (conventions/security.md, « Journal de sécurité »). */
+  protected readonly optionsSurCarte = OPTIONS_SUR_CARTE;
   protected readonly peutChoisirChantiers = computed(() => this.authService.hasPermission('CHANTIER_READ'));
   protected readonly peutChoisirEquipes = computed(() => this.authService.hasPermission('EQUIPE_READ'));
   protected readonly peutChoisirFonctions = computed(() => this.authService.hasPermission('FUNCTION_READ'));
@@ -89,13 +92,13 @@ export class PaieFiltresComponent {
 
   protected readonly aDesFiltres = computed(() => {
     const f = this.courant();
-    return this.periode() !== null || f.chantierIds.length + f.equipeIds.length + f.fonctionIds.length > 0 || this.nomOuCinSaisi(f);
+    return this.periode() !== null || f.chantierIds.length + f.equipeIds.length + f.fonctionIds.length > 0 || f.surCarte !== null || this.nomOuCinSaisi(f);
   });
 
   /** Filtres du panneau replié (CIN, chantiers, équipes, fonctions) : le « n » du bouton « Filtres ». */
   protected readonly nombreSecondaires = computed(() => {
     const f = this.courant();
-    return (f.cin.trim() ? 1 : 0) + (f.chantierIds.length > 0 ? 1 : 0) + (f.equipeIds.length > 0 ? 1 : 0) + (f.fonctionIds.length > 0 ? 1 : 0);
+    return (f.cin.trim() ? 1 : 0) + (f.chantierIds.length > 0 ? 1 : 0) + (f.surCarte !== null ? 1 : 0) + (f.equipeIds.length > 0 ? 1 : 0) + (f.fonctionIds.length > 0 ? 1 : 0);
   });
 
   /** Les sources sont dans un tableau d'un élément pour que `@for … track` recrée le sélecteur quand la source change. */

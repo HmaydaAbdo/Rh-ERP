@@ -31,6 +31,7 @@ Chaque module écrit `<module>-module.ts` (`moduleChantier(service)`, `moduleEqu
 | `chantierIds`, `fonctionIds` | Identifiants (entiers > 0, séparés par des virgules) |
 | `equipeIds` | Identifiants ; `0` = bulletins et fiches sans équipe |
 | `chantierIds` | Identifiants ; `0` = fiches Employé sans chantier (inactives) |
+| `carte` | `oui` = chantiers affichés sur la carte, `non` = chantiers hors carte (ou sans chantier) ; absent = tous |
 | `periode` | Mois de paie `AAAA-MM` |
 | Hiérarchie | Cartes suit l'ordre déclaré par le domaine; aucune valeur d'URL ne permet de le remplacer |
 

@@ -5,13 +5,14 @@ import { AUCUN_FILTRE } from '../employee/filtres/employee-filtres';
 import { formeFiltresMouvement } from '../mouvement/mouvement-outil-assistant';
 import { CycleFiltres } from './cycle.model';
 
-const { nom, cin, fonctionIds, chantierIds, equipeIds } = formeFiltresMouvement;
+const { nom, cin, fonctionIds, chantierIds, surCarte, equipeIds } = formeFiltresMouvement;
 
 const parametres = z.object({
   nom,
   cin,
   fonctionIds,
   chantierIds,
+  surCarte,
   equipeIds,
   reembauches: z.boolean().optional().describe('Vrai : seulement les employés partis puis revenus.'),
   situation: z.enum(['EN_COURS', 'TERMINEE', 'A_VERIFIER']).nullable().optional().describe('Situation de la période ; null = toutes.'),
@@ -30,6 +31,7 @@ export function fusionnerFiltresCycles(courants: CycleFiltres, demande: Argument
       cin: demande.cin ?? base.employes.cin,
       fonctionIds: demande.fonctionIds ?? base.employes.fonctionIds,
       chantierIds: demande.chantierIds ?? base.employes.chantierIds,
+      surCarte: demande.surCarte === undefined ? base.employes.surCarte : demande.surCarte,
       equipeIds: demande.equipeIds ?? base.employes.equipeIds
     },
     reembauches: demande.reembauches ?? base.reembauches,
@@ -42,7 +44,7 @@ export function outilFiltresCycles(courants: () => CycleFiltres, appliquer: (fil
   return {
     name: 'cycles_regler_filtres',
     description:
-      'Règle les filtres de la page « Cycles d’emploi » actuellement ouverte (nom, CIN, fonctions, chantiers, équipes, réembauchés seulement, situation). ' +
+      'Règle les filtres de la page « Cycles d’emploi » actuellement ouverte (nom, CIN, fonctions, chantiers, chantiers sur la carte ou non, équipes, réembauchés seulement, situation). ' +
       'À utiliser seulement si l’écran ouvert est celui des cycles d’emploi. Ne change pas de page.',
     parameters: parametres,
     handler: async (demande) => {

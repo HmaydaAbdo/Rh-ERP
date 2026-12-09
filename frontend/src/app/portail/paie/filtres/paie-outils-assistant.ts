@@ -1,6 +1,7 @@
 import type { FrontendToolConfig } from '@copilotkit/angular';
 import { z } from 'zod';
 
+import { argumentSurCarte } from '../../chantier/sur-carte';
 import { AUCUN_FILTRE, PaieFiltres } from './paie-filtres';
 
 const identifiants = z.array(z.number().int().nonnegative()).max(50);
@@ -15,6 +16,7 @@ const parametres = z.object({
   nom: z.string().max(100).optional().describe('Nom ou prénom à rechercher.'),
   cin: z.string().max(20).optional().describe('CIN à rechercher.'),
   chantierIds: identifiants.optional().describe('Identifiants des chantiers.'),
+  surCarte: argumentSurCarte,
   fonctionIds: identifiants.optional().describe('Identifiants des fonctions.'),
   equipeIds: identifiants
     .optional()
@@ -45,6 +47,7 @@ export function fusionnerFiltresPaie(
     nomPrenom: demande.nom ?? base.nomPrenom,
     cin: demande.cin ?? base.cin,
     chantierIds: demande.chantierIds ?? base.chantierIds,
+    surCarte: demande.surCarte === undefined ? base.surCarte : demande.surCarte,
     fonctionIds: demande.fonctionIds ?? base.fonctionIds,
     equipeIds: demande.equipeIds ?? base.equipeIds,
   };
@@ -59,7 +62,7 @@ export function outilFiltresPaie(
   return {
     name: 'paie_regler_filtres',
     description:
-      'Règle les filtres de la page « Paie » actuellement ouverte (mois, nom, CIN, chantiers, fonctions, équipes). À utiliser seulement si l’écran ouvert est la paie. Ne change pas de page.',
+      'Règle les filtres de la page « Paie » actuellement ouverte (mois, nom, CIN, chantiers, chantiers sur la carte ou non, fonctions, équipes). À utiliser seulement si l’écran ouvert est la paie. Ne change pas de page.',
     parameters: parametres,
     handler: async (demande) => {
       appliquer(fusionnerFiltresPaie(courants(), demande, moisRequis()));

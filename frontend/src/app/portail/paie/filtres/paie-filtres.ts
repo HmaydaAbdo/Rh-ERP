@@ -1,5 +1,6 @@
 import { ParamMap, Params } from '@angular/router';
 
+import { lireSurCarte, parametreSurCarte } from '../../chantier/sur-carte';
 import { PaieSearchCriteria } from '../models/paie.model';
 
 /**
@@ -12,11 +13,13 @@ export interface PaieFiltres {
   nomPrenom: string;
   cin: string;
   chantierIds: number[];
+  /** Chantier affiché sur la carte (`true`), hors carte (`false`), tous (`null`) : `?carte=oui|non`. */
+  surCarte: boolean | null;
   fonctionIds: number[];
   equipeIds: number[];
 }
 
-export const AUCUN_FILTRE: PaieFiltres = { periode: null, nomPrenom: '', cin: '', chantierIds: [], fonctionIds: [], equipeIds: [] };
+export const AUCUN_FILTRE: PaieFiltres = { periode: null, nomPrenom: '', cin: '', chantierIds: [], surCarte: null, fonctionIds: [], equipeIds: [] };
 
 const FORMAT_PERIODE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -40,6 +43,7 @@ export function lireFiltres(params: ParamMap): PaieFiltres {
     nomPrenom: params.get('nom') ?? '',
     cin: params.get('cin') ?? '',
     chantierIds: ids('chantierIds'),
+    surCarte: lireSurCarte(params.get('carte')),
     fonctionIds: ids('fonctionIds'),
     equipeIds: ids('equipeIds')
   };
@@ -53,6 +57,7 @@ export function versParametres(filtres: PaieFiltres): Params {
     nom: filtres.nomPrenom.trim() || null,
     cin: filtres.cin.trim() || null,
     chantierIds: liste(filtres.chantierIds),
+    carte: parametreSurCarte(filtres.surCarte),
     fonctionIds: liste(filtres.fonctionIds),
     equipeIds: liste(filtres.equipeIds)
   };
@@ -67,6 +72,7 @@ export function versCriteres(filtres: PaieFiltres, avecPeriode = true): PaieSear
     cin: filtres.cin.trim() || undefined,
     periode: avecPeriode ? (filtres.periode ?? undefined) : undefined,
     chantierIds: ids(filtres.chantierIds),
+    surCarte: filtres.surCarte ?? undefined,
     fonctionIds: ids(filtres.fonctionIds),
     equipeIds: ids(filtres.equipeIds)
   };

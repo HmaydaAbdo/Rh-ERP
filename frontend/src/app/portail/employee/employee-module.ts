@@ -26,6 +26,7 @@ export const MODULE_EMPLOYE: ModulePerimetre = {
       cin: filtres.cin.trim() || undefined,
       periode: periode ?? undefined,
       chantierIds: portee.chantierIds,
+      surCarte: filtres.surCarte ?? undefined,
       equipeIds: portee.equipeIds,
       fonctionIds: portee.fonctionIds
     };

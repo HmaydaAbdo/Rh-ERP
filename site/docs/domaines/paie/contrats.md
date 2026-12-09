@@ -45,7 +45,7 @@ Les références y sont développées :
 
 | Contrat | Champs, types et contraintes | Description |
 |---|---|---|
-| `PaieRecherche` | `cin:string|null` ≤ 30; `nomPrenom:string|null` ≤ 150; `periode:string|null`; `fonctionIds`, `chantierIds`, `equipeIds:integer[]|null`, au plus 500 valeurs par liste | Critères combinés. Un filtre vide est ignoré; nom/CIN « contient » sans casse; `equipeIds` peut contenir `0` pour inclure les bulletins sans équipe. |
+| `PaieRecherche` | `cin:string|null` ≤ 30; `nomPrenom:string|null` ≤ 150; `periode:string|null`; `fonctionIds`, `chantierIds`, `equipeIds:integer[]|null`, au plus 500 valeurs par liste; `surCarte:boolean|null` (chantier du bulletin affiché sur la carte ou non) | Critères combinés. Un filtre vide est ignoré; nom/CIN « contient » sans casse; `equipeIds` peut contenir `0` pour inclure les bulletins sans équipe. |
 | Page de recherche | `content:PaieResponseDto[]`, `page:{size:number,number:number,totalElements:number,totalPages:number}` | Pagination et tri demandés dans l'URL de `/search`. Les numéros de page commencent à zéro. |
 | `PaieOptionsChantierRequest` | `periode:string` obligatoire; `recherche:string|null` ≤ 100 | Recherche paginée des chantiers ayant des bulletins ce mois. |
 | Option chantier | `id:integer`, `code:string`, `nom:string|null`, `designation:string|null`, `actif:boolean` | Référence du filtre; le statut n'enlève pas l'historique des bulletins. |

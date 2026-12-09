@@ -2,6 +2,7 @@ import { ParamMap } from '@angular/router';
 
 import { ModulePerimetre } from '../perimetre/perimetre-module';
 import { Portee } from '../perimetre/perimetre';
+import { lireSurCarte } from '../chantier/sur-carte';
 export function moduleHeuresSupp(): ModulePerimetre {
   return {
     cle: 'heures-supp',
@@ -22,6 +23,7 @@ export function moduleHeuresSupp(): ModulePerimetre {
     critereHeuresSupp: (params: ParamMap, portee: Portee, periode: string | null) => ({
       periode: periode ?? undefined,
       chantierIds: portee.chantierIds,
+      surCarte: lireSurCarte(params.get('carte')) ?? undefined,
       equipeIds: portee.equipeIds,
       fonctionIds: portee.fonctionIds,
       cin: params.get('cin') ?? undefined,

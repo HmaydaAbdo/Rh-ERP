@@ -4,6 +4,7 @@ Un entrant est un employé payé ce mois-ci et pas le mois civil précédent (m�
 paie et le rapport PDF). Les filtres de l'écran et des PDF passent tous par `correspond` : une règle, un seul endroit.
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -13,6 +14,11 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from staport.domains.chantier.carte_filtre import (
+    chantier_sur_carte_correspond,
+    chantiers_sur_carte,
+    condition_sur_carte,
+)
 from staport.domains.chantier.models import Chantier
 from staport.domains.common.recherche import ECHAPPEMENT, motif_contient
 from staport.domains.equipe.models import Equipe
@@ -90,14 +96,18 @@ def correspond(
     fonction_id: int | None,
     chantier_id: int | None,
     equipe_id: int | None,
+    carte: Collection[int] | None = None,
 ) -> bool:
-    """Filtres de nom et CIN (« contient », sans casse), de fonctions, de chantiers et d'équipes (`0` = sans équipe)."""
+    """Filtres de nom et CIN (« contient », sans casse), de fonctions, de chantiers (et de leur présence sur la carte,
+    `carte` = chantiers affichés, chargés par l'appelant) et d'équipes (`0` = sans équipe)."""
     for saisi, valeur in ((c.nom_prenom, nom_prenom), (c.cin, cin)):
         if saisi and saisi.strip() and saisi.strip().casefold() not in valeur.casefold():
             return False
     if c.fonction_ids and fonction_id not in c.fonction_ids:
         return False
     if c.chantier_ids and chantier_id not in c.chantier_ids:
+        return False
+    if not chantier_sur_carte_correspond(chantier_id or None, c.sur_carte, carte):
         return False
     return not (c.equipe_ids and (equipe_id or 0) not in c.equipe_ids)
 
@@ -132,6 +142,7 @@ async def entrants_mois(
             )
         ).all()
         precedents = await derniers_bulletins(s, [employe.id for _, employe, *_ in lignes], avant)
+        carte = await chantiers_sur_carte(s) if c is not None and c.sur_carte is not None else None
     filtre = c or EmployeeEntrantsRecherche(periode=periode)
     entrants: list[EmployeeEntrantReponse] = []
     for bulletin, employe, fonction, chantier, designation, equipe in lignes:
@@ -142,6 +153,7 @@ async def entrants_mois(
             fonction_id=bulletin.fonction_id,
             chantier_id=bulletin.chantier_id,
             equipe_id=bulletin.equipe_id,
+            carte=carte,
         ):
             continue
         precedent = precedents.get(employe.id)
@@ -196,6 +208,8 @@ async def effectif_paye(s: AsyncSession, periode: int, c: EmployeeMouvementsRech
         conditions.append(Paie.fonction_id.in_(c.fonction_ids))
     if c.chantier_ids:
         conditions.append(Paie.chantier_id.in_(c.chantier_ids))
+    if c.sur_carte is not None:
+        conditions.append(condition_sur_carte(Paie.chantier_id, c.sur_carte))
     if c.equipe_ids:
         equipes = [x for x in c.equipe_ids if x]
         sans_equipe = 0 in c.equipe_ids

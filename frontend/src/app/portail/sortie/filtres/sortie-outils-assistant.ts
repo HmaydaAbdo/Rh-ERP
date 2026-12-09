@@ -21,7 +21,7 @@ export function outilFiltresSorties(courants: () => MouvementFiltres, appliquer:
   return {
     name: 'sorties_regler_filtres',
     description:
-      'Règle le mois et les filtres de la page « STC / Sortie » actuellement ouverte (mois, nom, CIN, fonctions, chantiers, équipes, motifs). ' +
+      'Règle le mois et les filtres de la page « STC / Sortie » actuellement ouverte (mois, nom, CIN, fonctions, chantiers, chantiers sur la carte ou non, équipes, motifs). ' +
       'À utiliser seulement si l’écran ouvert est celui des sorties. Ne change pas de page.',
     parameters: parametres,
     handler: async (demande) => {

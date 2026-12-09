@@ -4,6 +4,7 @@ from sqlalchemy import ColumnElement, Select, case, func, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from staport.domains.chantier.carte_filtre import condition_sur_carte
 from staport.domains.chantier.models import Chantier
 from staport.domains.common.pagination import Pagination
 from staport.domains.employee.models import Employee
@@ -82,6 +83,8 @@ async def lignes_analytiques(
         q = q.where(func.lower(Employee.nom_prenom).like(f"%{criteres.nom_prenom.strip().lower()}%"))
     if criteres.chantier_ids:
         q = q.where(Paie.chantier_id.in_(criteres.chantier_ids))
+    if criteres.sur_carte is not None:
+        q = q.where(condition_sur_carte(Paie.chantier_id, criteres.sur_carte))
     if criteres.fonction_ids:
         q = q.where(Paie.fonction_id.in_(criteres.fonction_ids))
     if criteres.equipe_ids:
@@ -117,6 +120,8 @@ def _selection(c: PaieRecherche) -> Select[Paie]:
         f.append(Paie.fonction_id.in_(c.fonction_ids))
     if c.chantier_ids:
         f.append(Paie.chantier_id.in_(c.chantier_ids))
+    if c.sur_carte is not None:
+        f.append(condition_sur_carte(Paie.chantier_id, c.sur_carte))
     if c.equipe_ids:
         equipes = [x for x in c.equipe_ids if x != 0]
         if 0 in c.equipe_ids:

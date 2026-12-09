@@ -518,7 +518,7 @@ et au défilement par `LazySelectComponent`. **Sans mois**, ou sans chantier cho
 complètes du référentiel — le référentiel Équipe n'est pas rattaché aux chantiers, seule la paie d'un mois les relie. Un choix
 qui sort de la cascade (un chantier absent du nouveau mois) n'est pas retiré d'office : il reste visible dans son sélecteur.
 
-**Les filtres vivent dans l'URL** (`?periode=2026-08&nom=ali&cin=AB1&chantierIds=3,4&fonctionIds=7&equipeIds=2`, voir
+**Les filtres vivent dans l'URL** (`?periode=2026-08&nom=ali&cin=AB1&chantierIds=3,4&carte=oui&fonctionIds=7&equipeIds=2`, voir
 `filtres/paie-filtres.ts`) : la barre les écrit — en remplaçant l'entrée d'historique, pour ne pas en empiler une par saisie —
 et chaque vue les lit ; il n'y a aucun état partagé de plus. `equipeIds=0` représente les bulletins **sans équipe**. Lien direct,
 retour navigateur et bascule entre vues les conservent donc. Une valeur invalide est ignorée. Les mois grisés viennent de

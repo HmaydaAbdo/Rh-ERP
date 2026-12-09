@@ -3,6 +3,7 @@ from typing import Any, cast
 from sqlalchemy import ColumnElement, Select, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from staport.domains.chantier.carte_filtre import condition_sur_carte
 from staport.domains.chantier.models import Chantier
 from staport.domains.common.pagination import Pagination
 from staport.domains.employee.models import Employee, EmployeeSortie
@@ -56,6 +57,8 @@ def _filtrer(q: Select[Any], c: HeuresSuppRecherche) -> Select[Any]:
         f.append(HeureSupp.periode.in_(c.periodes))
     if c.chantier_ids:
         f.append(HeureSupp.chantier_id.in_(c.chantier_ids))
+    if c.sur_carte is not None:
+        f.append(condition_sur_carte(HeureSupp.chantier_id, c.sur_carte))
     if c.fonction_ids:
         f.append(HeureSupp.fonction_id.in_(c.fonction_ids))
     if c.cin and c.cin.strip():

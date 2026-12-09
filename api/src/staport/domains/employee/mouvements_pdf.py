@@ -360,6 +360,8 @@ def filtres_appliques(
         resultat.append(("CIN", c.cin.strip()))
     if c.chantier_ids:
         resultat.append(("Chantiers", _pluriel(len(c.chantier_ids), "chantier", "chantiers")))
+    if c.sur_carte is not None:
+        resultat.append(("Sur la carte", "Oui" if c.sur_carte else "Non"))
     if c.equipe_ids:
         sans = c.equipe_ids == [0]
         resultat.append(("Équipes", "Sans équipe" if sans else _pluriel(len(c.equipe_ids), "équipe", "équipes")))

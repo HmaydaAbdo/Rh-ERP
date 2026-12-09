@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { lireSurCarte } from '../../chantier/sur-carte';
 import { DecimalPipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -92,6 +93,7 @@ export class HeuresSuppListComponent {
     const f = this.criteres;
     const valeurs = [f.periode && `Mois : ${f.periode}`, f.nomPrenom && `Nom : ${f.nomPrenom}`, f.cin && `CIN : ${f.cin}`].filter(Boolean);
     if (f.chantierIds?.length) valeurs.push(`Chantiers : ${f.chantierIds.join(', ')}`);
+    if (f.surCarte !== undefined) valeurs.push(f.surCarte ? 'Chantiers sur la carte' : 'Chantiers hors carte');
     if (f.equipeIds?.length) valeurs.push(`Équipes : ${f.equipeIds.join(', ')}`);
     if (f.fonctionIds?.length) valeurs.push(`Fonctions : ${f.fonctionIds.join(', ')}`);
     return valeurs.join(' · ') || 'Toutes les heures supplémentaires';
@@ -110,6 +112,7 @@ export class HeuresSuppListComponent {
         nomPrenom: params.get('nom')?.trim() || undefined,
         cin: params.get('cin')?.trim() || undefined,
         chantierIds: ids('chantierIds'),
+        surCarte: lireSurCarte(params.get('carte')) ?? undefined,
         equipeIds: ids('equipeIds'),
         fonctionIds: ids('fonctionIds')
       };

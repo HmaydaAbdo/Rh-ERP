@@ -207,6 +207,7 @@ La modification ajoute `version` (`entier`, obligatoire) et `statut` (`EmployeeS
 | `fonctionIds` | `liste d'entiers` ou `null` | 500 éléments au plus; identifiants strictement positifs, jamais `null` |
 | `chantierIds` | `liste d'entiers` ou `null` | 500 éléments au plus; identifiants positifs, `0` = sans chantier, jamais `null` dans la liste |
 | `equipeIds` | `liste d'entiers` ou `null` | 500 éléments au plus; identifiants positifs, `0` = sans équipe, jamais `null` dans la liste |
+| `surCarte` | `booléen` ou `null` | `true` = chantier affiché sur la carte ; `false` = chantier hors carte ou sans chantier ; absent = tous. Même filtre sur Employés, Sorties, Entrants, Cycles, Paie et Heures sup (URL `carte=oui|non`) |
 | `statut` | `EmployeeStatut` ou `null` | `ACTIF`, `INACTIF`; absent = tous |
 
 Une liste absente ou vide ne filtre pas cette dimension. Les dimensions se combinent par « et »;

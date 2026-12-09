@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { argumentSurCarte } from '../chantier/sur-carte';
 import { AUCUN_FILTRE } from '../employee/filtres/employee-filtres';
 import { MouvementFiltres } from './mouvement-filtres';
 
@@ -16,6 +17,7 @@ export const formeFiltresMouvement = {
   cin: z.string().max(20).optional().describe('CIN à rechercher.'),
   fonctionIds: identifiants.optional().describe('Identifiants des fonctions.'),
   chantierIds: identifiants.optional().describe('Identifiants des chantiers ; 0 = sans affectation courante.'),
+  surCarte: argumentSurCarte,
   equipeIds: identifiants.optional().describe('Identifiants des équipes ; 0 = sans affectation courante.'),
   reinitialiser: z.boolean().optional().describe('Vrai pour effacer les filtres (le mois reste celui de la page) avant d’appliquer les autres.')
 };
@@ -26,6 +28,7 @@ export interface DemandeFiltresMouvement {
   cin?: string;
   fonctionIds?: number[];
   chantierIds?: number[];
+  surCarte?: boolean | null;
   equipeIds?: number[];
   reinitialiser?: boolean;
 }
@@ -40,6 +43,7 @@ export function fusionnerFiltresMouvement(courants: MouvementFiltres, demande: D
       cin: demande.cin ?? base.employes.cin,
       fonctionIds: demande.fonctionIds ?? base.employes.fonctionIds,
       chantierIds: demande.chantierIds ?? base.employes.chantierIds,
+      surCarte: demande.surCarte === undefined ? base.employes.surCarte : demande.surCarte,
       equipeIds: demande.equipeIds ?? base.employes.equipeIds,
       statut: null,
       salaireACompleter: false, cnssARedeclarer: false

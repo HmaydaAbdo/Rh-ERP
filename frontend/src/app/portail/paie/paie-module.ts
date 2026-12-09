@@ -23,6 +23,7 @@ export const MODULE_PAIE: ModulePerimetre = {
       nomPrenom: filtres.nomPrenom.trim() || undefined,
       cin: filtres.cin.trim() || undefined,
       chantierIds: portee.chantierIds,
+      surCarte: filtres.surCarte ?? undefined,
       equipeIds: portee.equipeIds,
       fonctionIds: portee.fonctionIds
     };

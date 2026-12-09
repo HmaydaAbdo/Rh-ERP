@@ -9,12 +9,14 @@ import { MenuAction } from '../../../shared/ui/menu/menu-button.component';
 import { SplitButtonComponent } from '../../../shared/ui/menu/split-button.component';
 import { MonthInputComponent } from '../../../shared/ui/month-input/month-input.component';
 import { LazySelectComponent } from '../../../shared/ui/lazy-select/lazy-select.component';
+import { SelectComponent } from '../../../shared/ui/select/select.component';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
 import { DialogComponent } from '../../../shared/ui/dialog/dialog.component';
 import { AuthService } from '../../../core/auth/services/auth.service';
 import { ChantierReferenceService } from '../../../shared/reference-data/chantier-reference.service';
 import { EquipeReferenceService } from '../../../shared/reference-data/equipe-reference.service';
 import { FunctionReferenceService } from '../../../shared/reference-data/function-reference.service';
+import { choixSurCarte, lireSurCarte, OPTIONS_SUR_CARTE, parametreSurCarte } from '../../chantier/sur-carte';
 import { libellePeriode } from '../../paie/paie-format';
 import { HeuresSuppExportMode, HeuresSuppSearchCriteria } from '../models/heures-supp.model';
 import { HeuresSuppService } from '../services/heures-supp.service';
@@ -36,7 +38,7 @@ const CONFIG: CollectionShellConfig = {
 
 @Component({
   selector: 'app-heures-supp-vues',
-  imports: [CollectionShellComponent, SplitButtonComponent, MonthInputComponent, LazySelectComponent, ButtonComponent, DialogComponent, RouterLink],
+  imports: [CollectionShellComponent, SplitButtonComponent, MonthInputComponent, LazySelectComponent, SelectComponent, ButtonComponent, DialogComponent, RouterLink],
   template: `
     <app-collection-shell [configuration]="configuration">
       <stp-split-button collection-actions label="Importer" icon="upload" moreLabel="Autres actions d’import" [items]="menuImport" [disabled]="telechargementModele()" (clicked)="ouvrirImport()" />
@@ -47,6 +49,7 @@ const CONFIG: CollectionShellConfig = {
         <input class="stp-input" type="search" placeholder="Nom &amp; prénom" aria-label="Nom et prénom" autocomplete="off" [value]="nomPrenom()" (input)="saisirTexte('nom', $event)" />
         <input class="stp-input" type="search" placeholder="CIN" aria-label="CIN" autocomplete="off" spellcheck="false" [value]="cin()" (input)="saisirTexte('cin', $event)" />
         @if (peutLireChantier()) { <app-lazy-select ariaLabel="Chantiers" [source]="chantiers" [multiple]="true" [bulkFilterActions]="true" optionLabel="code" placeholder="Chantiers" summaryLabel="{0} chantiers" [value]="chantierIds()" (valueChange)="choisirIds('chantierIds', $event)" /> }
+        @if (peutLireChantier()) { <stp-select ariaLabel="Chantier sur la carte" placeholder="Carte" [options]="optionsSurCarte" [value]="surCarte()" (valueChange)="choisirSurCarte($event)" /> }
         @if (peutLireEquipe()) { <app-lazy-select ariaLabel="Équipes" [source]="equipes" [multiple]="true" [bulkFilterActions]="true" optionLabel="libelle" placeholder="Équipes" summaryLabel="{0} équipes" [value]="equipeIds()" (valueChange)="choisirIds('equipeIds', $event)" /> }
         @if (peutLireFonction()) { <app-lazy-select ariaLabel="Fonctions" [source]="fonctions" [multiple]="true" [bulkFilterActions]="true" optionLabel="libelle" placeholder="Fonctions" summaryLabel="{0} fonctions" [value]="fonctionIds()" (valueChange)="choisirIds('fonctionIds', $event)" /> }
         <button stp-button variant="text" icon="x" class="app-toolbar__clear" type="button" aria-label="Effacer les filtres" [disabled]="!aDesFiltres()" (click)="effacerFiltres()">Effacer</button>
@@ -74,6 +77,8 @@ export class HeuresSuppVuesComponent {
   protected readonly nomPrenom = signal('');
   protected readonly cin = signal('');
   protected readonly chantierIds = signal<number[]>([]);
+  protected readonly surCarte = signal<boolean | null>(null);
+  protected readonly optionsSurCarte = OPTIONS_SUR_CARTE;
   protected readonly equipeIds = signal<number[]>([]);
   protected readonly fonctionIds = signal<number[]>([]);
   protected readonly chantiers = inject(ChantierReferenceService);
@@ -101,6 +106,7 @@ export class HeuresSuppVuesComponent {
       this.nomPrenom.set(params.get('nom') ?? '');
       this.cin.set(params.get('cin') ?? '');
       this.chantierIds.set(this.lireIds(params.get('chantierIds')));
+      this.surCarte.set(lireSurCarte(params.get('carte')));
       this.equipeIds.set(this.lireIds(params.get('equipeIds')));
       this.fonctionIds.set(this.lireIds(params.get('fonctionIds')));
     });
@@ -124,7 +130,7 @@ export class HeuresSuppVuesComponent {
   protected peutLireChantier(): boolean { return this.auth.hasPermission('CHANTIER_READ'); }
   protected peutLireEquipe(): boolean { return this.auth.hasPermission('EQUIPE_READ'); }
   protected peutLireFonction(): boolean { return this.auth.hasPermission('FUNCTION_READ'); }
-  protected aDesFiltres(): boolean { return !!(this.mois() || this.nomPrenom() || this.cin() || this.chantierIds().length || this.equipeIds().length || this.fonctionIds().length); }
+  protected aDesFiltres(): boolean { return !!(this.mois() || this.nomPrenom() || this.cin() || this.chantierIds().length || this.surCarte() !== null || this.equipeIds().length || this.fonctionIds().length); }
   protected saisirTexte(cle: 'nom' | 'cin', event: Event): void {
     const valeur = (event.target as HTMLInputElement).value.trim();
     (cle === 'nom' ? this.nomPrenom : this.cin).set(valeur);
@@ -135,9 +141,14 @@ export class HeuresSuppVuesComponent {
     (cle === 'chantierIds' ? this.chantierIds : cle === 'equipeIds' ? this.equipeIds : this.fonctionIds).set(ids);
     void this.router.navigate([], { relativeTo: this.route, queryParams: { [cle]: ids.length ? ids.join(',') : null, page: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
+  protected choisirSurCarte(value: unknown): void {
+    const surCarte = choixSurCarte(value);
+    this.surCarte.set(surCarte);
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { carte: parametreSurCarte(surCarte), page: null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
   protected effacerFiltres(): void {
-    this.nomPrenom.set(''); this.cin.set(''); this.chantierIds.set([]); this.equipeIds.set([]); this.fonctionIds.set([]); this.mois.set(null);
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { periode: null, nom: null, cin: null, chantierIds: null, equipeIds: null, fonctionIds: null, page: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.nomPrenom.set(''); this.cin.set(''); this.chantierIds.set([]); this.surCarte.set(null); this.equipeIds.set([]); this.fonctionIds.set([]); this.mois.set(null);
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { periode: null, nom: null, cin: null, chantierIds: null, carte: null, equipeIds: null, fonctionIds: null, page: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
   private lireIds(value: string | null): number[] { return value?.split(',').map(Number).filter((id) => Number.isInteger(id) && id >= 0) ?? []; }
 

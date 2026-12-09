@@ -4,9 +4,9 @@ import { AUCUN_FILTRE, PaieFiltres, lireFiltres, versCriteres, versParametres } 
 
 describe('filtres de la paie (URL)', () => {
     it('lit tous les filtres d\'une URL', () => {
-        const filtres = lireFiltres(convertToParamMap({ periode: '2026-08', nom: 'ali', cin: 'AB1', chantierIds: '3,4', fonctionIds: '7', equipeIds: '2' }));
+        const filtres = lireFiltres(convertToParamMap({ periode: '2026-08', nom: 'ali', cin: 'AB1', chantierIds: '3,4', carte: 'non', fonctionIds: '7', equipeIds: '2' }));
 
-        expect(filtres).toEqual({ periode: '2026-08', nomPrenom: 'ali', cin: 'AB1', chantierIds: [3, 4], fonctionIds: [7], equipeIds: [2] });
+        expect(filtres).toEqual({ periode: '2026-08', nomPrenom: 'ali', cin: 'AB1', chantierIds: [3, 4], surCarte: false, fonctionIds: [7], equipeIds: [2] });
     });
 
     it('ignore les valeurs invalides', () => {
@@ -28,6 +28,7 @@ describe('filtres de la paie (URL)', () => {
             nom: null,
             cin: null,
             chantierIds: null,
+            carte: null,
             fonctionIds: null,
             equipeIds: null
         });
@@ -40,7 +41,7 @@ describe('filtres de la paie (URL)', () => {
     });
 
     it('relit ce qu\'il a écrit', () => {
-        const filtres: PaieFiltres = { periode: '2026-07', nomPrenom: 'ali', cin: 'AB1', chantierIds: [3, 4], fonctionIds: [7], equipeIds: [2, 5] };
+        const filtres: PaieFiltres = { periode: '2026-07', nomPrenom: 'ali', cin: 'AB1', chantierIds: [3, 4], surCarte: true, fonctionIds: [7], equipeIds: [2, 5] };
 
         const params = Object.fromEntries(Object.entries(versParametres(filtres)).filter(([, valeur]) => valeur !== null));
 

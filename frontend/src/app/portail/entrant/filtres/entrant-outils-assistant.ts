@@ -21,7 +21,7 @@ export function outilFiltresEntrants(courants: () => MouvementFiltres, appliquer
   return {
     name: 'entrants_regler_filtres',
     description:
-      'Règle le mois et les filtres de la page « Entrants » actuellement ouverte (mois, nom, CIN, fonctions, chantiers, équipes, types d’entrée). ' +
+      'Règle le mois et les filtres de la page « Entrants » actuellement ouverte (mois, nom, CIN, fonctions, chantiers, chantiers sur la carte ou non, équipes, types d’entrée). ' +
       'À utiliser seulement si l’écran ouvert est celui des entrants. Ne change pas de page.',
     parameters: parametres,
     handler: async (demande) => {

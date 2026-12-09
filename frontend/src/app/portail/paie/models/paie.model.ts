@@ -135,6 +135,8 @@ export interface PaieSearchCriteria {
   periode?: string;
   fonctionIds?: number[];
   chantierIds?: number[];
+  /** Chantier affiché sur la carte (`true`) ou non (`false`). */
+  surCarte?: boolean;
   equipeIds?: number[];
 }
 

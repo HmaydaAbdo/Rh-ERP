@@ -1,16 +1,19 @@
 import { ParamMap, Params } from '@angular/router';
 
+import { lireSurCarte, parametreSurCarte } from '../../chantier/sur-carte';
 import { EmployeeSearchCriteria, EmployeeStatut } from '../models/employee.model';
 
 /**
  * Filtres de la barre commune aux vues des employés. Ils vivent dans l'URL (`?nom=ali&cin=ab1&fonctionIds=7&chantierIds=3,4
- * &equipeIds=2&statut=ACTIF&salaire=a-completer&cnss=a-redeclarer`) : tout lien et retour navigateur les conserve, et chaque vue les lit sans passer par un état partagé.
+ * &carte=oui&equipeIds=2&statut=ACTIF&salaire=a-completer&cnss=a-redeclarer`) : tout lien et retour navigateur les conserve, et chaque vue les lit sans passer par un état partagé.
  */
 export interface EmployeeFiltres {
   nomPrenom: string;
   cin: string;
   fonctionIds: number[];
   chantierIds: number[];
+  /** Chantier affiché sur la carte (`true`), hors carte ou sans chantier (`false`), tous (`null`). */
+  surCarte: boolean | null;
   /** `0` = sans affectation courante (chantier ou équipe). */
   equipeIds: number[];
   statut: EmployeeStatut | null;
@@ -25,6 +28,7 @@ export const AUCUN_FILTRE: EmployeeFiltres = {
   cin: '',
   fonctionIds: [],
   chantierIds: [],
+  surCarte: null,
   equipeIds: [],
   statut: null,
   salaireACompleter: false,
@@ -56,6 +60,7 @@ export function lireFiltres(params: ParamMap): EmployeeFiltres {
     cin: params.get('cin') ?? '',
     fonctionIds: ids('fonctionIds'),
     chantierIds: ids('chantierIds'),
+    surCarte: lireSurCarte(params.get('carte')),
     equipeIds: ids('equipeIds'),
     statut: STATUTS.find((s) => s === statut) ?? null,
     salaireACompleter: params.get('salaire') === SALAIRE_A_COMPLETER,
@@ -71,6 +76,7 @@ export function versParametres(filtres: EmployeeFiltres): Params {
     cin: filtres.cin.trim() || null,
     fonctionIds: liste(filtres.fonctionIds),
     chantierIds: liste(filtres.chantierIds),
+    carte: parametreSurCarte(filtres.surCarte),
     equipeIds: liste(filtres.equipeIds),
     statut: filtres.statut,
     salaire: filtres.salaireACompleter ? SALAIRE_A_COMPLETER : null,
@@ -86,6 +92,7 @@ export function versCriteres(filtres: EmployeeFiltres): EmployeeSearchCriteria {
     cin: filtres.cin.trim() || undefined,
     fonctionIds: ids(filtres.fonctionIds),
     chantierIds: ids(filtres.chantierIds),
+    surCarte: filtres.surCarte ?? undefined,
     equipeIds: ids(filtres.equipeIds),
     statut: filtres.statut ?? undefined,
     salaireACompleter: filtres.salaireACompleter || undefined,

@@ -12,6 +12,7 @@ from decimal import Decimal
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from staport.domains.chantier.carte_filtre import condition_sur_carte
 from staport.domains.chantier.models import Chantier
 from staport.domains.employee.models import Employee, EmployeeSortie
 from staport.domains.equipe.models import Equipe
@@ -80,6 +81,8 @@ async def lignes_effectifs(s: AsyncSession, c: PaieRecherche) -> list[tuple[int,
     q = select(Paie.periode, Paie.employee_id, Paie.chantier_id).join(Employee, Employee.id == Paie.employee_id)
     if c.chantier_ids:
         q = q.where(Paie.chantier_id.in_(c.chantier_ids))
+    if c.sur_carte is not None:
+        q = q.where(condition_sur_carte(Paie.chantier_id, c.sur_carte))
     if c.fonction_ids:
         q = q.where(Paie.fonction_id.in_(c.fonction_ids))
     if c.equipe_ids:

@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from staport.domains.chantier.carte_filtre import chantiers_sur_carte
 from staport.domains.chantier.models import Chantier
 from staport.domains.common.audit_contexte import Auditeur, TypeOperation
 from staport.domains.common.cles import CIN_REGLE, cin_canonique, cin_valide, cle
@@ -488,7 +489,8 @@ class ServiceEmployee:
 
     async def cycles(self, s: AsyncSession, recherche: EmployeeCyclesRecherche) -> list[EmployeeCycleReponse]:
         async with s.begin():
-            return filtrer(await lire_cycles(s), recherche)
+            carte = await chantiers_sur_carte(s) if recherche.sur_carte is not None else None
+            return filtrer(await lire_cycles(s), recherche, carte)
 
     async def periodes(self, s: AsyncSession, i: int) -> list[EmployeePeriodeReponse]:
         async with s.begin():
@@ -1021,6 +1023,7 @@ class ServiceEmployee:
                 )
             ).all()
             derniers = await derniers_bulletins(s, [employe.id for _, employe, _, _ in rows], periode)
+            carte = await chantiers_sur_carte(s) if filtres is not None and filtres.sur_carte is not None else None
         motifs: dict[str, int] = {}
         sorties: list[EmployeeSortieReponse] = []
         for brut, employe, fonction_fiche, embauche_close in rows:
@@ -1033,6 +1036,7 @@ class ServiceEmployee:
                 fonction_id=dernier.fonction_id if dernier else employe.fonction_id,
                 chantier_id=dernier.chantier_id if dernier else None,
                 equipe_id=dernier.equipe_id if dernier else None,
+                carte=carte,
             ):
                 continue
             # Motifs proposés : le périmètre sans le filtre de motif (STC choisi, les autres restent).

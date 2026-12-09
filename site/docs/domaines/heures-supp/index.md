@@ -10,7 +10,7 @@ Il s'appuie sur les domaines Employé, Paie et Chantier pour identifier les pers
 les STC. Il ne modifie pas les données de Paie.
 
 Les vues sont **Tabulaire**, **Cartes** et **Analytique**. Cartes et Analytique étendent le socle partagé du périmètre et leurs agrégats sont calculés côté API FastAPI du domaine.
-La vue Tabulaire filtre par période, chantier, équipe, fonction, CIN et nom/prénom. Elle affiche les champs conservés pour le calcul et le suivi métier, dont CIN, S/H, P/H, Montant, statut STC/sortie, STC, Forfait et Net à payer. Le total Net à payer porte sur tout le résultat filtré, indépendamment de la pagination ; le PDF exporte les mêmes lignes et ce total.
+La vue Tabulaire filtre par période, chantier, chantier sur la carte ou non (`surCarte`, URL `carte=oui|non`), équipe, fonction, CIN et nom/prénom. Elle affiche les champs conservés pour le calcul et le suivi métier, dont CIN, S/H, P/H, Montant, statut STC/sortie, STC, Forfait et Net à payer. Le total Net à payer porte sur tout le résultat filtré, indépendamment de la pagination ; le PDF exporte les mêmes lignes et ce total.
 L'ajout et la modification utilisent des écrans dédiés, selon le parcours des domaines Paie et Équipe. L'import se fait par un assistant multistep, un chantier à la fois.
 Le bouton fractionné « Importer un chantier » de la collection donne aussi accès au modèle Excel avant l'ouverture du wizard.
 

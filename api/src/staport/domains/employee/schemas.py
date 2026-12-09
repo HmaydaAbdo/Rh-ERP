@@ -207,6 +207,8 @@ class EmployeeRecherche(ModeleApi):
     recherche: Annotated[str | None, Field(max_length=150)] = None
     fonction_ids: list[int] | None = None
     chantier_ids: list[int] | None = None
+    # Chantier affiché sur la carte (oui / non, sans chantier compris dans « non ») ; absent = tous.
+    sur_carte: bool | None = None
     equipe_ids: list[int] | None = None
     statut: EmployeeStatut | None = None
     # Fiches sans salaire, à compléter par la paie : filtre réservé à la lecture de la Rémunération.
@@ -305,6 +307,8 @@ class EmployeeAffectationRecherche(ModeleApi):
     cin: Annotated[str | None, Field(max_length=30)] = None
     fonction_ids: Annotated[list[int] | None, Field(max_length=50)] = None
     chantier_ids: Annotated[list[int] | None, Field(max_length=50)] = None
+    # Chantier affiché sur la carte (oui / non, sans chantier compris dans « non ») ; absent = tous.
+    sur_carte: bool | None = None
     # `0` désigne les mouvements sans équipe, comme dans les autres recherches.
     equipe_ids: Annotated[list[int] | None, Field(max_length=50)] = None
 

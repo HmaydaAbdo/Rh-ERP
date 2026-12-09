@@ -7,6 +7,7 @@ import { EquipeReferenceService } from '../../../shared/reference-data/equipe-re
 import { FunctionReferenceService } from '../../../shared/reference-data/function-reference.service';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
 import { SelectComponent } from '../../../shared/ui/select/select.component';
+import { OPTIONS_SUR_CARTE } from '../../chantier/sur-carte';
 import { EmployeeDroits } from '../models/employee-droits';
 import { STATUT_EMPLOYE_OPTIONS } from '../models/employee-statut';
 import { AUCUN_FILTRE, EmployeeFiltres, memesFiltres } from './employee-filtres';
@@ -14,7 +15,7 @@ import { AUCUN_FILTRE, EmployeeFiltres, memesFiltres } from './employee-filtres'
 const DEBOUNCE_RECHERCHE_MS = 300;
 
 /**
- * Barre de filtres commune aux vues des employés : nom, CIN, fonctions, chantiers, équipes et statut. Le composant n'a pas d'état propre
+ * Barre de filtres commune aux vues des employés : nom, CIN, fonctions, chantiers (et leur présence sur la carte), équipes et statut. Le composant n'a pas d'état propre
  * au-delà de ce qu'il affiche : la valeur vient de la page (`value`, l'URL), chaque changement est émis (`valueChange`, les
  * saisies de texte après un court délai) et c'est la page qui le met dans l'URL.
  */
@@ -45,6 +46,8 @@ const DEBOUNCE_RECHERCHE_MS = 300;
         ariaLabel="Chantier"
         placeholder="Chantier"
       ></app-lazy-select>
+
+      <stp-select [formField]="formulaire.surCarte" [options]="optionsSurCarte" ariaLabel="Chantier sur la carte" placeholder="Carte"></stp-select>
 
       <app-lazy-select
         [formField]="formulaire.equipeIds"
@@ -91,6 +94,7 @@ export class EmployeeFiltresComponent {
   readonly avecStatut = input(true);
 
   protected readonly statutOptions = STATUT_EMPLOYE_OPTIONS;
+  protected readonly optionsSurCarte = OPTIONS_SUR_CARTE;
   /** Le filtre « Salaire à compléter » n'est proposé qu'à qui voit la rémunération (gestionnaire de paie, admin). */
   protected readonly voitRemuneration = inject(EmployeeDroits).voitRemuneration;
   protected readonly voitCnss = inject(EmployeeDroits).voitCnss;

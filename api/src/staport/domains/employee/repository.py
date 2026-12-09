@@ -7,6 +7,7 @@ from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from staport.domains.chantier.carte_filtre import condition_sur_carte
 from staport.domains.chantier.models import Chantier
 from staport.domains.common.cles import cin_canonique
 from staport.domains.common.pagination import Pagination
@@ -114,6 +115,8 @@ def filtres(c: EmployeeRecherche) -> list[ColumnElement[bool]]:
         f.append(Employee.fonction_id.in_(c.fonction_ids))
     if c.chantier_ids:
         f.append(Employee.chantier_id.in_(c.chantier_ids))
+    if c.sur_carte is not None:
+        f.append(condition_sur_carte(Employee.chantier_id, c.sur_carte))
     if c.equipe_ids:
         equipe_filtres: list[ColumnElement[bool]] = []
         if ids := [x for x in c.equipe_ids if x]:

@@ -34,6 +34,8 @@ class HeuresSuppModificationRequete(ModeleApi):
 class HeuresSuppRecherche(ModeleApi):
     periode: PeriodePaie | None = None
     chantier_ids: Annotated[list[int], Field(max_length=500)] | None = None
+    # Chantier affiché sur la carte (oui / non, sans chantier compris dans « non ») ; absent = tous.
+    sur_carte: bool | None = None
     equipe_ids: Annotated[list[int], Field(max_length=500)] | None = None
     fonction_ids: Annotated[list[int], Field(max_length=500)] | None = None
     cin: Annotated[str, Field(max_length=30)] | None = None
@@ -49,6 +51,8 @@ class HeuresSuppSuppressionMois(ModeleApi):
 class HeuresSuppSuppressionGroupe(ModeleApi):
     periode: PeriodePaie
     chantier_ids: Annotated[list[int], Field(max_length=500)] | None = None
+    # Chantier affiché sur la carte (oui / non, sans chantier compris dans « non ») ; absent = tous.
+    sur_carte: bool | None = None
     equipe_ids: Annotated[list[int], Field(max_length=500)] | None = None
     fonction_ids: Annotated[list[int], Field(max_length=500)] | None = None
     cin: Annotated[str, Field(max_length=30)] | None = None

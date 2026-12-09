@@ -1,6 +1,7 @@
 import type { FrontendToolConfig } from '@copilotkit/angular';
 import { z } from 'zod';
 
+import { argumentSurCarte } from '../../chantier/sur-carte';
 import { AUCUN_FILTRE, EmployeeFiltres } from './employee-filtres';
 
 const identifiants = z.array(z.number().int().nonnegative()).max(50);
@@ -13,6 +14,7 @@ const parametres = z.object({
   chantierIds: identifiants
     .optional()
     .describe('Identifiants des chantiers ; 0 = sans affectation courante.'),
+  surCarte: argumentSurCarte,
   equipeIds: identifiants
     .optional()
     .describe('Identifiants des équipes ; 0 = sans affectation courante.'),
@@ -50,6 +52,7 @@ export function fusionnerFiltres(
     cin: demande.cin ?? base.cin,
     fonctionIds: demande.fonctionIds ?? base.fonctionIds,
     chantierIds: demande.chantierIds ?? base.chantierIds,
+    surCarte: demande.surCarte === undefined ? base.surCarte : demande.surCarte,
     equipeIds: demande.equipeIds ?? base.equipeIds,
     statut: demande.statut === undefined ? base.statut : demande.statut,
     salaireACompleter: demande.salaireACompleter ?? base.salaireACompleter,
@@ -69,7 +72,7 @@ export function outilFiltresEmployes(
   return {
     name: 'employes_regler_filtres',
     description:
-      'Règle les filtres de la page « Employés » actuellement ouverte (nom, CIN, fonctions, chantiers, équipes, statut, ' +
+      'Règle les filtres de la page « Employés » actuellement ouverte (nom, CIN, fonctions, chantiers, chantiers sur la carte ou non, équipes, statut, ' +
       'salaire à compléter). ' +
       'À utiliser seulement si l’écran ouvert est la liste des employés. Ne change pas de page.',
     parameters: parametres,

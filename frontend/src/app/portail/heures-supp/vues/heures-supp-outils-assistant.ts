@@ -1,6 +1,8 @@
 import type { FrontendToolConfig } from '@copilotkit/angular';
 import { z } from 'zod';
 
+import { argumentSurCarte, parametreSurCarte } from '../../chantier/sur-carte';
+
 const identifiants = z.array(z.number().int().nonnegative()).max(50);
 
 const parametres = z.object({
@@ -13,6 +15,7 @@ const parametres = z.object({
   nom: z.string().max(100).optional().describe('Nom ou prénom à rechercher.'),
   cin: z.string().max(20).optional().describe('CIN à rechercher.'),
   chantierIds: identifiants.optional().describe('Identifiants des chantiers.'),
+  surCarte: argumentSurCarte,
   equipeIds: identifiants
     .optional()
     .describe('Identifiants des équipes ; 0 = sans équipe.'),
@@ -32,6 +35,7 @@ const TOUS_VIDES = {
   nom: null,
   cin: null,
   chantierIds: null,
+  carte: null,
   equipeIds: null,
   fonctionIds: null,
 };
@@ -50,6 +54,9 @@ export function parametresUrlHeuresSupp(
     ...(demande.chantierIds !== undefined
       ? { chantierIds: liste(demande.chantierIds) }
       : {}),
+    ...(demande.surCarte !== undefined
+      ? { carte: parametreSurCarte(demande.surCarte) }
+      : {}),
     ...(demande.equipeIds !== undefined
       ? { equipeIds: liste(demande.equipeIds) }
       : {}),
@@ -67,7 +74,7 @@ export function outilFiltresHeuresSupp(
   return {
     name: 'heures_supp_regler_filtres',
     description:
-      'Règle les filtres de la page « Heures supplémentaires » actuellement ouverte (mois, nom, CIN, chantiers, équipes, fonctions). ' +
+      'Règle les filtres de la page « Heures supplémentaires » actuellement ouverte (mois, nom, CIN, chantiers, chantiers sur la carte ou non, équipes, fonctions). ' +
       'À utiliser seulement si l’écran ouvert est la liste des heures supplémentaires. Ne change pas de page.',
     parameters: parametres,
     handler: async (demande) => {

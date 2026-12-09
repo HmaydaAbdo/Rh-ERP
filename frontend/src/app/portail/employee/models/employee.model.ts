@@ -91,6 +91,8 @@ export interface EmployeeSearchCriteria {
   cin?: string;
   fonctionIds?: number[];
   chantierIds?: number[];
+  /** Chantier affiché sur la carte (`true`) ou non, sans chantier compris (`false`). */
+  surCarte?: boolean;
   equipeIds?: number[];
   statut?: EmployeeStatut;
   /** Titulaire exact d'un matricule (réservé à qui voit la CNSS). */

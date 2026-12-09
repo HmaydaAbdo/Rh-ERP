@@ -47,6 +47,8 @@ class PaieRecherche(ModeleApi):
     periode: PeriodePaie | None = None
     fonction_ids: list[int] | None = None
     chantier_ids: list[int] | None = None
+    # Chantier affiché sur la carte (oui / non, sans chantier compris dans « non ») ; absent = tous.
+    sur_carte: bool | None = None
     equipe_ids: list[int] | None = None
 
 
@@ -420,6 +422,8 @@ class PaieRapportRequete(ModeleApi):
     fonction_id: int | None = None
     chantier_ids: list[int] | None = Field(default=None, max_length=500)
     chantier_id: int | None = None
+    # Chantier affiché sur la carte (oui / non, sans chantier compris dans « non ») ; absent = tous.
+    sur_carte: bool | None = None
     equipes_par_chantier: dict[str, list[str]] | None = None
     regroupements_equipes_par_chantier: dict[str, list[list[str]]] | None = None
     materiel: dict[str, Annotated[int | None, Field(ge=0, le=999)]] | None = None

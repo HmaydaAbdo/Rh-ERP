@@ -117,6 +117,7 @@ export class HeuresSuppCartesComponent {
     if (criteres.cin) lignes.push(`CIN contient « ${criteres.cin} »`);
     const compter = (ids: number[] | undefined): number => ids?.length ?? 0;
     if (compter(criteres.chantierIds) > 1) lignes.push(`${compter(criteres.chantierIds)} chantiers sélectionnés`);
+    if (criteres.surCarte !== undefined) lignes.push(criteres.surCarte ? 'Chantiers sur la carte' : 'Chantiers hors carte');
     if (compter(criteres.equipeIds) > 1) lignes.push(`${compter(criteres.equipeIds)} équipes sélectionnées`);
     if (compter(criteres.fonctionIds) > 1) lignes.push(`${compter(criteres.fonctionIds)} fonctions sélectionnées`);
     return lignes;

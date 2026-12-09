@@ -25,6 +25,8 @@ export interface HeuresSuppSearchCriteria {
   /** Plusieurs mois (export) : prime sur `periode` côté serveur quand elle est fournie. */
   periodes?: string[];
   chantierIds?: number[];
+  /** Chantier affiché sur la carte (`true`) ou non (`false`). */
+  surCarte?: boolean;
   equipeIds?: number[];
   fonctionIds?: number[];
   cin?: string;

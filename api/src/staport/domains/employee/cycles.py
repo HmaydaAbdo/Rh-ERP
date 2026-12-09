@@ -2,6 +2,7 @@
 `periodes.py`."""
 
 from collections import defaultdict
+from collections.abc import Collection
 from datetime import date
 from io import BytesIO
 from typing import cast
@@ -44,7 +45,9 @@ def situation(ligne: EmployeeCycleReponse) -> SituationPeriode:
     return SituationPeriode.EN_COURS if ligne.en_cours else SituationPeriode.TERMINEE
 
 
-def filtrer(lignes: list[EmployeeCycleReponse], r: EmployeeCyclesRecherche) -> list[EmployeeCycleReponse]:
+def filtrer(
+    lignes: list[EmployeeCycleReponse], r: EmployeeCyclesRecherche, carte: Collection[int] | None = None
+) -> list[EmployeeCycleReponse]:
     """Les filtres des trois vues et de l'export : une règle, un seul endroit (`0` = sans chantier ou sans équipe)."""
     return [
         x
@@ -56,6 +59,7 @@ def filtrer(lignes: list[EmployeeCycleReponse], r: EmployeeCyclesRecherche) -> l
             fonction_id=x.fonction_id,
             chantier_id=x.chantier_id or 0,
             equipe_id=x.equipe_id,
+            carte=carte,
         )
         and (not r.reembauches or x.nombre_periodes > 1)
         and (r.situation is None or situation(x) == r.situation)

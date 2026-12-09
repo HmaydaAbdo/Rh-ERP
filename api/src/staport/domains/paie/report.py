@@ -13,6 +13,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
+from staport.domains.chantier.carte_filtre import condition_sur_carte
 from staport.domains.chantier.models import Chantier
 from staport.domains.common.audit_contexte import Auditeur
 from staport.domains.common.montant import arrondir_montant
@@ -920,6 +921,8 @@ def _conditions(periodes: Sequence[str | int], requete: PaieRapportRequete) -> l
         conditions.append(Paie.chantier_id.in_(requete.chantier_ids))
     elif requete.chantier_id is not None:
         conditions.append(Paie.chantier_id == requete.chantier_id)
+    if requete.sur_carte is not None:
+        conditions.append(condition_sur_carte(Paie.chantier_id, requete.sur_carte))
     return conditions
 
 
