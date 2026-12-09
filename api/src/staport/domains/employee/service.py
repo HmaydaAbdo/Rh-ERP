@@ -21,6 +21,7 @@ from staport.domains.common.pagination import Pagination
 from staport.domains.common.schemas import Page, creer_page
 from staport.domains.equipe.models import Equipe
 from staport.domains.function.models import Fonction
+from staport.domains.heuresupp import ecouteur as ecouteur_heures_supp
 from staport.domains.heuresupp.models import HeureSupp
 from staport.domains.paie.models import Paie
 from staport.domains.paie.observation import est_stc_ou_sortie
@@ -697,6 +698,7 @@ class ServiceEmployee:
             x.chantier_id = None
             x.equipe_id = None
             await s.flush()
+            await ecouteur_heures_supp.sortie_modifiee(s, i, r.periode)
             comptes = await self._comptes.desactiver_comptes_employe(s, i) if self._comptes else []
             return EmployeeSortieResultat(employe=masquer(await reponse(s, x), droits), comptes=comptes)
 
@@ -750,11 +752,13 @@ class ServiceEmployee:
             await self._reactiver_si_cloture(s, chantier, demande=r.reactiver_chantier, permis=peut_reactiver_chantier)
             if sortie.date_embauche is not None:
                 x.date_embauche = sortie.date_embauche
+            periode_sortie = sortie.periode
             await s.delete(sortie)
             x.statut = EmployeeStatut.ACTIF
             x.chantier_id = chantier
             x.equipe_id = equipe
             await s.flush()
+            await ecouteur_heures_supp.sortie_modifiee(s, i, periode_sortie)
             comptes = await self._comptes.reactiver_comptes_employe(s, i) if self._comptes else []
             return EmployeeSortieResultat(employe=masquer(await reponse(s, x), droits), comptes=comptes)
 

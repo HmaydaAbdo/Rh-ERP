@@ -11,7 +11,6 @@ from staport.domains.common.pagination import Pagination
 from staport.domains.common.schemas import Page, creer_page
 from staport.domains.employee.exceptions import EmployeeIntrouvable
 from staport.domains.employee.models import Employee, TypeSalaire
-from staport.domains.paie.observation import est_stc_ou_sortie
 from staport.domains.paie.periode import afficher_periode
 
 from . import calcul, repository
@@ -195,7 +194,7 @@ class ServiceHeuresSupp:
                 raise HeuresSuppInvalide("Le chantier sélectionné n'existe plus.")
             if await repository.existe(s, r.employee_id, r.periode):
                 raise HeuresSuppInvalide(MESSAGE_DOUBLON)
-            stc = est_stc_ou_sortie(bulletin.observation)
+            stc = await repository.est_stc_du_mois(s, r.employee_id, r.periode, bulletin.observation)
             avec_heures = r.heures_supplementaires is not None
             taux: Decimal | None = None
             if avec_heures:

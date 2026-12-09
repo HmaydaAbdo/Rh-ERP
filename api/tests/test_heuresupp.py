@@ -87,6 +87,7 @@ def jeu(plateforme: Plateforme) -> Iterator[Jeu]:
     with plateforme.moteur.begin() as c:
         c.execute(text("DELETE FROM heures_supp WHERE employee_id = ANY(:e)"), {"e": employes})
         c.execute(text("DELETE FROM paie WHERE employee_id = ANY(:e)"), {"e": employes})
+        c.execute(text("DELETE FROM employe_sortie WHERE employee_id = ANY(:e)"), {"e": employes})
         c.execute(text("DELETE FROM employe WHERE id = ANY(:e)"), {"e": employes})
         c.execute(text("DELETE FROM equipe WHERE id = :q"), {"q": equipe})
         c.execute(text("DELETE FROM chantier WHERE id = ANY(:c)"), {"c": chantiers})
@@ -476,3 +477,54 @@ def test_un_bulletin_lie_ne_peut_pas_etre_supprime(plateforme: Plateforme, entet
         "Supprimez-les d'abord."
     )
     assert apres.status_code == 204
+
+
+def _sortie_en_stc(plateforme: Plateforme, employe: int) -> None:
+    with plateforme.moteur.begin() as c:
+        c.execute(
+            text("INSERT INTO employe_sortie (employee_id, periode, motif) VALUES (:e, :p, 'STC')"),
+            {"e": employe, "p": PERIODE},
+        )
+
+
+def test_un_employe_sorti_en_stc_ce_mois_applique_la_regle_stc_meme_sans_marqueur_sur_le_bulletin(
+    plateforme: Plateforme, entetes: dict[str, str], jeu: Jeu
+) -> None:
+    _sortie_en_stc(plateforme, jeu.employes[0])
+
+    corps = _creer(plateforme, entetes, jeu, 0, heuresSupplementaires="2").json()
+
+    assert (corps["stcOuSortie"], corps["montantDh"], corps["stcDh"], corps["netAPayerDh"]) == (True, 20.0, 20.0, 0.0)
+
+
+def test_sortir_un_employe_en_stc_recalcule_sa_ligne_puis_annuler_la_sortie_la_remet_comme_avant(
+    plateforme: Plateforme, entetes: dict[str, str], jeu: Jeu
+) -> None:
+    # Un mois passé : la sortie ne peut pas être au futur.
+    with plateforme.moteur.begin() as c:
+        c.execute(text("UPDATE paie SET periode = 202501 WHERE id = :i"), {"i": jeu.bulletins[0]})
+    ligne = _creer(plateforme, entetes, jeu, 0, periode="2025-01", heuresSupplementaires="2", forfaitDh="30").json()
+    employe = plateforme.client.get(f"/employees/{jeu.employes[0]}", headers=entetes).json()
+
+    sortie = plateforme.client.post(
+        f"/employees/{jeu.employes[0]}/sortie",
+        headers=entetes,
+        json={"version": employe["version"], "periode": "2025-01", "motif": "STC"},
+    )
+    en_stc = plateforme.client.get(f"/heures-supp/{ligne['id']}", headers=entetes).json()
+    annulation = plateforme.client.post(
+        f"/employees/{jeu.employes[0]}/sortie/annulation",
+        headers=entetes,
+        json={"version": sortie.json()["employe"]["version"]},
+    )
+    apres = plateforme.client.get(f"/heures-supp/{ligne['id']}", headers=entetes).json()
+
+    assert sortie.status_code == 200, sortie.text
+    assert (en_stc["stcOuSortie"], en_stc["stcDh"], en_stc["forfaitDh"], en_stc["netAPayerDh"]) == (
+        True,
+        20.0,
+        30.0,
+        30.0,
+    )
+    assert annulation.status_code == 200, annulation.text
+    assert (apres["stcOuSortie"], apres["stcDh"], apres["netAPayerDh"]) == (False, 0.0, 50.0)

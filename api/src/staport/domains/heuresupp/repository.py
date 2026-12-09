@@ -5,10 +5,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from staport.domains.chantier.models import Chantier
 from staport.domains.common.pagination import Pagination
-from staport.domains.employee.models import Employee
+from staport.domains.employee.models import Employee, EmployeeSortie
 from staport.domains.equipe.models import Equipe
 from staport.domains.function.models import Fonction
 from staport.domains.paie.models import Paie
+from staport.domains.paie.observation import est_stc_ou_sortie
 
 from .models import HeureSupp
 from .schemas import HeuresSuppRecherche
@@ -114,6 +115,11 @@ async def par_id(s: AsyncSession, identifiant: int) -> HeureSupp | None:
     return (await s.execute(select(HeureSupp).where(HeureSupp.id == identifiant))).scalar_one_or_none()
 
 
+async def ligne_du_mois(s: AsyncSession, employee_id: int, periode: int) -> HeureSupp | None:
+    q = select(HeureSupp).where(HeureSupp.employee_id == employee_id, HeureSupp.periode == periode)
+    return (await s.execute(q)).scalars().first()
+
+
 async def existe(s: AsyncSession, employee_id: int, periode: int) -> bool:
     """Un seul enregistrement par employé et par mois, sur un seul chantier (décision du 2026-12-09)."""
     q = (
@@ -151,6 +157,17 @@ async def du_bulletin(s: AsyncSession, paie_id: int) -> list[HeureSupp]:
 async def nombre_liees(s: AsyncSession, paie_ids: list[int]) -> int:
     q = select(func.count()).select_from(HeureSupp).where(HeureSupp.paie_id.in_(paie_ids))
     return (await s.execute(q)).scalar_one()
+
+
+async def sortie_stc_du_mois(s: AsyncSession, employee_id: int, periode: int) -> bool:
+    """Une sortie enregistrée à ce mois avec le motif STC (ou « Sortie »), saisie à la main ou posée par la paie."""
+    q = select(EmployeeSortie.motif).where(EmployeeSortie.employee_id == employee_id, EmployeeSortie.periode == periode)
+    return any(est_stc_ou_sortie(motif) for motif in (await s.execute(q)).scalars().all())
+
+
+async def est_stc_du_mois(s: AsyncSession, employee_id: int, periode: int, observation: str | None) -> bool:
+    """Règle STC des heures sup : le bulletin du mois est marqué STC/sortie, ou l'employé est sorti ce mois en STC."""
+    return est_stc_ou_sortie(observation) or await sortie_stc_du_mois(s, employee_id, periode)
 
 
 async def paie_du_mois(s: AsyncSession, employee_id: int, periode: int) -> Paie | None:

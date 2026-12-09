@@ -20,7 +20,6 @@ from staport.domains.employee.droits import DroitsEmploye, Groupe
 from staport.domains.employee.models import Employee, TypeSalaire
 from staport.domains.function.models import Fonction
 from staport.domains.paie.models import Paie
-from staport.domains.paie.observation import est_stc_ou_sortie
 from staport.domains.paie.periode import afficher_periode
 
 from . import calcul, import_fichier, repository
@@ -120,7 +119,7 @@ async def _charger(s: AsyncSession, d: _Dossier, periode: int, chantier_id: int)
         d.erreurs.append("aucun bulletin de paie pour cet employé ce mois-là : importez d'abord sa paie du mois.")
     else:
         d.paie_id = bulletin.id
-        d.stc_ou_sortie = est_stc_ou_sortie(bulletin.observation)
+        d.stc_ou_sortie = await repository.est_stc_du_mois(s, employe.id, periode, bulletin.observation)
     if d.heures is not None:
         if employe.salaire is None or employe.type_salaire is None:
             d.erreurs.append(
