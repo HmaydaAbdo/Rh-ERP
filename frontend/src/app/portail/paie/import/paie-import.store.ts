@@ -8,7 +8,6 @@ import { PaieImportAnalyse, PaieImportCorrections, PaieImportEcart, PaieImportRe
 import { libellePeriode, moisCivilPrecedent } from '../paie-format';
 import { SousCategorie, sousCategoriesEcarts } from './paie-import-categories';
 import { PaieService } from '../services/paie.service';
-import { MOTIFS_SORTIE } from '../../employee/models/employee.model';
 import { AGE_MAJORITE, ageALEmbauche, refusEmbauche } from '../../employee/models/age-embauche';
 
 export type EtapeImport = 'fichier' | 'controle' | 'departs' | 'retours' | 'recap';
@@ -251,16 +250,17 @@ export class PaieImportStore {
   readonly decisionsEquipeEnvoyees = computed(() =>
     Object.entries(this.decisionsEquipe()).map(([id, action]) => ({ employeId: Number(id), action }))
   );
+  /** Les abandons (« sortie » du fichier, absent payé le mois précédent) : enregistrés d'office par le serveur, sans demander. */
+  readonly abandons = computed(() => (this.analyse()?.departs ?? []).filter((d) => d.motif === 'Abandon'));
+  /** Les STC du fichier : seuls départs à confirmer (cochés d'office, à décocher si l'employé reste). */
+  readonly departsStc = computed(() => (this.analyse()?.departs ?? []).filter((d) => d.motif === 'STC'));
   readonly departsConfirmes = computed(() =>
-    (this.analyse()?.departs ?? [])
+    this.departsStc()
       .filter((d) => this.departs()[d.employeId]?.coche)
-      .map((d) => ({
-        employeId: d.employeId,
-        motif: this.departs()[d.employeId].motif.trim()
-      }))
+      .map((d) => ({ employeId: d.employeId, motif: 'STC' }))
   );
-  /** Chaque départ coché a un motif : STC ou Abandon. */
-  readonly departsValides = computed(() => this.departsConfirmes().every((d) => (MOTIFS_SORTIE as readonly string[]).includes(d.motif)));
+  /** Rien à saisir : le motif vient du fichier. */
+  readonly departsValides = computed(() => true);
 
   readonly retoursConfirmes = computed(() =>
     (this.analyse()?.retours ?? [])

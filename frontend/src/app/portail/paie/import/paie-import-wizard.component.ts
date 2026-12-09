@@ -7,9 +7,7 @@ import { StepperComponent } from '../../../shared/ui/stepper/stepper.component';
 import { WizardStateComponent } from '../../../shared/ui/wizard-state/wizard-state.component';
 import { MessageComponent } from '../../../shared/ui/message/message.component';
 import { DateInputComponent } from '../../../shared/ui/date-input/date-input.component';
-import { SelectComponent } from '../../../shared/ui/select/select.component';
 import { MonthInputComponent } from '../../../shared/ui/month-input/month-input.component';
-import { MOTIFS_SORTIE } from '../../employee/models/employee.model';
 import { PaieImportEtapeControleComponent } from './etapes/controle-etape.component';
 import { fichierChoisi, PaieImportStore } from './paie-import.store';
 
@@ -20,7 +18,7 @@ import { fichierChoisi, PaieImportStore } from './paie-import.store';
  */
 @Component({
   selector: 'app-paie-import-wizard',
-  imports: [StepperComponent, WizardStateComponent, ButtonComponent, DialogComponent, IconComponent, MessageComponent, MonthInputComponent, PaieImportEtapeControleComponent, DateInputComponent, SelectComponent],
+  imports: [StepperComponent, WizardStateComponent, ButtonComponent, DialogComponent, IconComponent, MessageComponent, MonthInputComponent, PaieImportEtapeControleComponent, DateInputComponent],
   providers: [PaieImportStore],
   templateUrl: './paie-import-wizard.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -61,8 +59,6 @@ export class PaieImportWizardComponent {
   protected importer(): void {
     this.store.importer(() => this.importe.emit());
   }
-
-  protected readonly motifsDepart = MOTIFS_SORTIE.map((m) => ({ label: m, value: m }));
 
   protected coche(evenement: Event): boolean {
     return (evenement.target as HTMLInputElement).checked;

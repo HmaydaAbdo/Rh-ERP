@@ -125,7 +125,7 @@ L'assistant RH n'accède aux employés que par des **outils MCP de lecture**, en
 - L’import Paie aligne les fiches selon son assistant : un employé sorti présent dans le fichier
   redevient en poste, sauf s'il est sorti au mois importé (sa ligne est son dernier salaire); un départ confirmé est enregistré avec sa période et son motif. Un départ par
   employé et par mois au plus, motif obligatoire : « STC » ou « Abandon » (rien d'autre). Un employé actif payé le mois précédent et absent du
-  fichier est proposé en « Abandon », coché d'office ; l'observation « sortie » donne aussi « Abandon » (migration
+  fichier est enregistré en « Abandon » **d'office** à l'import, sans rien demander au responsable paie (l'assistant les liste à titre d'information ; seuls les STC du fichier se confirment) ; l'observation « sortie » donne aussi « Abandon » (migration
   `0022_motifs_sortie_stc_abandon` : tous les anciens motifs libres deviennent « Abandon »). Les règles de cet
   assistant appartiennent au [domaine Paie](../paie/index.md).
 

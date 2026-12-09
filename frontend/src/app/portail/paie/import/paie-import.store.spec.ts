@@ -153,18 +153,18 @@ describe('PaieImportStore', () => {
     expect(service.importer).toHaveBeenCalledWith(fichier, '2026-10', [{ employeId: 1, motif: 'STC' }], false, [], true, [{ employeId: 3, dateEmbauche: '2026-10-01' }]);
   });
 
-  it('propose Abandon pour un départ déduit de l’absence, et n’accepte que STC ou Abandon', () => {
+  it('enregistre les abandons d’office : seuls les STC du fichier se confirment', () => {
     service.analyserImport.mockReturnValue(of(PRETE));
     store.ouvrir();
     store.analyser(fichier);
-    expect(store.departsValides()).toBe(true); // OMAR (absent du fichier) est coché en Abandon
-    expect(store.departsConfirmes()).toContainEqual({ employeId: 2, motif: 'Abandon' });
 
-    store.saisirDepart(2, { motif: 'STC' });
-    expect(store.departsConfirmes()).toContainEqual({ employeId: 2, motif: 'STC' });
+    expect(store.abandons().map((d) => d.employeId)).toEqual([2]); // OMAR, absent du fichier
+    expect(store.departsStc().map((d) => d.employeId)).toEqual([1]); // ALI porte STC dans le fichier
+    expect(store.departsConfirmes()).toEqual([{ employeId: 1, motif: 'STC' }]);
+    expect(store.departsValides()).toBe(true);
 
-    store.saisirDepart(1, { motif: 'Démission' });
-    expect(store.departsValides()).toBe(false);
+    store.saisirDepart(1, { coche: false });
+    expect(store.departsConfirmes()).toEqual([]);
   });
 
   it('exige la confirmation du salaire zéro sans valider un salaire différent', () => {
@@ -254,10 +254,6 @@ describe('PaieImportStore', () => {
     store.suivant();
     expect(store.etape()).toBe('departs');
 
-    store.saisirDepart(2, { motif: 'Démission' });
-    store.suivant();
-    expect(store.etape()).toBe('departs'); // seuls STC et Abandon sont des motifs
-    store.saisirDepart(2, { motif: 'Abandon' });
     store.suivant();
     expect(store.etape()).toBe('retours');
 

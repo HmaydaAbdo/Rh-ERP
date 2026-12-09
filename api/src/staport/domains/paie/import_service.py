@@ -26,7 +26,7 @@ from staport.domains.function.models import Fonction
 
 from .exceptions import ErreurImportPaie
 from .models import Paie
-from .observation import MOTIF_ABANDON, MOTIFS_SORTIE, est_stc_ou_sortie, motif_de_observation
+from .observation import MOTIF_ABANDON, MOTIF_STC, MOTIFS_SORTIE, est_stc_ou_sortie, motif_de_observation
 from .periode import afficher_periode, mois_precedent, mois_suivant
 from .schemas import (
     PaieImportAnalyse,
@@ -807,21 +807,25 @@ class ServiceImportPaie:
                 "La période demande confirmation : " + " ".join(c.message for c in analyse.controles_periode)
             )
         proposes = {depart.employe_id: depart for depart in analyse.departs}
-        motifs: dict[int, str] = {}
+        # Les abandons (« sortie » du fichier, absent payé le mois précédent) s'enregistrent d'office : le responsable
+        # paie n'est pas sollicité. Seuls les STC du fichier se confirment (et se décochent) dans l'assistant.
+        motifs: dict[int, str] = {d.employe_id: d.motif for d in analyse.departs if d.motif == MOTIF_ABANDON}
+        stc_confirmes = 0
         for depart in departs_confirmes.departs:
             propose = proposes.get(depart.employe_id)
             if propose is None:
                 raise ErreurImportPaie(
                     f"Ce départ n'a pas été proposé par l'analyse du fichier : employé {depart.employe_id}"
                 )
-            saisi = depart.motif.strip() or propose.motif or ""
-            if saisi not in MOTIFS_SORTIE:
+            saisi = depart.motif.strip()
+            if saisi and saisi not in MOTIFS_SORTIE:
                 raise ErreurImportPaie(
                     f"Le motif du départ de l'employé {depart.employe_id} est « STC » ou « Abandon »."
                 )
-            motifs[depart.employe_id] = saisi
+            motifs[depart.employe_id] = propose.motif  # le motif vient du fichier : il ne se choisit pas ici
+            stc_confirmes += propose.motif == MOTIF_STC
         dates_retour = self._dates_retour(analyse.retours, departs_confirmes, periode)
-        if departs_confirmes.departs:
+        if stc_confirmes:
             autoriser_sortie(droits)
         if analyse.retours:
             autoriser_retour(droits, ())
@@ -888,8 +892,8 @@ class ServiceImportPaie:
                     employes_mis_a_jour += 1
                 session.add(self._bulletin(employe.id, periode, fonction_id, chantier_id, equipe, ligne))
             par_id = {x.id: x for x in employees.values()}
-            for depart in departs_confirmes.departs:
-                employe = par_id[depart.employe_id]
+            for employe_id in motifs:
+                employe = par_id[employe_id]
                 existe = (
                     await session.execute(
                         select(EmployeeSortie.id).where(
@@ -905,7 +909,7 @@ class ServiceImportPaie:
                     EmployeeSortie(
                         employee_id=employe.id,
                         periode=periode,
-                        motif=motifs[depart.employe_id],
+                        motif=motifs[employe_id],
                         date_embauche=employe.date_embauche,
                         chantier_id=employe.chantier_id,
                         equipe_id=employe.equipe_id,
@@ -917,7 +921,7 @@ class ServiceImportPaie:
                 employe.equipe_id = None
             audit_import.nombre_elements = len(lignes)
             audit_import.perimetre["employes_mis_a_jour"] = employes_mis_a_jour
-            audit_import.perimetre["departs"] = len(departs_confirmes.departs)
+            audit_import.perimetre["departs"] = len(motifs)
             audit_import.perimetre["retours"] = len(analyse.retours)
             audit_import.perimetre["fonctions_creees"] = [f.libelle for f in analyse.fonctions_a_creer]
             audit_import.perimetre["chantiers_rouverts"] = [c.code for c in analyse.chantiers_a_rouvrir]
@@ -925,7 +929,7 @@ class ServiceImportPaie:
         return PaieImportResult(
             periode=afficher_periode(periode),
             crees=len(lignes),
-            departs=len(departs_confirmes.departs),
+            departs=len(motifs),
             retours=len(analyse.retours),
             fonctions_creees=len(analyse.fonctions_a_creer),
             chantiers_rouverts=len(analyse.chantiers_a_rouvrir),

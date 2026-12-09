@@ -253,15 +253,16 @@ def test_import_enregistre_les_departs_confirmes_et_repasse_les_retours_actifs(
     assert journal["perimetre"]["retours"] == 1
 
 
-def test_import_sans_depart_confirme_laisse_les_employes_actifs(
+def test_import_sans_stc_confirme_laisse_le_stc_actif_mais_enregistre_l_abandon_d_office(
     plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
 ) -> None:
     reponse = _importer(plateforme, _entetes(connecter), jeu, _classeur(jeu), [])
 
     assert reponse.status_code == 200, reponse.text
-    assert reponse.json()["departs"] == 0
-    assert _statut(plateforme, jeu.stc)[0] == "ACTIF"
-    assert _statut(plateforme, jeu.absent)[0] == "ACTIF"
+    assert reponse.json()["departs"] == 1
+    assert _statut(plateforme, jeu.stc)[0] == "ACTIF"  # le STC se confirme dans l'assistant
+    assert _statut(plateforme, jeu.absent)[0] == "INACTIF"  # l'abandon, jamais demandé au responsable paie
+    assert _motif_sortie(plateforme, jeu.absent, jeu.periode_numerique) == "Abandon"
     assert _bulletins(plateforme, jeu) == 3
 
 

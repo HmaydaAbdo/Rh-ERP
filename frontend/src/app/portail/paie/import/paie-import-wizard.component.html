@@ -36,25 +36,29 @@
               <section class="app-wizard__panneau">
                 @if (analyse.departs.length === 0) {
                   <p class="app-wizard__consigne">Aucun départ ce mois-ci : tous les employés en poste sont dans le fichier, sans sortant.</p>
-                } @else {
-                  <p class="app-wizard__consigne">Ces employés quittent Staport. Décochez ceux qui restent ; le motif est STC ou Abandon : un salarié payé le mois précédent et absent du fichier, ou marqué « sortie », est proposé en Abandon.</p>
+                }
+                @if (store.abandons().length > 0) {
+                  <p class="app-wizard__consigne">
+                    <strong>{{ store.abandons().length }} abandon(s) enregistré(s) automatiquement</strong> : employés payés le mois précédent et absents du fichier, ou marqués « sortie ». Rien à confirmer.
+                  </p>
+                  <ul class="app-wizard__departs">
+                    @for (depart of store.abandons(); track depart.employeId) {
+                      <li><span><strong>{{ depart.nomPrenom }}</strong> <small>CIN {{ depart.cin }} · Abandon</small></span></li>
+                    }
+                  </ul>
+                }
+                @if (store.departsStc().length > 0) {
+                  <p class="app-wizard__consigne">Ces employés sont en STC dans le fichier. Décochez ceux qui restent.</p>
                   @if (!store.peutSortir()) {
-                    <stp-message severity="warn" text="Vous ne pouvez pas enregistrer de départ : la paie s’importe sans ces départs, qu’un utilisateur habilité saisira." />
+                    <stp-message severity="warn" text="Vous ne pouvez pas enregistrer de STC : la paie s’importe sans ces départs, qu’un utilisateur habilité saisira." />
                   }
                   <ul class="app-wizard__departs">
-                    @for (depart of analyse.departs; track depart.employeId) {
+                    @for (depart of store.departsStc(); track depart.employeId) {
                       <li [class.app-wizard__depart--decoche]="!store.departs()[depart.employeId]?.coche">
                         <label class="app-wizard__case">
                           <input type="checkbox" [checked]="store.departs()[depart.employeId]?.coche" [disabled]="!store.peutSortir()" (change)="store.saisirDepart(depart.employeId, { coche: coche($event) })" />
-                          <span><strong>{{ depart.nomPrenom }}</strong> <small>CIN {{ depart.cin }} · {{ depart.motif }} proposé</small></span>
+                          <span><strong>{{ depart.nomPrenom }}</strong> <small>CIN {{ depart.cin }} · STC</small></span>
                         </label>
-                        <stp-select
-                          [ariaLabel]="'Motif du départ de ' + depart.nomPrenom"
-                          [options]="motifsDepart"
-                          [disabled]="!store.departs()[depart.employeId]?.coche"
-                          [value]="store.departs()[depart.employeId]?.motif ?? depart.motif"
-                          (valueChange)="store.saisirDepart(depart.employeId, { motif: '' + $event })"
-                        />
                       </li>
                     }
                   </ul>
@@ -103,7 +107,7 @@
                 <dl class="app-wizard__bilan">
                   <div><dt>Mois</dt><dd>{{ store.libellePeriode(store.mois()) }}</dd></div>
                   <div><dt>Bulletins à créer</dt><dd>{{ analyse.totalLignes }}</dd></div>
-                  <div><dt>Départs confirmés</dt><dd>{{ store.departsConfirmes().length }}</dd></div>
+                  <div><dt>Départs enregistrés</dt><dd>{{ store.departsConfirmes().length + store.abandons().length }}</dd></div>
                   <div><dt>Retours</dt><dd>{{ analyse.retours.length }}</dd></div>
                 </dl>
                 <p class="app-wizard__legende">Tout est enregistré d'un coup : bulletins, départs et retours (réembauches).</p>
@@ -148,9 +152,6 @@
             <button stp-button icon="arrow-right" type="button" [disabled]="!store.controleTermine() || store.occupe()" (click)="store.suivant()">Continuer</button>
           }
           @case ('departs') {
-            @if (!store.departsValides()) {
-              <span class="app-wizard__indice">Choisissez STC ou Abandon pour chaque départ coché.</span>
-            }
             <button stp-button icon="arrow-right" type="button" [disabled]="!store.departsValides()" (click)="store.suivant()">Continuer</button>
           }
           @case ('retours') {
