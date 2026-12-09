@@ -160,9 +160,13 @@ async def nombre_liees(s: AsyncSession, paie_ids: list[int]) -> int:
 
 
 async def sortie_stc_du_mois(s: AsyncSession, employee_id: int, periode: int) -> bool:
-    """Une sortie enregistrée à ce mois avec le motif STC (ou « Sortie »), saisie à la main ou posée par la paie."""
-    q = select(EmployeeSortie.motif).where(EmployeeSortie.employee_id == employee_id, EmployeeSortie.periode == periode)
-    return any(est_stc_ou_sortie(motif) for motif in (await s.execute(q)).scalars().all())
+    """Une sortie enregistrée à ce mois (STC ou Abandon), saisie à la main ou posée par la paie."""
+    q = (
+        select(func.count())
+        .select_from(EmployeeSortie)
+        .where(EmployeeSortie.employee_id == employee_id, EmployeeSortie.periode == periode)
+    )
+    return (await s.execute(q)).scalar_one() > 0
 
 
 async def est_stc_du_mois(s: AsyncSession, employee_id: int, periode: int, observation: str | None) -> bool:

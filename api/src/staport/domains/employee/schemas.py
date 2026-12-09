@@ -96,37 +96,22 @@ class EmployeeCreationRequete(ModeleApi):
 
 
 class MotifSortie(StrEnum):
-    """Motifs choisis par les RH. La paie pose seule « STC », « Sortie » ou « Absent du fichier », sans cette liste."""
+    """Les deux seuls motifs de sortie : STC, ou Abandon (la « sortie » de l'ancienne version, posée par l'observation
+    « sortie » du fichier de paie ou par l'absence d'un employé payé le mois précédent)."""
 
-    DEMISSION = "Démission"
-    FIN_CONTRAT = "Fin de contrat"
-    FIN_CHANTIER = "Fin de chantier"
-    LICENCIEMENT = "Licenciement"
-    RETRAITE = "Retraite"
-    DECES = "Décès"
     STC = "STC"
-    AUTRE = "Autre"
+    ABANDON = "Abandon"
 
 
 class EmployeeSortieRequete(ModeleApi):
-    """Sortie d'un employé en poste, au mois `AAAA-MM` ; « Autre » exige une précision."""
+    """Sortie d'un employé en poste, au mois `AAAA-MM`, avec son motif (STC ou Abandon, obligatoire)."""
 
     version: int
     periode: PeriodePaie
     motif: MotifSortie
-    precision: Annotated[str | None, Field(max_length=200)] = None
-
-    @model_validator(mode="after")
-    def coherence(self):
-        self.precision = (self.precision or "").strip() or None
-        if self.motif == MotifSortie.AUTRE and self.precision is None:
-            raise regle_metier("precision", "précisez le motif de la sortie")
-        if self.motif != MotifSortie.AUTRE:
-            self.precision = None
-        return self
 
     def libelle(self) -> str:
-        return f"Autre : {self.precision}" if self.motif == MotifSortie.AUTRE else self.motif.value
+        return self.motif.value
 
 
 class EmployeeSortieAnnulationRequete(ModeleApi):

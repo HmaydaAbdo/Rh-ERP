@@ -6,7 +6,7 @@ import { formeFiltresMouvement, fusionnerFiltresMouvement } from '../../mouvemen
 
 const parametres = z.object({
   ...formeFiltresMouvement,
-  motifs: z.array(z.string().max(60)).max(20).optional().describe('Motifs de sortie (« STC », « Sortie », « NON_PRECISE »…) ; liste vide = tous.')
+  motifs: z.array(z.string().max(60)).max(20).optional().describe('Motifs de sortie (« STC » ou « Abandon ») ; liste vide = tous.')
 });
 
 export type ArgumentsFiltresSorties = z.infer<typeof parametres>;

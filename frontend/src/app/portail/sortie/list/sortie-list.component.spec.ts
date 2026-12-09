@@ -69,7 +69,7 @@ describe('SortieListComponent', () => {
     expect(formaterAnciennete(5)).toBe('5 mois');
     expect(formaterAnciennete(null)).toBe('—');
     expect(severiteMotif('STC')).toBe('warning');
-    expect(severiteMotif('Sortie')).toBe('info');
+    expect(severiteMotif('Abandon')).toBe('info');
     expect(severiteMotif('ABANDON')).toBe('neutral');
   });
 });

@@ -15,7 +15,6 @@ from staport.domains.common.montant import arrondir_montant
 from staport.domains.employee.models import EmployeeStatut
 from staport.domains.paie.exceptions import ErreurImportPaie
 from staport.domains.paie.import_service import (
-    MOTIF_ABSENT_DU_FICHIER,
     ServiceImportPaie,
     lire_lignes_paie,
     montant_ligne,
@@ -371,9 +370,8 @@ def test_les_montants_sont_arrondis_automatiquement_a_l_entier(brut: str, arrond
     assert montant_ligne([None] * 6 + [brut], 6) == Decimal(arrondi)
 
 
-def test_un_depart_sans_motif_a_son_motif_par_defaut() -> None:
-    assert PaieImportDepartConfirme(employe_id=1, sans_motif=True).motif == ""
-    assert MOTIF_ABSENT_DU_FICHIER == "Absent du fichier"
+def test_un_depart_confirme_sans_motif_saisi_prend_le_motif_propose() -> None:
+    assert PaieImportDepartConfirme(employe_id=1).motif == ""
 
 
 def _service() -> ServiceImportPaie:

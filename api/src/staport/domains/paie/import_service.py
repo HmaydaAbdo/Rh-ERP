@@ -26,7 +26,7 @@ from staport.domains.function.models import Fonction
 
 from .exceptions import ErreurImportPaie
 from .models import Paie
-from .observation import est_stc_ou_sortie
+from .observation import MOTIF_ABANDON, MOTIFS_SORTIE, est_stc_ou_sortie, motif_de_observation
 from .periode import afficher_periode, mois_precedent, mois_suivant
 from .schemas import (
     PaieImportAnalyse,
@@ -89,7 +89,6 @@ def lire_lignes_paie(contenu: bytes) -> list[tuple[int, list[Any]]]:
         classeur.close()
 
 
-MOTIF_ABSENT_DU_FICHIER = "Absent du fichier"
 SEUIL_CONTENU_IDENTIQUE = 0.9
 PERIODES_COMPAREES = 3
 
@@ -139,6 +138,7 @@ def departs_et_retours(
     sortis_ce_mois: frozenset[int] = frozenset(),
     periode: int | None = None,
     derniers_departs: dict[int, int] | None = None,
+    payes_le_mois_precedent: frozenset[int] | None = None,
 ) -> tuple[list[PaieImportDepart], list[PaieImportRetour]]:
     """STC et sorties du fichier, retours des inactifs présents, puis actifs absents du fichier.
 
@@ -160,7 +160,7 @@ def departs_et_retours(
             # Déjà sorti : la ligne STC est son solde de tout compte, ni second départ ni retour (KAN-340).
             continue
         if est_stc_ou_sortie(observation):
-            motif = "STC" if cast(str, observation).strip().lower() == "stc" else "Sortie"
+            motif = cast(str, motif_de_observation(observation))
             departs.append(
                 PaieImportDepart(employe_id=employe.id, cin=employe.cin, nom_prenom=employe.nom_prenom, motif=motif)
             )
@@ -181,11 +181,15 @@ def departs_et_retours(
         (
             e
             for e in employees.values()
-            if e.statut == EmployeeStatut.ACTIF and e.cin.strip().upper() not in cins_du_fichier
+            if e.statut == EmployeeStatut.ACTIF
+            and e.cin.strip().upper() not in cins_du_fichier
+            and (payes_le_mois_precedent is None or e.id in payes_le_mois_precedent)
         ),
         key=lambda e: e.nom_prenom.lower(),
     )
-    departs.extend(PaieImportDepart(employe_id=e.id, cin=e.cin, nom_prenom=e.nom_prenom, motif=None) for e in absents)
+    departs.extend(
+        PaieImportDepart(employe_id=e.id, cin=e.cin, nom_prenom=e.nom_prenom, motif=MOTIF_ABANDON) for e in absents
+    )
     return departs, retours
 
 
@@ -404,6 +408,11 @@ class ServiceImportPaie:
                         )
                     )
                 ).all()
+            )
+            payes_le_mois_precedent = frozenset(
+                (
+                    await session.execute(select(Paie.employee_id).where(Paie.periode == mois_precedent(periode)))
+                ).scalars()
             )
             derniere_periode = (await session.execute(select(func.max(Paie.periode)))).scalar_one()
             autres_periodes = list(
@@ -721,7 +730,13 @@ class ServiceImportPaie:
                             )
                         )
         departs, retours = departs_et_retours(
-            lignes, employees, {erreur.numero_ligne for erreur in erreurs}, sortis_ce_mois, periode, derniers_departs
+            lignes,
+            employees,
+            {erreur.numero_ligne for erreur in erreurs},
+            sortis_ce_mois,
+            periode,
+            derniers_departs,
+            payes_le_mois_precedent,
         )
         controles_periode: list[PaieImportControlePeriode] = []
         controle_calendrier = self._controle_calendrier(periode, derniere_periode)
@@ -799,16 +814,12 @@ class ServiceImportPaie:
                 raise ErreurImportPaie(
                     f"Ce départ n'a pas été proposé par l'analyse du fichier : employé {depart.employe_id}"
                 )
-            saisi = depart.motif.strip()
-            if saisi:
-                motifs[depart.employe_id] = saisi
-            elif propose.motif is None and depart.sans_motif:
-                motifs[depart.employe_id] = MOTIF_ABSENT_DU_FICHIER
-            else:
+            saisi = depart.motif.strip() or propose.motif or ""
+            if saisi not in MOTIFS_SORTIE:
                 raise ErreurImportPaie(
-                    f"Le départ de l'employé {depart.employe_id} demande un motif"
-                    + (" ou la confirmation explicite « sans motif »." if propose.motif is None else ".")
+                    f"Le motif du départ de l'employé {depart.employe_id} est « STC » ou « Abandon »."
                 )
+            motifs[depart.employe_id] = saisi
         dates_retour = self._dates_retour(analyse.retours, departs_confirmes, periode)
         if departs_confirmes.departs:
             autoriser_sortie(droits)

@@ -54,7 +54,7 @@ def jeu(plateforme: Plateforme, connecter: Any) -> dict[str, Any]:
     modif = client.post(
         f"/employees/{sorti['id']}/sortie",
         headers=entetes,
-        json={"version": sorti["version"], "periode": date.today().strftime("%Y-%m"), "motif": "Démission"},
+        json={"version": sorti["version"], "periode": date.today().strftime("%Y-%m"), "motif": "Abandon"},
     )
     assert modif.status_code == 200, modif.text
     return {

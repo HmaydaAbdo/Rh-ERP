@@ -274,12 +274,12 @@ export interface PaieImportEcart {
   champs: { champ: PaieImportChamp; base: string | null; fichier: string | null }[];
 }
 
-/** Un départ proposé : STC ou sortie du fichier (`motif` « STC » / « Sortie »), ou actif absent du fichier (`motif` null). */
+/** Un départ proposé : « STC » ou « sortie » du fichier (`motif` « STC » / « Abandon »), ou actif payé le mois précédent et absent du fichier (`motif` « Abandon »). */
 export interface PaieImportDepart {
   employeId: number;
   cin: string;
   nomPrenom: string;
-  motif: string | null;
+  motif: string;
 }
 
 /** Ce que l'analyse d'un fichier de paie a trouvé, sans rien enregistrer (POST /paie/import/analyse). */

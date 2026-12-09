@@ -344,7 +344,7 @@ def test_l_attestation_se_telecharge_et_garde_la_civilite_choisie(
 
 def test_un_employe_sorti_n_a_pas_d_attestation_de_travail(plateforme: Plateforme, jeu: Jeu) -> None:
     sorti = _employe(plateforme, jeu, "I", matriculeCnss=_matricule(), dateDeclarationCnss="2024-06-01")
-    sortie = {"version": sorti["version"], "periode": date.today().strftime("%Y-%m"), "motif": "Fin de contrat"}
+    sortie = {"version": sorti["version"], "periode": date.today().strftime("%Y-%m"), "motif": "Abandon"}
     enregistree = plateforme.client.post(f"/employees/{sorti['id']}/sortie", headers=jeu.entetes, json=sortie)
     assert enregistree.status_code == 200, enregistree.text
 

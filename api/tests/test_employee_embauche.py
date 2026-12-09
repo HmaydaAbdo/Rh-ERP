@@ -93,7 +93,7 @@ def test_supprimer_refuse_un_historique_et_detache_le_compte_d_une_fiche_creee_p
     sortie = plateforme.client.post(
         f"/employees/{autre['id']}/sortie",
         headers=entetes,
-        json={"version": autre["version"], "periode": "2024-06", "motif": "Démission"},
+        json={"version": autre["version"], "periode": "2024-06", "motif": "Abandon"},
     )
     assert sortie.status_code == 200, sortie.text
     bilan = plateforme.client.get(f"/employees/{autre['id']}/suppression", headers=entetes).json()
@@ -226,7 +226,7 @@ def test_la_sortie_cloture_la_periode_puis_s_annule(
     sortie = plateforme.client.post(
         f"/employees/{cree['id']}/sortie",
         headers=entetes,
-        json={"version": cree["version"], "periode": _mois_courant(), "motif": "Démission"},
+        json={"version": cree["version"], "periode": _mois_courant(), "motif": "Abandon"},
     )
     assert sortie.status_code == 200, sortie.text
     sorti = sortie.json()["employe"]
@@ -237,7 +237,7 @@ def test_la_sortie_cloture_la_periode_puis_s_annule(
             text("SELECT motif, date_embauche, chantier_id FROM employe_sortie WHERE employee_id = :e"),
             {"e": cree["id"]},
         ).one()
-    assert tuple(ligne) == ("Démission", date(2024, 1, 2), chantier["id"])
+    assert tuple(ligne) == ("Abandon", date(2024, 1, 2), chantier["id"])
 
     modifier = plateforme.client.put(
         f"/employees/{cree['id']}", headers=entetes, json={"version": sorti["version"], "statut": "ACTIF"}
@@ -259,17 +259,19 @@ def test_la_sortie_respecte_ses_bornes_et_son_motif(plateforme: Plateforme, conn
     cree = plateforme.client.post("/employees", headers=entetes, json=_corps(fonction, chantier, marque)).json()
 
     def sortir(**champs: Any) -> Any:
-        corps = {"version": cree["version"], "periode": _mois_courant(), "motif": "Démission", **champs}
+        corps = {"version": cree["version"], "periode": _mois_courant(), "motif": "Abandon", **champs}
         return plateforme.client.post(f"/employees/{cree['id']}/sortie", headers=entetes, json=corps)
 
     assert sortir(periode="2999-01").status_code == 400  # futur
     assert sortir(periode="2023-12").status_code == 400  # avant l'embauche
-    assert sortir(motif="Autre").status_code == 400  # « Autre » sans précision
-    accepte = sortir(motif="Autre", precision="Mutation au siège")
+    assert sortir(motif="Autre").status_code == 400  # seuls STC et Abandon existent
+    assert sortir(motif="Démission").status_code == 400
+    assert sortir(motif=None).status_code == 400  # le motif est obligatoire
+    accepte = sortir(motif="STC")
     assert accepte.status_code == 200, accepte.text
     with plateforme.moteur.connect() as c:
         motif = c.execute(text("SELECT motif FROM employe_sortie WHERE employee_id = :e"), {"e": cree["id"]})
-        assert motif.scalar_one() == "Autre : Mutation au siège"
+        assert motif.scalar_one() == "STC"
 
 
 def test_reembaucher_ouvre_une_nouvelle_periode_et_garde_l_ancienne_sortie(
@@ -284,7 +286,7 @@ def test_reembaucher_ouvre_une_nouvelle_periode_et_garde_l_ancienne_sortie(
     sortie = plateforme.client.post(
         f"/employees/{cree['id']}/sortie",
         headers=entetes,
-        json={"version": cree["version"], "periode": "2024-06", "motif": "Fin de chantier"},
+        json={"version": cree["version"], "periode": "2024-06", "motif": "Abandon"},
     )
     assert sortie.status_code == 200, sortie.text
     sorti = sortie.json()["employe"]
@@ -293,7 +295,7 @@ def test_reembaucher_ouvre_une_nouvelle_periode_et_garde_l_ancienne_sortie(
     assert preparation.status_code == 200, preparation.text
     assert preparation.json() | {"comptes": None} == {
         "periodeSortie": "2024-06",
-        "motifSortie": "Fin de chantier",
+        "motifSortie": "Abandon",
         "dateEmbaucheMinimale": "2024-07-01",
         "fonctionId": fonction["id"],
         "chantierId": chantier["id"],
@@ -349,7 +351,7 @@ def test_reembaucher_ouvre_une_nouvelle_periode_et_garde_l_ancienne_sortie(
     assert [
         (p["numero"], p["dateEmbauche"], p["sortie"], p["motif"], p["enCours"], p["chantier"]) for p in periodes.json()
     ] == [
-        (1, "2024-01-02", "2024-06", "Fin de chantier", False, chantier["code"]),
+        (1, "2024-01-02", "2024-06", "Abandon", False, chantier["code"]),
         (2, "2024-09-01", None, None, True, chantier["code"]),
     ]
     assert periodes.json()[0]["dureeMois"] == 5
@@ -402,7 +404,7 @@ def test_au_retour_la_cnss_est_a_redeclarer_sans_bloquer_la_reembauche(plateform
     sortie = plateforme.client.post(
         f"{url}/sortie",
         headers=entetes,
-        json={"version": cree["version"], "periode": "2024-06", "motif": "Fin de chantier"},
+        json={"version": cree["version"], "periode": "2024-06", "motif": "Abandon"},
     )
     assert sortie.status_code == 200, sortie.text
     sorti = sortie.json()["employe"]
@@ -507,7 +509,7 @@ def test_l_import_reembauche_l_ancien_met_a_jour_l_employe_en_poste_et_cree_le_c
     sortie = plateforme.client.post(
         f"/employees/{ancien['id']}/sortie",
         headers=entetes,
-        json={"version": ancien["version"], "periode": "2024-06", "motif": "Démission"},
+        json={"version": ancien["version"], "periode": "2024-06", "motif": "Abandon"},
     )
     assert sortie.status_code == 200, sortie.text
     classeur = Workbook()

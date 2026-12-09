@@ -72,11 +72,12 @@ Règles :
   qui lit la Rémunération (« montants seulement ») ;
 - le statut ne change plus dans « Modifier » (`400`) : il suit les actions Sortie, Annuler la sortie et Réembaucher.
   Un employé en poste doit avoir un chantier (`400`) ;
-- Sortie : au mois (ni futur, ni avant le mois d'embauche, ni avant le dernier mois payé), motif Démission, Fin de
-  contrat, Fin de chantier, Licenciement, Retraite, Décès, STC ou Autre (précision obligatoire). La fiche passe « Sorti »
+- Sortie : au mois (ni futur, ni avant le mois d'embauche, ni avant le dernier mois payé), motif obligatoire :
+  **STC** ou **Abandon** (les deux seuls motifs, décision du 2026-12-09). La fiche passe « Sorti »
   sans chantier ni équipe ; la sortie garde la date d'embauche, le chantier et l'équipe de la période ; les comptes de
   connexion liés sont désactivés et leurs sessions coupées (jamais le dernier administrateur actif) ;
-- la paie ne connaît que « STC », « Sortie » et « Absent du fichier » et n'est jamais bloquée : une sortie déjà
+- la paie pose les mêmes deux motifs : « STC » (observation `stc`) ou « Abandon » (observation `sortie`, ou employé
+  payé le mois précédent et absent du fichier, proposé et coché d'office) ; elle n'est jamais bloquée : une sortie déjà
   enregistrée au mois importé reste acquise, la ligne du mois est son dernier salaire (ni retour, ni second départ) ;
 - Annuler la sortie : la dernière sortie disparaît, la fiche redevient « En poste » avec la date d'embauche, le chantier
   et l'équipe de la période, et les comptes liés désactivés sont réactivés. Refusée après une paie d'un mois postérieur

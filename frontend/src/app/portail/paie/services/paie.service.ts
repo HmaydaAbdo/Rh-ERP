@@ -109,10 +109,10 @@ export class PaieService {
     return this.http.post<PaieImportAnalyse>(`${this.baseUrl}/import/corrections`, this.formulaireImport(file, periode, { corrections }));
   }
 
-  /** Importe un fichier prêt, avec les départs confirmés (chacun avec son motif, ou explicitement sans motif) et les retours
+  /** Importe un fichier prêt, avec les départs confirmés (chacun avec son motif, STC ou Abandon) et les retours
    * confirmés (chacun avec sa nouvelle date d'embauche `AAAA-MM-JJ`). */
   importer(
-    file: File, periode: string, departs: { employeId: number; motif: string; sansMotif?: boolean }[], ignorerSalairesZero: boolean,
+    file: File, periode: string, departs: { employeId: number; motif: string }[], ignorerSalairesZero: boolean,
     decisionsEquipe: { employeId: number; action: 'CONSERVER' | 'VIDER' }[] = [], periodeConfirmee = false,
     retours: { employeId: number; dateEmbauche: string }[] = []
   ): Observable<PaieImportResult> {

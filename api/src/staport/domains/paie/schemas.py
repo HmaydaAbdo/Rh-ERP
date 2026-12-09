@@ -472,12 +472,13 @@ class PaieImportAnalyse(ModeleApi):
 
 
 class PaieImportDepart(ModeleApi):
-    """Un employé qui quitte l'entreprise : STC ou sortie dans le fichier, ou actif absent du fichier (motif nul)."""
+    """Un employé qui quitte l'entreprise : STC ou sortie (Abandon) dans le fichier, ou actif payé le mois précédent et
+    absent du fichier (Abandon). Le motif est toujours « STC » ou « Abandon »."""
 
     employe_id: int
     cin: str
     nom_prenom: str
-    motif: str | None
+    motif: str
 
 
 class PaieImportRetour(ModeleApi):
@@ -503,11 +504,10 @@ class PaieImportDecisionsEquipe(ModeleApi):
 
 
 class PaieImportDepartConfirme(ModeleApi):
-    """Un départ confirmé. Un départ déduit de l'absence du salarié peut l'être sans motif, par `sans_motif`."""
+    """Un départ confirmé, avec le motif « STC » ou « Abandon » ; vide, le motif proposé par l'analyse s'applique."""
 
     employe_id: int
     motif: Annotated[str, Field(max_length=255)] = ""
-    sans_motif: bool = False
 
 
 class PaieImportRetourConfirme(ModeleApi):

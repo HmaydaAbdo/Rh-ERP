@@ -3,7 +3,7 @@
 Même règle que l'import et que la reprise `V30`, appliquée à chaque écriture manuelle de bulletin (création,
 modification, suppression, restauration) :
 
-- un bulletin « STC » ou « sortie » constate un départ à son mois (`employe_sortie`, motif « STC » ou « Sortie ») ;
+- un bulletin « STC » ou « sortie » constate un départ à son mois (`employe_sortie`, motif « STC » ou « Abandon ») ;
   la fiche est INACTIVE tant qu'un départ est postérieur ou égal au dernier bulletin, sans chantier ni équipe
   (contrainte `ck_employe_affectations_statut`) ;
 - sinon la fiche est ACTIVE et reprend fonction, chantier et équipe du dernier bulletin. Un employé sorti n'est jamais
@@ -25,13 +25,13 @@ from staport.domains.employee.periodes import mois
 from staport.domains.equipe.models import Equipe
 
 from .models import Paie
-from .observation import est_stc_ou_sortie
+from .observation import MOTIF_ABANDON, MOTIFS_SORTIE, est_stc_ou_sortie, motif_de_observation
 
-_MOTIFS_DU_BULLETIN = ("STC", "Sortie")
+_MOTIFS_DU_BULLETIN = MOTIFS_SORTIE
 
 
 def _motif(observation: str | None) -> str:
-    return "STC" if (observation or "").strip().lower() == "stc" else "Sortie"
+    return motif_de_observation(observation) or MOTIF_ABANDON
 
 
 async def aligner_fiche(s: AsyncSession, employee_id: int, periodes_touchees: Collection[int]) -> bool:

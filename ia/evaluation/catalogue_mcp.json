@@ -77,7 +77,7 @@
  {
   "name": "employes_sorties",
   "title": "Départs d'un mois",
-  "description": "Liste les départs de l'entreprise constatés par la paie d'un mois (sortants : STC et absences confirmées) : nombre total, nombre par motif et la liste complète des employés concernés. Un départ ancien sans motif est compté « NON_PRECISE ». À ne pas confondre avec les « plus payés » de `paie_mouvements`, qui comptent aussi les absences non confirmées. Un mois par appel (`periode`, absent = dernier mois de paie importé) ; la liste est rendue en entier."
+  "description": "Liste les départs de l'entreprise constatés par la paie d'un mois (sortants : STC et Abandon) : nombre total, nombre par motif et la liste complète des employés concernés. Un départ ancien sans motif est compté « NON_PRECISE ». À ne pas confondre avec les « plus payés » de `paie_mouvements`, qui comptent aussi les absences non confirmées. Un mois par appel (`periode`, absent = dernier mois de paie importé) ; la liste est rendue en entier."
  },
  {
   "name": "employe_parcours",

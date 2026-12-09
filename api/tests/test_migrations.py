@@ -55,7 +55,7 @@ def test_la_base_construit_le_schema_et_les_donnees_de_reference(creer_base: Cal
     moteur = create_engine(url)
     with moteur.connect() as c:
         version = c.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert version == "0021_forfait_en_stc"
+        assert version == "0022_motifs_sortie_stc_abandon"
         retiree = text("SELECT count(*) FROM pg_constraint WHERE conname = 'ck_heures_supp_forfait_stc'")
         assert c.execute(retiree).scalar_one() == 0
         tables = set(c.execute(text("SELECT tablename FROM pg_tables WHERE schemaname='public'")).scalars())
@@ -117,7 +117,10 @@ def test_deploiement_sur_base_neuve_et_relance_sont_idempotents(
     migrer()
     moteur = create_engine(url)
     with moteur.connect() as connexion:
-        assert connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0021_forfait_en_stc"
+        assert (
+            connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+            == "0022_motifs_sortie_stc_abandon"
+        )
         assert connexion.execute(text("SELECT count(*) FROM role")).scalar_one() > 0
         assert connexion.execute(
             text("SELECT has_table_privilege('staport_env_test', 'audit_journal', 'INSERT')")
@@ -198,7 +201,10 @@ def test_une_base_de_production_restauree_monte_a_la_derniere_revision_et_perd_l
     migrer()
     moteur = create_engine(url)
     with moteur.connect() as connexion:
-        assert connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0021_forfait_en_stc"
+        assert (
+            connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+            == "0022_motifs_sortie_stc_abandon"
+        )
         assert connexion.execute(text("SELECT to_regclass('public.flyway_schema_history')")).scalar_one() is None
         # Les rôles existants sont conservés ; seul CHARGE_RH (révision 0010) s'ajoute.
         assert connexion.execute(text("SELECT count(*) FROM role")).scalar_one() == roles_avant + 1
@@ -809,4 +815,36 @@ def test_la_revision_0020_date_les_retours_et_retire_les_departs_qui_n_etaient_q
             ).all()
         )
         assert journal == {"EMPLOYE_MODIFICATION": 2, "EMPLOYE_SORTIE_SUPPRESSION": 1}
+    moteur.dispose()
+
+
+def test_la_revision_0022_ramene_tous_les_motifs_de_sortie_a_stc_ou_abandon(
+    creer_base: Callable[[str], str],
+) -> None:
+    url = creer_base("motifs_stc_abandon")
+    command.upgrade(_config(url), "0021_forfait_en_stc")
+    moteur = create_engine(url)
+    with moteur.begin() as c:
+        fonction = c.execute(text("INSERT INTO fonction (libelle) VALUES ('MACON') RETURNING id")).scalar_one()
+        chantier = c.execute(text("INSERT INTO chantier (code) VALUES ('C001') RETURNING id")).scalar_one()
+        for rang, motif in enumerate(
+            ("STC", " stc ", "Sortie", "Absent du fichier", "Démission", "Autre : Mutation", "NON_PRECISE", "Abandon")
+        ):
+            employe = c.execute(
+                text(
+                    "INSERT INTO employe (nom_prenom, cin, date_naissance, date_embauche, fonction_id, chantier_id, "
+                    "statut) VALUES (:n, :n, '1990-01-01', '2024-01-15', :f, :c, 'ACTIF') RETURNING id"
+                ),
+                {"n": f"MOTIF{rang}", "f": fonction, "c": chantier},
+            ).scalar_one()
+            c.execute(
+                text("INSERT INTO employe_sortie (employee_id, periode, motif) VALUES (:e, 202608, :m)"),
+                {"e": employe, "m": motif},
+            )
+
+    command.upgrade(_config(url), "head")
+
+    with moteur.connect() as c:
+        motifs = [r[0] for r in c.execute(text("SELECT motif FROM employe_sortie ORDER BY employee_id")).all()]
+    assert motifs == ["STC", "STC", "Abandon", "Abandon", "Abandon", "Abandon", "Abandon", "Abandon"]
     moteur.dispose()

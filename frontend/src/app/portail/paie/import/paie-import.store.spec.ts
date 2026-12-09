@@ -18,7 +18,7 @@ const PRETE: PaieImportAnalyse = {
   ecarts: [],
   departs: [
     { employeId: 1, cin: 'AB1', nomPrenom: 'ALI', motif: 'STC' },
-    { employeId: 2, cin: 'CD2', nomPrenom: 'OMAR', motif: null }
+    { employeId: 2, cin: 'CD2', nomPrenom: 'OMAR', motif: 'Abandon' }
   ],
   retours: [{ employeId: 3, cin: 'EF3', nomPrenom: 'ZAHRA', periodeSortie: '2026-06', dateEmbaucheProposee: '2026-10-01' }],
   controlesPeriode: [],
@@ -150,20 +150,20 @@ describe('PaieImportStore', () => {
 
     store.importer(() => undefined);
 
-    expect(service.importer).toHaveBeenCalledWith(fichier, '2026-10', [{ employeId: 1, motif: 'STC', sansMotif: false }], false, [], true, [{ employeId: 3, dateEmbauche: '2026-10-01' }]);
+    expect(service.importer).toHaveBeenCalledWith(fichier, '2026-10', [{ employeId: 1, motif: 'STC' }], false, [], true, [{ employeId: 3, dateEmbauche: '2026-10-01' }]);
   });
 
-  it('confirme sans motif un départ déduit de l’absence, mais jamais un STC ou une sortie du fichier', () => {
+  it('propose Abandon pour un départ déduit de l’absence, et n’accepte que STC ou Abandon', () => {
     service.analyserImport.mockReturnValue(of(PRETE));
     store.ouvrir();
     store.analyser(fichier);
-    expect(store.departsValides()).toBe(false); // OMAR (absent du fichier) est coché sans motif
+    expect(store.departsValides()).toBe(true); // OMAR (absent du fichier) est coché en Abandon
+    expect(store.departsConfirmes()).toContainEqual({ employeId: 2, motif: 'Abandon' });
 
-    store.saisirDepart(2, { sansMotif: true });
-    expect(store.departsValides()).toBe(true);
-    expect(store.departsConfirmes()).toContainEqual({ employeId: 2, motif: '', sansMotif: true });
+    store.saisirDepart(2, { motif: 'STC' });
+    expect(store.departsConfirmes()).toContainEqual({ employeId: 2, motif: 'STC' });
 
-    store.saisirDepart(1, { motif: '', sansMotif: true }); // ALI porte STC dans le fichier
+    store.saisirDepart(1, { motif: 'Démission' });
     expect(store.departsValides()).toBe(false);
   });
 
@@ -219,8 +219,8 @@ describe('PaieImportStore', () => {
     expect(service.analyserImport).toHaveBeenCalledWith(fichier, '2026-10');
     expect(store.etape()).toBe('controle');
     expect(store.departs()).toEqual({
-      1: { coche: true, motif: 'STC', sansMotif: false },
-      2: { coche: true, motif: '', sansMotif: false }
+      1: { coche: true, motif: 'STC' },
+      2: { coche: true, motif: 'Abandon' }
     });
   });
 
@@ -254,9 +254,10 @@ describe('PaieImportStore', () => {
     store.suivant();
     expect(store.etape()).toBe('departs');
 
+    store.saisirDepart(2, { motif: 'Démission' });
     store.suivant();
-    expect(store.etape()).toBe('departs'); // OMAR est coché sans motif
-    store.saisirDepart(2, { coche: false });
+    expect(store.etape()).toBe('departs'); // seuls STC et Abandon sont des motifs
+    store.saisirDepart(2, { motif: 'Abandon' });
     store.suivant();
     expect(store.etape()).toBe('retours');
 
@@ -277,12 +278,12 @@ describe('PaieImportStore', () => {
     service.analyserImport.mockReturnValue(of(AVEC_ECART));
     store.ouvrir();
     store.analyser(fichier);
-    store.saisirDepart(2, { motif: 'Démission' });
+    store.saisirDepart(2, { motif: 'STC' });
 
     service.corrigerImport.mockReturnValue(of(PRETE));
     store.alignerTout();
 
-    expect(store.departs()[2]).toEqual({ coche: true, motif: 'Démission', sansMotif: false });
+    expect(store.departs()[2]).toEqual({ coche: true, motif: 'STC' });
   });
 
   it('crée un CIN inconnu avec ses dates au format ISO, une fois la saisie complète', () => {
@@ -324,7 +325,7 @@ describe('PaieImportStore', () => {
 
     store.importer(importe);
 
-    expect(service.importer).toHaveBeenCalledWith(fichier, '2026-10', [{ employeId: 1, motif: 'STC', sansMotif: false }], false, [], false, [{ employeId: 3, dateEmbauche: '2026-10-01' }]);
+    expect(service.importer).toHaveBeenCalledWith(fichier, '2026-10', [{ employeId: 1, motif: 'STC' }], false, [], false, [{ employeId: 3, dateEmbauche: '2026-10-01' }]);
     expect(store.etat()).toBe('termine');
     expect(store.bilan()?.crees).toBe(2);
     expect(importe).toHaveBeenCalledTimes(1);
@@ -335,7 +336,7 @@ describe('PaieImportStore', () => {
     service.importer.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { message: 'Seul le mois 2026-10 peut être importé.' } })));
     store.ouvrir();
     store.analyser(fichier);
-    store.saisirDepart(2, { motif: 'Démission' });
+    store.saisirDepart(2, { motif: 'STC' });
 
     store.importer(() => undefined);
 

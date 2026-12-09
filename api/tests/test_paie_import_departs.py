@@ -67,6 +67,14 @@ def jeu(plateforme: Plateforme) -> Iterator[Jeu]:
         stc = _employe(c, marque, "B", fonction, chantier, "ACTIF")
         absent = _employe(c, marque, "C", fonction, chantier, "ACTIF")
         retour = _employe(c, marque, "D", fonction, None, "INACTIF")
+        precedent = numerique - 1 if numerique % 100 > 1 else (numerique // 100 - 1) * 100 + 12
+        c.execute(
+            text(
+                "INSERT INTO paie (employee_id, periode, fonction_id, chantier_id, nombre_jours_travailles, "
+                "salaire_mensuel, salaire_total) VALUES (:e, :p, :f, :c, 26, 1000, 1000)"
+            ),
+            {"e": absent, "p": precedent, "f": fonction, "c": chantier},
+        )
     jeu = Jeu(
         marque,
         f"{numerique // 100}-{numerique % 100:02d}",
@@ -171,7 +179,8 @@ def _statut(plateforme: Plateforme, employe: int) -> tuple[str, int | None]:
 def _bulletins(plateforme: Plateforme, jeu: Jeu) -> int:
     with plateforme.moteur.connect() as c:
         return c.execute(
-            text("SELECT count(*) FROM paie WHERE employee_id = ANY(:e)"), {"e": jeu.employes}
+            text("SELECT count(*) FROM paie WHERE employee_id = ANY(:e) AND periode = :p"),
+            {"e": jeu.employes, "p": jeu.periode_numerique},
         ).scalar_one()
 
 
@@ -185,7 +194,7 @@ def test_analyse_propose_les_departs_stc_et_absents_et_les_retours(
     ces_employes = [d for d in analyse["departs"] if d["employeId"] in jeu.employes]
     assert ces_employes == [
         {"employeId": jeu.stc, "cin": f"I{jeu.marque}B", "nomPrenom": "Import B", "motif": "STC"},
-        {"employeId": jeu.absent, "cin": f"I{jeu.marque}C", "nomPrenom": "Import C", "motif": None},
+        {"employeId": jeu.absent, "cin": f"I{jeu.marque}C", "nomPrenom": "Import C", "motif": "Abandon"},
     ]
     assert [r for r in analyse["retours"] if r["employeId"] in jeu.employes] == [
         {
@@ -201,7 +210,7 @@ def test_analyse_propose_les_departs_stc_et_absents_et_les_retours(
 def test_import_enregistre_les_departs_confirmes_et_repasse_les_retours_actifs(
     plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
 ) -> None:
-    departs = [{"employeId": jeu.stc, "motif": "STC"}, {"employeId": jeu.absent, "motif": " Démission "}]
+    departs = [{"employeId": jeu.stc, "motif": "STC"}, {"employeId": jeu.absent, "motif": " Abandon "}]
 
     reponse = _importer(plateforme, _entetes(connecter), jeu, _classeur(jeu), departs)
 
@@ -238,7 +247,7 @@ def test_import_enregistre_les_departs_confirmes_et_repasse_les_retours_actifs(
             .mappings()
             .one()
         )
-    assert motifs == {jeu.stc: "STC", jeu.absent: "Démission"}
+    assert motifs == {jeu.stc: "STC", jeu.absent: "Abandon"}
     assert journal["nombre_elements"] == 3
     assert journal["perimetre"]["departs"] == 2
     assert journal["perimetre"]["retours"] == 1
@@ -269,18 +278,6 @@ def test_import_refuse_un_depart_que_l_analyse_n_a_pas_propose(
     )
     assert _bulletins(plateforme, jeu) == 0
     assert _statut(plateforme, jeu.retour)[0] == "INACTIF"
-
-
-def test_import_refuse_un_motif_de_depart_vide_sans_rien_ecrire(
-    plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
-) -> None:
-    reponse = _importer(plateforme, _entetes(connecter), jeu, _classeur(jeu), [{"employeId": jeu.stc, "motif": "   "}])
-
-    assert reponse.status_code == 400, reponse.text
-    assert "motif" in reponse.json()["message"]
-    assert _bulletins(plateforme, jeu) == 0
-    assert _statut(plateforme, jeu.retour)[0] == "INACTIF"
-    assert _statut(plateforme, jeu.stc)[0] == "ACTIF"
 
 
 def test_import_atomique_un_depart_deja_enregistre_annule_toute_l_importation(
@@ -411,50 +408,49 @@ def _motif_sortie(plateforme: Plateforme, employe: int, periode: int) -> str | N
         ).scalar_one_or_none()
 
 
-def test_un_depart_deduit_de_l_absence_peut_etre_confirme_sans_motif(
+def test_un_absent_paye_le_mois_precedent_est_propose_et_enregistre_en_abandon_sans_saisie(
     plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
 ) -> None:
-    departs = [{"employeId": jeu.stc, "motif": "STC"}, {"employeId": jeu.absent, "sansMotif": True}]
+    departs = [{"employeId": jeu.stc, "motif": "STC"}, {"employeId": jeu.absent}]
 
     reponse = _importer(plateforme, _entetes(connecter), jeu, _classeur(jeu), departs)
 
     assert reponse.status_code == 200, reponse.text
-    assert _motif_sortie(plateforme, jeu.absent, jeu.periode_numerique) == "Absent du fichier"
+    assert _motif_sortie(plateforme, jeu.absent, jeu.periode_numerique) == "Abandon"
     assert _statut(plateforme, jeu.absent)[0] == "INACTIF"
 
 
-def test_un_depart_deduit_de_l_absence_garde_le_motif_saisi_meme_avec_sans_motif(
+def test_un_actif_absent_sans_paie_le_mois_precedent_n_est_pas_un_depart(
     plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
 ) -> None:
-    departs = [{"employeId": jeu.absent, "motif": "Démission", "sansMotif": True}]
+    with plateforme.moteur.begin() as c:
+        c.execute(text("DELETE FROM paie WHERE employee_id = :e"), {"e": jeu.absent})
 
-    reponse = _importer(plateforme, _entetes(connecter), jeu, _classeur(jeu), departs)
+    analyse = _analyser(plateforme, _entetes(connecter), jeu, _classeur(jeu)).json()
 
-    assert reponse.status_code == 200, reponse.text
-    assert _motif_sortie(plateforme, jeu.absent, jeu.periode_numerique) == "Démission"
+    assert jeu.absent not in [d["employeId"] for d in analyse["departs"]]
 
 
-def test_un_depart_deduit_de_l_absence_sans_motif_ni_confirmation_est_refuse(
+def test_l_observation_sortie_du_fichier_donne_le_motif_abandon(
+    plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
+) -> None:
+    classeur = _classeur_mois(jeu, [("A", 26, 1000, "Sortie"), ("B", 26, 1000, "stc"), ("D", 26, 1000, None)])
+
+    analyse = _analyser(plateforme, _entetes(connecter), jeu, classeur).json()
+
+    motifs = {d["employeId"]: d["motif"] for d in analyse["departs"] if d["employeId"] in jeu.employes}
+    assert motifs == {jeu.present: "Abandon", jeu.stc: "STC", jeu.absent: "Abandon"}
+
+
+def test_un_motif_de_depart_autre_que_stc_ou_abandon_est_refuse(
     plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
 ) -> None:
     reponse = _importer(
-        plateforme, _entetes(connecter), jeu, _classeur(jeu), [{"employeId": jeu.absent, "motif": "  "}]
+        plateforme, _entetes(connecter), jeu, _classeur(jeu), [{"employeId": jeu.stc, "motif": "Démission"}]
     )
 
     assert reponse.status_code == 400, reponse.text
-    assert "sans motif" in reponse.json()["message"]
-    assert _bulletins(plateforme, jeu) == 0
-
-
-def test_un_depart_stc_ou_sortie_du_fichier_exige_toujours_un_motif(
-    plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
-) -> None:
-    reponse = _importer(
-        plateforme, _entetes(connecter), jeu, _classeur(jeu), [{"employeId": jeu.stc, "sansMotif": True}]
-    )
-
-    assert reponse.status_code == 400, reponse.text
-    assert "sans motif" not in reponse.json()["message"]
+    assert "STC" in reponse.json()["message"] and "Abandon" in reponse.json()["message"]
     assert _statut(plateforme, jeu.stc)[0] == "ACTIF"
 
 
@@ -586,10 +582,10 @@ def test_supprimer_le_mois_importe_efface_ses_departs_et_remet_les_fiches_en_pos
     entetes = _entetes(connecter)
     with plateforme.moteur.begin() as c:
         c.execute(
-            text("INSERT INTO employe_sortie (employee_id, periode, motif) VALUES (:e, :p, 'Démission RH')"),
+            text("INSERT INTO employe_sortie (employee_id, periode, motif) VALUES (:e, :p, 'Abandon')"),
             {"e": jeu.present, "p": jeu.periode_numerique - 1},
         )
-    departs = [{"employeId": jeu.stc, "motif": "STC"}, {"employeId": jeu.absent, "motif": "Absent du fichier"}]
+    departs = [{"employeId": jeu.stc, "motif": "STC"}, {"employeId": jeu.absent, "motif": "Abandon"}]
     assert _importer(plateforme, entetes, jeu, _classeur(jeu), departs).status_code == 200
 
     suppression = plateforme.client.post(
@@ -605,7 +601,7 @@ def test_supprimer_le_mois_importe_efface_ses_departs_et_remet_les_fiches_en_pos
         restants = c.execute(
             text("SELECT employee_id, motif FROM employe_sortie WHERE employee_id = ANY(:e)"), {"e": jeu.employes}
         ).all()
-    assert [tuple(r) for r in restants] == [(jeu.present, "Démission RH")], "un départ saisi par les RH reste"
+    assert [tuple(r) for r in restants] == [(jeu.present, "Abandon")], "un départ saisi par les RH reste"
 
     with plateforme.moteur.connect() as c:
         entree = c.execute(

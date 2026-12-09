@@ -180,7 +180,7 @@ Le modèle Excel utilisateur respecte l'ordre historique suivant (trois lignes d
 | `CinInconnu` | `numeroLigne:integer`, `cin:string`, `nomPrenom:string|null`, `fonction:string`, `chantier:string`, `equipe:string|null`, `salaire:number` | Données disponibles pour créer une fiche. |
 | `Ecart` | `employeId:integer`, `numeroLigne:integer`, `cin:string`, `nomPrenom:string`, `champs:Champ[]` | Champs à aligner. |
 | `Champ` | `champ:string`, `base:string|null`, `fichier:string|null` | Nom du champ, valeur en fiche et valeur du fichier. |
-| `Depart` d'analyse | `employeId:integer`, `cin:string`, `nomPrenom:string`, `motif:string|null` | Départ proposé; `STC`/`Sortie` si le fichier l'indique, `null` si le salarié est seulement absent du fichier. |
+| `Depart` d'analyse | `employeId:integer`, `cin:string`, `nomPrenom:string`, `motif:string` | Départ proposé; `STC` si l'observation est « stc », `Abandon` si elle est « sortie » ou si le salarié, payé le mois précédent, est absent du fichier. Confirmé avec `STC` ou `Abandon` (vide : motif proposé). |
 | `Retour` | `employeId:integer`, `cin:string`, `nomPrenom:string` | Employé sorti qui réapparaît dans le fichier. |
 | `PaieImportCorrectionsDto` | `aligner:Alignement[]`, `creer:Creation[]`; absents : listes vides | Corrections explicitement sélectionnées. |
 | `Alignement` | `employeId:integer` obligatoire | Fiche à aligner ; le type de salaire se déduit du montant, il n'est pas transmis. |

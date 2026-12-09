@@ -26,7 +26,7 @@ const ANALYSE: PaieImportAnalyse = {
       ]
     }
   ],
-  departs: [{ employeId: 2, cin: 'CD2', nomPrenom: 'OMAR', motif: null }],
+  departs: [{ employeId: 2, cin: 'CD2', nomPrenom: 'OMAR', motif: 'Abandon' }],
   retours: [],
   controlesPeriode: [],
   blocagesPeriode: [],

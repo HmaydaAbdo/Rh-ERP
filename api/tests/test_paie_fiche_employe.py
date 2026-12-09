@@ -151,7 +151,7 @@ def test_stc_enregistre_le_depart_puis_modification_et_suppression_le_defont(
 
     corps = {**_corps(jeu, 0), "version": bulletin["version"], "observation": "Sortie"}
     assert plateforme.client.put(f"/paie/{bulletin['id']}", headers=entetes, json=corps).status_code == 200
-    assert _departs(plateforme, jeu) == [(208802, "Sortie")]
+    assert _departs(plateforme, jeu) == [(208802, "Abandon")]
     assert _fiche(plateforme, jeu)["statut"] == "INACTIF"
 
     bulletin = plateforme.client.get(f"/paie/{bulletin['id']}", headers=entetes).json()

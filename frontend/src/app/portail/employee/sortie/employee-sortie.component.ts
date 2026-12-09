@@ -12,7 +12,7 @@ import { EmployeeService } from '../services/employee.service';
 
 /**
  * Sortie d'un employé en poste (KAN-328) : le mois (jamais futur, le serveur refuse aussi un mois avant l'embauche ou avant
- * la dernière paie) et le motif ; « Autre » demande une précision. La fiche passe « Sorti » et ses comptes de connexion sont
+ * la dernière paie) et le motif, obligatoire (STC ou Abandon). La fiche passe « Sorti » et ses comptes de connexion sont
  * désactivés : la fenêtre l'annonce avant la confirmation.
  */
 @Component({
@@ -34,12 +34,6 @@ import { EmployeeService } from '../services/employee.service';
           <label for="motifSortie">Motif</label>
           <stp-select ariaLabel="Motif de la sortie" inputId="motifSortie" placeholder="Choisir un motif" [options]="motifs" [value]="motif()" (valueChange)="choisirMotif($event)" />
         </div>
-        @if (motif() === 'Autre') {
-          <div class="field">
-            <label for="precisionSortie">Précision</label>
-            <input class="stp-input" id="precisionSortie" type="text" maxlength="200" [value]="precision()" (input)="precision.set(texte($event))" />
-          </div>
-        }
         <div class="flex justify-end gap-2 mt-4">
           <button stp-button type="button" variant="secondary" (click)="open.set(false)">Annuler</button>
           <button stp-button type="button" variant="danger" [disabled]="!valide()" [loading]="enCours()" (click)="enregistrer(employe)">Enregistrer la sortie</button>
@@ -60,19 +54,12 @@ export class EmployeeSortieComponent {
   protected readonly motifs = MOTIFS_SORTIE.map((m) => ({ label: m, value: m }));
   protected readonly periode = signal(moisCourant());
   protected readonly motif = signal<MotifSortie | null>(null);
-  protected readonly precision = signal('');
   protected readonly enCours = signal(false);
   protected readonly periodeFuture = computed(() => this.periode() > moisCourant());
-  protected readonly valide = computed(
-    () => !this.periodeFuture() && this.motif() !== null && (this.motif() !== 'Autre' || this.precision().trim().length > 0)
-  );
+  protected readonly valide = computed(() => !this.periodeFuture() && this.motif() !== null);
 
   protected choisirMotif(valeur: unknown): void {
     this.motif.set((valeur as MotifSortie | null) ?? null);
-  }
-
-  protected texte(evenement: Event): string {
-    return (evenement.target as HTMLInputElement).value;
   }
 
   protected enregistrer(employe: Employee): void {
@@ -85,8 +72,7 @@ export class EmployeeSortieComponent {
       .sortir(employe.id, {
         version: employe.version,
         periode: this.periode(),
-        motif,
-        ...(motif === 'Autre' ? { precision: this.precision().trim() } : {})
+        motif
       })
       .pipe(finalize(() => this.enCours.set(false)))
       .subscribe((resultat) => {
@@ -98,7 +84,6 @@ export class EmployeeSortieComponent {
         });
         this.open.set(false);
         this.motif.set(null);
-        this.precision.set('');
         this.sorti.emit(resultat.employe);
       });
   }

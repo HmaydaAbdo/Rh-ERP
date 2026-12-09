@@ -26,7 +26,7 @@ export function formaterAnciennete(mois: number | null | undefined): string {
 
 /** Couleur de la pastille de motif : le STC est l'événement de paie à traiter, les autres motifs restent neutres. */
 export function severiteMotif(motif: string): BadgeSeverity {
-  return motif === 'STC' ? 'warning' : motif === 'Sortie' ? 'info' : 'neutral';
+  return motif === 'STC' ? 'warning' : motif === 'Abandon' ? 'info' : 'neutral';
 }
 
 /**

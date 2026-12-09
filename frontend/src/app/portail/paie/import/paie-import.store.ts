@@ -8,6 +8,7 @@ import { PaieImportAnalyse, PaieImportCorrections, PaieImportEcart, PaieImportRe
 import { libellePeriode, moisCivilPrecedent } from '../paie-format';
 import { SousCategorie, sousCategoriesEcarts } from './paie-import-categories';
 import { PaieService } from '../services/paie.service';
+import { MOTIFS_SORTIE } from '../../employee/models/employee.model';
 import { AGE_MAJORITE, ageALEmbauche, refusEmbauche } from '../../employee/models/age-embauche';
 
 export type EtapeImport = 'fichier' | 'controle' | 'departs' | 'retours' | 'recap';
@@ -71,12 +72,10 @@ export interface CreationSaisie {
   confirmerMineur?: boolean;
 }
 
-/** Choix de l'utilisateur pour un départ proposé : le confirmer (coché) et son motif. */
+/** Choix de l'utilisateur pour un départ proposé : le confirmer (coché) et son motif (STC ou Abandon, déjà proposé). */
 export interface DepartSaisi {
   coche: boolean;
   motif: string;
-  /** Départ déduit de l'absence du salarié, confirmé sans motif par un choix explicite. */
-  sansMotif: boolean;
 }
 
 /** Le fichier choisi dans un champ `<input type="file">`, qu'on vide pour pouvoir rechoisir le même fichier corrigé. */
@@ -257,15 +256,11 @@ export class PaieImportStore {
       .filter((d) => this.departs()[d.employeId]?.coche)
       .map((d) => ({
         employeId: d.employeId,
-        motif: this.departs()[d.employeId].motif.trim(),
-        sansMotif: this.departs()[d.employeId].sansMotif
+        motif: this.departs()[d.employeId].motif.trim()
       }))
   );
-  /** Chaque départ coché a un motif ; un départ déduit de l'absence peut être confirmé sans motif, explicitement. */
-  readonly departsValides = computed(() => {
-    const proposes = new Map((this.analyse()?.departs ?? []).map((d) => [d.employeId, d]));
-    return this.departsConfirmes().every((d) => d.motif.length > 0 || (d.sansMotif && proposes.get(d.employeId)?.motif == null));
-  });
+  /** Chaque départ coché a un motif : STC ou Abandon. */
+  readonly departsValides = computed(() => this.departsConfirmes().every((d) => (MOTIFS_SORTIE as readonly string[]).includes(d.motif)));
 
   readonly retoursConfirmes = computed(() =>
     (this.analyse()?.retours ?? [])
@@ -585,7 +580,7 @@ export class PaieImportStore {
     const precedents = this.departs();
     const departs: Record<number, DepartSaisi> = {};
     for (const depart of analyse.departs) {
-      departs[depart.employeId] = precedents[depart.employeId] ?? { coche: this.peutSortir(), motif: depart.motif ?? '', sansMotif: false };
+      departs[depart.employeId] = precedents[depart.employeId] ?? { coche: this.peutSortir(), motif: depart.motif };
     }
     this.departs.set(departs);
     const retoursPrecedents = this.retours();
