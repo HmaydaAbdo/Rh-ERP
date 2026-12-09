@@ -466,6 +466,7 @@ AUDITEES = {
     ("POST", "/employees/{identifiant}/reembauche"): "EMPLOYE_REEMBAUCHE",
     ("POST", "/employees/import"): "EMPLOYE_IMPORT",
     ("POST", "/employees/import/cnss"): "EMPLOYE_IMPORT_CNSS",
+    ("POST", "/employees/import/statuts"): "EMPLOYE_SORTIE_IMPORT",
     # Sortie de données ; écrit une EMPLOYE_MODIFICATION seulement quand la civilité choisie change.
     ("POST", "/employees/{identifiant}/attestation-travail"): "EMPLOYE_MODIFICATION",
     ("POST", "/paie"): "PAIE_CREATION",
@@ -530,6 +531,7 @@ LECTURES_PAR_POST = {
     ("POST", "/paie/report/pdf"),
     ("POST", "/paie/import/analyse"),
     ("POST", "/employees/import/analyse"),
+    ("POST", "/employees/import/statuts/analyse"),
 }
 """Recherches par POST : elles ne changent rien et ne sont pas auditées."""
 

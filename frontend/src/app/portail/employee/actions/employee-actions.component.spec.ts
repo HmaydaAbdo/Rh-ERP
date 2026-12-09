@@ -39,6 +39,21 @@ describe('EmployeeActionsComponent', () => {
     expect(boutonImporter()).toBeDefined();
   });
 
+  it('propose « Importer » à qui peut seulement sortir un employé (statuts de sortie)', () => {
+    afficher(['EMPLOYEE_READ', 'EMPLOYEE_SORTIE']);
+
+    expect(boutonImporter()).toBeDefined();
+  });
+
+  it('regroupe les exports dans un seul bouton « Exporter »', () => {
+    afficher(['EMPLOYEE_EXPORT']);
+    const exports = (fixture.componentInstance as unknown as { exports(): { label: string }[] }).exports;
+
+    expect(racine().textContent).toContain('Exporter');
+    expect(racine().textContent).not.toContain('Mouvements du mois (PDF)');
+    expect(exports().map((e) => e.label)).toEqual(['Mouvements du mois (PDF)']);
+  });
+
   it('ne propose rien à qui peut seulement lire', () => {
     afficher(['EMPLOYEE_READ']);
 
@@ -48,7 +63,7 @@ describe('EmployeeActionsComponent', () => {
 
   it('propose le PDF des mouvements avec EMPLOYEE_EXPORT seulement', () => {
     afficher(['EMPLOYEE_READ']);
-    expect(racine().textContent).not.toContain('Mouvements du mois');
+    expect(racine().textContent).not.toContain('Exporter');
   });
 
   it('télécharge le PDF des mouvements du mois choisi avec les filtres de la page', () => {

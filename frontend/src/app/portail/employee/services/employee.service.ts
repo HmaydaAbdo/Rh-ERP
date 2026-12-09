@@ -21,8 +21,11 @@ import {
   EmployeeSearchCriteria,
   EmployeeSortieRequest,
   EmployeeSortieResultat,
+  EmployeeStatutsAnalyse,
+  EmployeeStatutsImportResult,
   EmployeeSuppressionBilan,
-  EmployeeUpdateRequest
+  EmployeeUpdateRequest,
+  MotifSortie
 } from '../models/employee.model';
 
 export interface EmployeePageRequest {
@@ -122,6 +125,22 @@ export class EmployeeService {
 
   telechargerModeleCnss(): Observable<Blob> {
     return this.http.get(`${this.baseUrl}/import/cnss/modele`, { responseType: 'blob' });
+  }
+
+  /** Statuts de sortie en lot : ce que la confirmation fera, sans rien écrire. */
+  analyserStatuts(file: File): Observable<EmployeeStatutsAnalyse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<EmployeeStatutsAnalyse>(`${this.baseUrl}/import/statuts/analyse`, formData);
+  }
+
+  /** Enregistre les sorties et corrections confirmées, au mois montré par l'analyse. */
+  importerStatuts(periode: string, lignes: { employeId: number; motif: MotifSortie }[]): Observable<EmployeeStatutsImportResult> {
+    return this.http.post<EmployeeStatutsImportResult>(`${this.baseUrl}/import/statuts`, { periode, lignes });
+  }
+
+  telechargerModeleStatuts(): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/import/statuts/modele`, { responseType: 'blob' });
   }
 
   /** La liste Excel des employés à redéclarer à la CNSS, parmi ceux des filtres. */

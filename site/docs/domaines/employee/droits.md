@@ -125,6 +125,7 @@ Règles :
 | `POST /employees/import` | `EMPLOYEE_IMPORT` et les écritures de la création ; colonnes Salaire et Type de salaire seulement avec `EMPLOYEE_REMUNERATION_WRITE` ; réactiver un chantier clôturé : `CHANTIER_WRITE` |
 | `GET /employees/import/modele` | `EMPLOYEE_IMPORT` (6 colonnes sans `EMPLOYEE_REMUNERATION_WRITE`, 8 avec) |
 | `POST /employees/import/cnss` | `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` |
+| `GET /employees/import/statuts/modele`, `POST /employees/import/statuts/analyse`, `POST /employees/import/statuts` | `EMPLOYEE_SORTIE` |
 | `POST /employees/{id}/attestation-travail` | `DOCUMENT_ADMIN_EDITER` |
 
 Les assistants Paie et Heures supplémentaires, et la paie quand elle crée ou efface un départ, suivent ces mêmes droits
@@ -147,7 +148,8 @@ Les assistants Paie et Heures supplémentaires, et la paie quand elle crée ou e
 | Section « Périodes d'emploi » de la fiche | `EMPLOYEE_READ` |
 | Montants des cartes, de l'analytique et des listes Entrants et STC / Sortie | `EMPLOYEE_REMUNERATION_READ` |
 | Analytique Employés : masses et tranches de salaire | `PAIE_READ` et `EMPLOYEE_REMUNERATION_READ` ; « Mouvements mois par mois » (décomptes sans montant) : `PAIE_READ` seul |
-| Boutons « Exporter en PDF » et « Mouvements du mois (PDF) » | `EMPLOYEE_EXPORT` |
+| Bouton « Exporter » de la page Employés (menu : Mouvements du mois en PDF, CNSS à redéclarer en Excel) et « Exporter en PDF » | `EMPLOYEE_EXPORT` (CNSS à redéclarer : aussi la lecture CNSS) |
+| Type « Statuts de sortie » de l'assistant « Importer » | `EMPLOYEE_SORTIE` |
 | Bouton « Sortie » (liste, fiche d'un employé en poste) et « Annuler la sortie » (fiche d'un employé sorti) | `EMPLOYEE_SORTIE` |
 | Bouton « Supprimer » (liste) | `EMPLOYEE_DELETE` |
 | Lien sidebar « Documents » et route `/documents` (attestation de travail) | `DOCUMENT_ADMIN_EDITER` + `EMPLOYEE_READ` |

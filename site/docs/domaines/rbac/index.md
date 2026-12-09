@@ -136,7 +136,7 @@ dans ce test, dans ce tableau et dans le fichier du domaine.
 | Employé | `POST /employees` · `PUT /employees/{id}` | `EMPLOYEE_CREATE` / `EMPLOYEE_UPDATE` et l'écriture de chaque groupe ([droits Employé](../employee/droits.md)) |
 | | `GET /employees/{id}` · `POST /employees/search` | `EMPLOYEE_READ` |
 | | `DELETE /employees/{id}` | `EMPLOYEE_DELETE` |
-| | `POST /employees/import` | `EMPLOYEE_IMPORT` et les écritures de la création ; `POST /employees/import/cnss` : `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` |
+| | `POST /employees/import` | `EMPLOYEE_IMPORT` et les écritures de la création ; `POST /employees/import/cnss` : `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` ; `/employees/import/statuts` (modèle, analyse, confirmation) : `EMPLOYEE_SORTIE` |
 | | `GET /employees/import/modele` | `EMPLOYEE_IMPORT` |
 | Paie | `POST /paie` · `PUT /paie/{id}` | `PAIE_WRITE` |
 | | `GET /paie/{id}` · `POST /paie/search` · `GET /paie/periodes` · `GET /paie/chantiers` · `GET /paie/materiel` | `PAIE_READ` |

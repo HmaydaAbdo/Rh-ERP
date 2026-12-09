@@ -2,11 +2,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
 import { fournirPermissions } from '../../../shared/testing/ecrans';
-import { EmployeeImportAnalyse } from '../models/employee.model';
+import { EmployeeImportAnalyse, EmployeeStatutsAnalyse } from '../models/employee.model';
 import { EmployeeService } from '../services/employee.service';
 import { EmployeeImportWizardComponent } from './employee-import-wizard.component';
 
 const EMBAUCHE = ['EMPLOYEE_READ', 'EMPLOYEE_IDENTITE_WRITE', 'EMPLOYEE_EMPLOI_WRITE', 'EMPLOYEE_PERSONNEL_READ', 'EMPLOYEE_PERSONNEL_WRITE', 'EMPLOYEE_IMPORT'];
+const SORTIE = ['EMPLOYEE_READ', 'EMPLOYEE_SORTIE'];
 const CNSS = ['EMPLOYEE_READ', 'EMPLOYEE_CNSS_IMPORT', 'EMPLOYEE_CNSS_READ', 'EMPLOYEE_CNSS_WRITE'];
 
 const ANALYSE: EmployeeImportAnalyse = {
@@ -22,9 +23,24 @@ const ANALYSE: EmployeeImportAnalyse = {
   lignesIgnorees: [{ numeroLigne: 4, cin: null, nomPrenom: null, raison: 'Champs obligatoires manquants' }]
 };
 
+const STATUTS: EmployeeStatutsAnalyse = {
+  periode: '2026-11',
+  totalLignes: 4,
+  sorties: [
+    { numeroLigne: 2, employeId: 1, cin: 'AB1', nomPrenom: 'Premier', motif: 'Abandon', motifActuel: null },
+    { numeroLigne: 3, employeId: 2, cin: 'AB2', nomPrenom: 'Deuxième', motif: 'STC', motifActuel: null }
+  ],
+  corrections: [{ numeroLigne: 4, employeId: 3, cin: 'AB3', nomPrenom: 'Troisième', motif: 'STC', motifActuel: 'Abandon' }],
+  dejaAJour: 0,
+  lignesIgnorees: [{ numeroLigne: 5, cin: 'ZZ9', nomPrenom: null, raison: 'Aucun employé avec ce CIN' }]
+};
+
 describe('EmployeeImportWizardComponent', () => {
   let fixture: ComponentFixture<EmployeeImportWizardComponent>;
-  let service: Record<'analyserImport' | 'importer' | 'importerCnss' | 'telechargerModele' | 'telechargerModeleCnss', ReturnType<typeof vi.fn>>;
+  let service: Record<
+    'analyserImport' | 'importer' | 'importerCnss' | 'telechargerModele' | 'telechargerModeleCnss' | 'analyserStatuts' | 'importerStatuts',
+    ReturnType<typeof vi.fn>
+  >;
   const racine = () => document.body;
   const composant = () =>
     fixture.componentInstance as unknown as {
@@ -36,6 +52,9 @@ describe('EmployeeImportWizardComponent', () => {
       confirmerMineurs: { set(v: boolean): void };
       importer(): void;
       etat(): string;
+      confirmerLot(lignes: unknown[], valeur: boolean): void;
+      cocher(id: number, valeur: boolean): void;
+      aEnregistrer(): number;
     };
 
   function ouvrir(permissions: string[]): void {
@@ -44,7 +63,9 @@ describe('EmployeeImportWizardComponent', () => {
       importer: vi.fn().mockReturnValue(of({ totalLignes: 3, crees: 1, reembauches: 1, misAJour: 0, inchanges: 0, fonctionsCreees: ['Grutier'], chantiersCrees: [], chantiersReactives: ['C9'], ignores: 1, lignesIgnorees: ANALYSE.lignesIgnorees })),
       importerCnss: vi.fn().mockReturnValue(of({ totalLignes: 2, misAJour: 1, inchanges: 0, sansDeclaration: 0, doublons: 0, ignores: 1, lignesIgnorees: [] })),
       telechargerModele: vi.fn(),
-      telechargerModeleCnss: vi.fn()
+      telechargerModeleCnss: vi.fn(),
+      analyserStatuts: vi.fn().mockReturnValue(of(STATUTS)),
+      importerStatuts: vi.fn().mockReturnValue(of({ periode: '2026-11', sorties: 1, corrections: 1, ignores: 0, lignesIgnorees: [] }))
     };
     TestBed.configureTestingModule({ providers: [fournirPermissions(permissions).providers, { provide: EmployeeService, useValue: service }] });
     fixture = TestBed.createComponent(EmployeeImportWizardComponent);
@@ -113,5 +134,46 @@ describe('EmployeeImportWizardComponent', () => {
     expect(service.analyserImport).not.toHaveBeenCalled();
     expect(service.importerCnss).toHaveBeenCalledTimes(1);
     expect(composant().etat()).toBe('termine');
+  });
+
+  it('propose les statuts de sortie à qui peut sortir un employé', () => {
+    ouvrir([...EMBAUCHE, ...SORTIE]);
+
+    expect(racine().textContent).toContain('Statuts de sortie');
+  });
+
+  it('montre les sorties par groupe, cochées d’office, et n’enregistre que les lignes confirmées', () => {
+    ouvrir(SORTIE);
+    const importe = vi.fn();
+    fixture.componentInstance.importe.subscribe(importe);
+
+    expect(composant().etapes()).toEqual(['modele', 'fichier', 'verification']);
+    composant().suivant();
+    deposer();
+
+    expect(service.analyserStatuts).toHaveBeenCalledTimes(1);
+    expect(composant().etape()).toBe('verification');
+    const texte = racine().textContent ?? '';
+    expect(texte).toContain('novembre 2026');
+    expect(texte).toContain('Abandons (1)');
+    expect(texte).toContain('Motifs à corriger (1)');
+    expect(texte).toContain('Abandon → STC');
+    expect(texte).toContain('Aucun employé avec ce CIN');
+    expect(composant().aEnregistrer()).toBe(3);
+
+    composant().confirmerLot(STATUTS.corrections, false);
+    composant().cocher(1, false);
+    expect(composant().aEnregistrer()).toBe(1);
+    composant().confirmerLot(STATUTS.corrections, true);
+    composant().importer();
+    fixture.detectChanges();
+
+    expect(service.importerStatuts).toHaveBeenCalledWith('2026-11', [
+      { employeId: 2, motif: 'STC' },
+      { employeId: 3, motif: 'STC' }
+    ]);
+    expect(composant().etat()).toBe('termine');
+    expect(racine().textContent).toContain('1 sortie(s) enregistrée(s)');
+    expect(importe).toHaveBeenCalledTimes(1);
   });
 });

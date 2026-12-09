@@ -208,6 +208,34 @@ export interface CnssImportResult {
 export const MOTIFS_SORTIE = ['STC', 'Abandon'] as const;
 export type MotifSortie = (typeof MOTIFS_SORTIE)[number];
 
+/** Une sortie proposée par l'import des statuts : `motifActuel` est celui déjà enregistré ce mois-là (correction). */
+export interface EmployeeStatutLigne {
+  numeroLigne: number;
+  employeId: number;
+  cin: string;
+  nomPrenom: string;
+  motif: MotifSortie;
+  motifActuel: MotifSortie | null;
+}
+
+/** Ce que l'import des statuts fera, au dernier mois de paie importé (`periode`, `AAAA-MM`), avant toute écriture. */
+export interface EmployeeStatutsAnalyse {
+  periode: string;
+  totalLignes: number;
+  sorties: EmployeeStatutLigne[];
+  corrections: EmployeeStatutLigne[];
+  dejaAJour: number;
+  lignesIgnorees: EmployeeImportLigneIgnoree[];
+}
+
+export interface EmployeeStatutsImportResult {
+  periode: string;
+  sorties: number;
+  corrections: number;
+  ignores: number;
+  lignesIgnorees: EmployeeImportLigneIgnoree[];
+}
+
 export interface EmployeeSortieRequest {
   version: number;
   /** Mois `AAAA-MM`. */

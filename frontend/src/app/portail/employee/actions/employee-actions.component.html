@@ -1,11 +1,8 @@
 <div class="app-page__actions app-page__actions--liste">
-  @if (canExport() && voitCnss() && filtres().cnssARedeclarer) {
-    <button stp-button icon="download" type="button" variant="secondary" [loading]="cnssEnCours()" (click)="telechargerCnss()">CNSS à redéclarer (Excel)</button>
+  @if (exports().length > 0) {
+    <stp-menu-button label="Exporter" icon="download" [items]="exports()" [disabled]="cnssEnCours()" />
   }
-  @if (canExport()) {
-    <button stp-button icon="download" type="button" variant="secondary" (click)="ouvrirMouvements()">Mouvements du mois (PDF)</button>
-  }
-  @if (canImport() || canImportCnss()) {
+  @if (canImport() || canImportCnss() || canSortir()) {
     <button stp-button icon="upload" type="button" variant="secondary" (click)="assistantImport.set(true)">Importer</button>
   }
   @if (canWrite()) {

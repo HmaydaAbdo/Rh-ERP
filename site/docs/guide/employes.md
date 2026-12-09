@@ -79,6 +79,16 @@ Une ligne incorrecte est ignorée, avec sa raison ; les autres sont enregistrée
 
 Les **déclarations CNSS** s'importent par le même bouton. Ici, une seule ligne refusée annule tout le fichier.
 
+Les **statuts de sortie** aussi (type « Statuts de sortie », droit de sortie) : un fichier avec une colonne CIN et une
+colonne Statut, « sortie » (Abandon) ou « STC ». Les autres colonnes (nom, fonction) ne sont pas lues : votre fichier
+habituel convient. Toutes les sorties se posent au **dernier mois de paie importé**. L'assistant les montre en groupes
+(STC, Abandons, Motifs à corriger quand le mois a déjà une sortie avec l'autre motif), cochées d'office : confirmez une
+par une ou par « Tout confirmer » / « Tout décocher ». Un CIN inconnu, un statut illisible ou un employé sans paie ce
+mois-là est listé dans « Non traitées » sans bloquer le reste.
+
+Les exports (Mouvements du mois en PDF, CNSS à redéclarer en Excel quand ce filtre est posé) sont réunis dans le menu
+du bouton « Exporter ».
+
 ## Ce que la paie fait aux fiches
 
 La fiche suit la dernière paie. Pendant l'import de paie :

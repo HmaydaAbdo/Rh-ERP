@@ -33,6 +33,8 @@
               <p class="app-wizard__consigne">Partez du modèle Excel : ses colonnes sont celles que l’import attend.</p>
               @if (type() === 'employes') {
                 <p class="app-wizard__legende">Une personne déjà connue par son CIN est mise à jour, ou réembauchée si elle est sortie. Une fonction ou un chantier absent est proposé à la création ; un chantier clôturé est réactivé.</p>
+              } @else if (type() === 'statuts') {
+                <p class="app-wizard__legende">Seules deux colonnes sont lues : le CIN et le statut, « sortie » (Abandon) ou « STC ». Votre fichier habituel convient s’il les contient. Toutes les sorties se posent au dernier mois de paie importé.</p>
               } @else {
                 <p class="app-wizard__legende">Chaque ligne donne le CIN, le matricule CNSS et la date de déclaration. Un CIN inconnu est signalé sans bloquer les autres lignes.</p>
               }
@@ -45,13 +47,46 @@
               <label class="app-wizard__depot" [class.app-wizard__depot--inactif]="occupe()">
                 <stp-icon name="file-spreadsheet" size="2rem" />
                 <strong>{{ occupe() ? 'Lecture du fichier…' : (fichier()?.name ?? 'Choisir le fichier Excel') }}</strong>
-                <span>{{ type() === 'employes' ? 'Le fichier est d’abord vérifié : vous verrez tout ce que l’import fera.' : 'Vous lancerez l’import une fois le fichier choisi.' }}</span>
+                <span>{{ type() !== 'cnss' ? 'Le fichier est d’abord vérifié : vous verrez tout ce que l’import fera.' : 'Vous lancerez l’import une fois le fichier choisi.' }}</span>
                 <input type="file" accept=".xlsx" [disabled]="occupe()" (change)="surFichier($event)" />
               </label>
             </section>
           }
 
           @case ('verification') {
+            @if (analyseStatuts(); as a) {
+              <section class="app-wizard__panneau">
+                <p class="app-wizard__consigne">Sorties au mois de <strong>{{ moisDesSorties() }}</strong>, le dernier mois de paie importé.</p>
+                <dl class="app-wizard__bilan">
+                  <div><dt>Lignes lues</dt><dd>{{ a.totalLignes }}</dd></div>
+                  <div><dt>Nouvelles sorties</dt><dd>{{ a.sorties.length }}</dd></div>
+                  <div><dt>Motifs à corriger</dt><dd>{{ a.corrections.length }}</dd></div>
+                  <div><dt>Déjà à jour</dt><dd>{{ a.dejaAJour }}</dd></div>
+                  <div><dt>Non traitées</dt><dd>{{ a.lignesIgnorees.length }}</dd></div>
+                </dl>
+                @for (groupe of groupesStatuts(); track groupe.cle) {
+                  <div class="app-wizard__lot">
+                    <p class="app-wizard__consigne"><strong>{{ groupe.titre }}</strong> ({{ groupe.lignes.length }}) : {{ groupe.aide }}</p>
+                    <button stp-button type="button" variant="secondary" (click)="confirmerLot(groupe.lignes, true)">Tout confirmer</button>
+                    <button stp-button type="button" variant="secondary" (click)="confirmerLot(groupe.lignes, false)">Tout décocher</button>
+                  </div>
+                  <ul class="app-wizard__departs">
+                    @for (ligne of groupe.lignes; track ligne.employeId) {
+                      <li [class.app-wizard__depart--decoche]="!coches()[ligne.employeId]">
+                        <label class="app-wizard__case">
+                          <input type="checkbox" [checked]="coches()[ligne.employeId]" (change)="cocher(ligne.employeId, coche($event))" />
+                          <span><strong>{{ ligne.nomPrenom }}</strong> <small>CIN {{ ligne.cin }} · {{ ligne.motifActuel ? ligne.motifActuel + ' → ' + ligne.motif : ligne.motif }}</small></span>
+                        </label>
+                      </li>
+                    }
+                  </ul>
+                }
+                @if (a.lignesIgnorees.length) {
+                  <h3 class="app-wizard__etiquette">Non traitées</h3>
+                  <stp-table label="Lignes non traitées" [value]="a.lignesIgnorees" [columns]="colonnesIgnorees" [paginated]="false" [reorderable]="false" [rowActionsVisible]="false" />
+                }
+              </section>
+            }
             @if (analyse(); as a) {
               <section class="app-wizard__panneau">
                 <dl class="app-wizard__bilan">
@@ -150,6 +185,17 @@
             <stp-table label="Lignes ignorées à l’import" [value]="r.lignesIgnorees" [columns]="colonnesIgnorees" [paginated]="false" [reorderable]="false" [rowActionsVisible]="false" />
           }
         }
+        @if (resultatStatuts(); as r) {
+          <stp-wizard-state etat="termine" titre="Statuts enregistrés" class="app-wizard__panneau">
+            <p class="m-0">{{ r.sorties }} sortie(s) enregistrée(s) · {{ r.corrections }} motif(s) corrigé(s) en {{ moisDesSorties() }}@if (r.ignores) { · {{ r.ignores }} ignorée(s)}</p>
+            <div class="app-wizard__boutons-fin">
+              <button stp-button type="button" (click)="setVisible(false)">Fermer</button>
+            </div>
+          </stp-wizard-state>
+          @if (r.lignesIgnorees.length) {
+            <stp-table label="Sorties ignorées" [value]="r.lignesIgnorees" [columns]="colonnesIgnorees" [paginated]="false" [reorderable]="false" [rowActionsVisible]="false" />
+          }
+        }
         @if (resultatCnss(); as r) {
           <stp-wizard-state etat="termine" titre="Déclarations CNSS importées" class="app-wizard__panneau">
             <p class="m-0">{{ r.misAJour }} fiche(s) mise(s) à jour · {{ r.inchanges }} déjà à jour · {{ r.sansDeclaration }} sans déclaration@if (r.doublons) { · {{ r.doublons }} doublon(s) identique(s)}</p>
@@ -189,7 +235,7 @@
             @if (aEnregistrer() === 0) {
               <span class="app-wizard__indice">Rien à enregistrer : corrigez le fichier et choisissez-le de nouveau.</span>
             }
-            <button stp-button icon="upload" type="button" [disabled]="aEnregistrer() === 0" (click)="importer()">Confirmer et importer</button>
+            <button stp-button icon="upload" type="button" [disabled]="aEnregistrer() === 0" (click)="importer()">{{ type() === 'statuts' ? 'Confirmer ' + aEnregistrer() + ' sortie(s)' : 'Confirmer et importer' }}</button>
           }
         }
       </footer>

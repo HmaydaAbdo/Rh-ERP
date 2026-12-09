@@ -533,6 +533,52 @@ class CnssImportReponse(ModeleApi):
     lignes_ignorees: list[EmployeeLigneIgnoree]
 
 
+class EmployeeStatutLigne(ModeleApi):
+    """Une sortie que l'import des statuts propose : `motif_actuel` est celui déjà enregistré ce mois-là (correction),
+    `None` pour une nouvelle sortie."""
+
+    numero_ligne: int
+    employe_id: int
+    cin: str
+    nom_prenom: str
+    motif: MotifSortie
+    motif_actuel: MotifSortie | None = None
+
+
+class EmployeeStatutsAnalyse(ModeleApi):
+    """Ce que l'import des statuts fera, lu avant toute écriture : nouvelles sorties et motifs à corriger (à confirmer
+    un par un ou en lot), sorties déjà à jour, lignes non traitées avec leur raison. `periode` est le dernier mois de
+    paie importé, le mois de toutes les sorties."""
+
+    periode: PeriodePaie
+    total_lignes: int
+    sorties: list[EmployeeStatutLigne]
+    corrections: list[EmployeeStatutLigne]
+    deja_a_jour: int
+    lignes_ignorees: list[EmployeeLigneIgnoree]
+
+
+class EmployeeStatutConfirme(ModeleApi):
+    employe_id: int
+    motif: MotifSortie
+
+
+class EmployeeStatutsImportRequete(ModeleApi):
+    """Les lignes confirmées, pour le mois montré par l'analyse : si une autre paie a été importée depuis, l'analyse
+    est à refaire."""
+
+    periode: PeriodePaie
+    lignes: list[EmployeeStatutConfirme] = Field(max_length=5000)
+
+
+class EmployeeStatutsImportReponse(ModeleApi):
+    periode: PeriodePaie
+    sorties: int
+    corrections: int
+    ignores: int
+    lignes_ignorees: list[EmployeeLigneIgnoree]
+
+
 class EmployeeSuppressionBilan(ModeleApi):
     """Ce que la fenêtre « Supprimer » montre avant toute confirmation (KAN-330) : l'historique qui interdit la
     suppression, et les comptes de connexion qui seront détachés d'une fiche créée par erreur."""

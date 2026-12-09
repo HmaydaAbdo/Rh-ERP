@@ -15,6 +15,7 @@ from .cnss import classeur as classeur_cnss
 from .cycles import classeur as classeur_cycles
 from .droits import GROUPES, GROUPES_EMBAUCHE, Action, Cycles, DroitsEmploye, Groupe, Mouvements
 from .import_cnss import importer_cnss, modele_cnss
+from .import_statuts import modele_statuts
 from .repository import TRIS_PUBLICS
 from .schemas import (
     AttestationTravailRequete,
@@ -42,6 +43,9 @@ from .schemas import (
     EmployeeSortieResultat,
     EmployeeSortiesMoisReponse,
     EmployeeSortiesRecherche,
+    EmployeeStatutsAnalyse,
+    EmployeeStatutsImportReponse,
+    EmployeeStatutsImportRequete,
     EmployeeSuppressionBilan,
 )
 from .service import PermisImport
@@ -331,6 +335,33 @@ async def importer_declarations_cnss(
     """Déclarations CNSS (matricule, date) par CIN : les lignes valides sont enregistrées, les autres ignorées avec
     leur raison (CIN inconnu compris)."""
     return await importer_cnss(contexte.audit, session, file.filename, await file.read())
+
+
+@employees.get("/import/statuts/modele", dependencies=[Depends(exiger(Action.SORTIE))])
+async def modele_import_statuts() -> StreamingResponse:
+    return StreamingResponse(
+        modele_statuts(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=Modele_Import_Statuts.xlsx"},
+    )
+
+
+@employees.post("/import/statuts/analyse", dependencies=[Depends(exiger(Action.SORTIE))])
+async def analyser_import_statuts(
+    session: Session,
+    contexte: Contexte,
+    file: UploadFile = File(...),  # noqa: B008
+) -> EmployeeStatutsAnalyse:
+    """Statuts de sortie en lot (CIN, Statut « sortie » ou « STC ») : ce que la confirmation fera, sans rien écrire."""
+    return await contexte.employees.analyser_statuts(session, await file.read())
+
+
+@employees.post("/import/statuts", dependencies=[Depends(exiger(Action.SORTIE))])
+async def importer_statuts(
+    corps: EmployeeStatutsImportRequete, session: Session, contexte: Contexte
+) -> EmployeeStatutsImportReponse:
+    """Les sorties et corrections de motif confirmées dans l'assistant, au dernier mois de paie importé."""
+    return await contexte.employees.importer_statuts(session, corps)
 
 
 @employees.post("/{identifiant}/attestation-travail", dependencies=[Depends(exiger("DOCUMENT_ADMIN_EDITER"))])

@@ -11,10 +11,11 @@ import { TableComponent } from '../../../shared/ui/table/table.component';
 import { WizardStateComponent } from '../../../shared/ui/wizard-state/wizard-state.component';
 import { telechargerFichier } from '../../../shared/utils/telecharger-fichier';
 import { EmployeeDroits } from '../models/employee-droits';
-import { CnssImportResult, EmployeeImportAnalyse, EmployeeImportResult } from '../models/employee.model';
+import { libellePeriode } from '../../paie/paie-format';
+import { CnssImportResult, EmployeeImportAnalyse, EmployeeImportResult, EmployeeStatutLigne, EmployeeStatutsAnalyse, EmployeeStatutsImportResult } from '../models/employee.model';
 import { EmployeeService } from '../services/employee.service';
 
-export type TypeImport = 'employes' | 'cnss';
+export type TypeImport = 'employes' | 'cnss' | 'statuts';
 type Etape = 'type' | 'modele' | 'fichier' | 'verification';
 
 const LIBELLES: Record<Etape, string> = { type: 'Type', modele: 'Modèle', fichier: 'Fichier', verification: 'Vérification' };
@@ -28,12 +29,17 @@ const TYPES: Record<TypeImport, { libelle: string; detail: string; modele: strin
     libelle: 'Déclarations CNSS',
     detail: 'Matricule et date de déclaration CNSS de chaque employé, retrouvé par son CIN.',
     modele: 'Modele_Import_CNSS.xlsx'
+  },
+  statuts: {
+    libelle: 'Statuts de sortie',
+    detail: 'STC ou Abandon (« sortie ») par CIN, au dernier mois de paie importé ; chaque sortie se confirme, une par une ou en lot.',
+    modele: 'Modele_Import_Statuts.xlsx'
   }
 };
 
 /**
  * Le seul point d'entrée des imports de la page Employés (KAN-331) : un assistant qui mène de bout en bout. Type d'import
- * (Employés ou Déclarations CNSS, selon les droits ; l'étape disparaît s'il n'y en a qu'un), modèle Excel, fichier, puis
+ * (Employés, Déclarations CNSS ou Statuts de sortie, selon les droits ; l'étape disparaît s'il n'y en a qu'un), modèle Excel, fichier, puis
  * pour les Employés une vérification qui montre tout ce que l'import fera — fiches créées, anciens employés réembauchés,
  * fiches mises à jour, fonctions et chantiers créés, chantiers réactivés, mineurs à confirmer — avant d'enregistrer. Les
  * lignes en erreur sont ignorées avec leur raison, sans bloquer le reste.
@@ -63,7 +69,8 @@ export class EmployeeImportWizardComponent {
   /** Les types que l'utilisateur a le droit d'importer. */
   protected readonly typesPermis = computed<TypeImport[]>(() => [
     ...(this.droits.peutImporter() ? (['employes'] as const) : []),
-    ...(this.droits.peutImporterCnss() ? (['cnss'] as const) : [])
+    ...(this.droits.peutImporterCnss() ? (['cnss'] as const) : []),
+    ...(this.droits.peutSortir() ? (['statuts'] as const) : [])
   ]);
   protected readonly etapes = computed<Etape[]>(() => {
     const suite: Etape[] = this.type() === 'cnss' ? ['modele', 'fichier'] : ['modele', 'fichier', 'verification'];
@@ -82,9 +89,38 @@ export class EmployeeImportWizardComponent {
   protected readonly confirmerMineurs = signal(false);
   protected readonly resultat = signal<EmployeeImportResult | null>(null);
   protected readonly resultatCnss = signal<CnssImportResult | null>(null);
+  /** Import des statuts : l'analyse, la case de chaque employé (cochée d'office) et le résultat. */
+  protected readonly analyseStatuts = signal<EmployeeStatutsAnalyse | null>(null);
+  protected readonly coches = signal<Record<number, boolean>>({});
+  protected readonly resultatStatuts = signal<EmployeeStatutsImportResult | null>(null);
+  protected readonly sortiesStc = computed(() => this.analyseStatuts()?.sorties.filter((l) => l.motif === 'STC') ?? []);
+  protected readonly sortiesAbandon = computed(() => this.analyseStatuts()?.sorties.filter((l) => l.motif === 'Abandon') ?? []);
+  protected readonly corrections = computed(() => this.analyseStatuts()?.corrections ?? []);
+  /** Les groupes à confirmer, un par un ou en lot : nouvelles sorties STC, nouveaux abandons, motifs à corriger. */
+  protected readonly groupesStatuts = computed(() =>
+    [
+      { cle: 'stc', titre: 'STC', aide: '« STC » dans le fichier.', lignes: this.sortiesStc() },
+      { cle: 'abandon', titre: 'Abandons', aide: '« sortie » dans le fichier.', lignes: this.sortiesAbandon() },
+      {
+        cle: 'corrections',
+        titre: 'Motifs à corriger',
+        aide: 'Une sortie est déjà enregistrée ce mois-là avec l’autre motif : le fichier la corrige.',
+        lignes: this.corrections()
+      }
+    ].filter((groupe) => groupe.lignes.length > 0)
+  );
+  /** Les lignes confirmées, envoyées à l'enregistrement. */
+  protected readonly confirmees = computed(() => {
+    const a = this.analyseStatuts();
+    const coches = this.coches();
+    return a ? [...a.sorties, ...a.corrections].filter((l) => coches[l.employeId]) : [];
+  });
 
   /** Lignes que l'import enregistrera : sans elles, il n'y a rien à importer. */
   protected readonly aEnregistrer = computed(() => {
+    if (this.type() === 'statuts') {
+      return this.confirmees().length;
+    }
     const a = this.analyse();
     return a ? a.nouveaux.length + a.retours.length + a.misesAJour.length : 0;
   });
@@ -108,6 +144,9 @@ export class EmployeeImportWizardComponent {
     this.confirmerMineurs.set(false);
     this.resultat.set(null);
     this.resultatCnss.set(null);
+    this.analyseStatuts.set(null);
+    this.coches.set({});
+    this.resultatStatuts.set(null);
   }
 
   /** Un import en cours ne se ferme pas. */
@@ -123,6 +162,7 @@ export class EmployeeImportWizardComponent {
       this.type.set(type);
       this.fichier.set(null);
       this.analyse.set(null);
+      this.analyseStatuts.set(null);
     }
   }
 
@@ -144,7 +184,8 @@ export class EmployeeImportWizardComponent {
 
   protected telechargerModele(): void {
     const type = this.type();
-    const modele: Observable<Blob> = type === 'cnss' ? this.service.telechargerModeleCnss() : this.service.telechargerModele();
+    const modele: Observable<Blob> =
+      type === 'cnss' ? this.service.telechargerModeleCnss() : type === 'statuts' ? this.service.telechargerModeleStatuts() : this.service.telechargerModele();
     this.occupe.set(true);
     modele.pipe(finalize(() => this.occupe.set(false))).subscribe((blob) => telechargerFichier(blob, TYPES[type].modele));
   }
@@ -160,7 +201,40 @@ export class EmployeeImportWizardComponent {
     this.erreur.set(null);
     if (this.type() === 'employes') {
       this.verifier(fichier);
+    } else if (this.type() === 'statuts') {
+      this.verifierStatuts(fichier);
     }
+  }
+
+  /** Lit le fichier des statuts sans rien écrire ; chaque sortie proposée est cochée d'office, à décocher au besoin. */
+  private verifierStatuts(fichier: File): void {
+    this.occupe.set(true);
+    this.analyseStatuts.set(null);
+    this.service
+      .analyserStatuts(fichier)
+      .pipe(finalize(() => this.occupe.set(false)))
+      .subscribe({
+        next: (analyse) => {
+          this.analyseStatuts.set(analyse);
+          this.coches.set(Object.fromEntries([...analyse.sorties, ...analyse.corrections].map((l) => [l.employeId, true])));
+          this.etape.set('verification');
+        },
+        error: (err: { error?: { message?: string; detail?: string } }) =>
+          this.erreur.set(err.error?.message ?? err.error?.detail ?? 'Le fichier n’a pas pu être lu.')
+      });
+  }
+
+  /** Coche ou décoche toutes les lignes d'un groupe (confirmation en lot). */
+  protected confirmerLot(lignes: EmployeeStatutLigne[], valeur: boolean): void {
+    this.coches.update((coches) => ({ ...coches, ...Object.fromEntries(lignes.map((l) => [l.employeId, valeur])) }));
+  }
+
+  protected cocher(employeId: number, valeur: boolean): void {
+    this.coches.update((coches) => ({ ...coches, [employeId]: valeur }));
+  }
+
+  protected moisDesSorties(): string {
+    return libellePeriode(this.analyseStatuts()?.periode ?? null);
   }
 
   /** Lit le fichier sans rien écrire ; une erreur de fichier (en-têtes, classeur illisible) reste sur l'étape. */
@@ -196,7 +270,11 @@ export class EmployeeImportWizardComponent {
       this.etat.set('saisie');
       this.erreur.set(err.error?.message ?? err.error?.detail ?? 'L’import a échoué. Réessayez.');
     };
-    if (this.type() === 'cnss') {
+    const statuts = this.analyseStatuts();
+    if (this.type() === 'statuts' && statuts) {
+      const lignes = this.confirmees().map((l) => ({ employeId: l.employeId, motif: l.motif }));
+      this.service.importerStatuts(statuts.periode, lignes).subscribe({ next: (r) => (this.resultatStatuts.set(r), fin()), error: echec });
+    } else if (this.type() === 'cnss') {
       this.service.importerCnss(fichier).subscribe({ next: (r) => (this.resultatCnss.set(r), fin()), error: echec });
     } else {
       this.service.importer(fichier, this.confirmerMineurs()).subscribe({ next: (r) => (this.resultat.set(r), fin()), error: echec });

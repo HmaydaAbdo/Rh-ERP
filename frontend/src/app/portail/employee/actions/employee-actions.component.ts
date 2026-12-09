@@ -5,6 +5,7 @@ import { finalize } from 'rxjs';
 import { NotificationService } from '../../../shared/ui/feedback/feedback.service';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
 import { DialogComponent } from '../../../shared/ui/dialog/dialog.component';
+import { MenuAction, MenuButtonComponent } from '../../../shared/ui/menu/menu-button.component';
 import { MonthPickerComponent } from '../../../shared/ui/month-picker/month-picker.component';
 import { telechargerFichier } from '../../../shared/utils/telecharger-fichier';
 import { DernierMoisService } from '../../mouvement/dernier-mois.service';
@@ -15,14 +16,15 @@ import { EmployeeDroits } from '../models/employee-droits';
 import { EmployeeService } from '../services/employee.service';
 
 /**
- * Les actions des employés — Mouvements du mois, Importer et Nouvel employé — posées une seule fois dans l'en-tête de la
- * page (voir `EmployeeVuesComponent`). Chaque bouton n'apparaît qu'avec sa permission. « Importer » est le seul point
- * d'entrée des imports (Employés, Déclarations CNSS) : il ouvre l'assistant (KAN-331). Un import prévient la page par
+ * Les actions des employés — Exporter, Importer et Nouvel employé — posées une seule fois dans l'en-tête de la page (voir
+ * `EmployeeVuesComponent`). Chaque bouton et chaque entrée de menu n'apparaît qu'avec sa permission. « Exporter » regroupe
+ * dans un menu les fichiers à télécharger (Mouvements du mois, CNSS à redéclarer quand ce filtre est posé). « Importer »
+ * est le seul point d'entrée des imports (Employés, Déclarations CNSS, Statuts de sortie) : il ouvre l'assistant (KAN-331). Un import prévient la page par
  * `importe`, qui recharge la vue.
  */
 @Component({
   selector: 'app-employee-actions',
-  imports: [RouterLink, ButtonComponent, DialogComponent, MonthPickerComponent, EmployeeImportWizardComponent],
+  imports: [RouterLink, ButtonComponent, MenuButtonComponent, DialogComponent, MonthPickerComponent, EmployeeImportWizardComponent],
   templateUrl: './employee-actions.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -43,6 +45,20 @@ export class EmployeeActionsComponent {
   protected readonly canImport = this.droits.peutImporter;
   protected readonly canImportCnss = this.droits.peutImporterCnss;
   protected readonly canExport = computed(() => this.droits.peut('exporter'));
+  protected readonly canSortir = this.droits.peutSortir;
+
+  /** Les entrées du menu « Exporter » : la liste CNSS n'y est que si son filtre est posé. */
+  protected readonly exports = computed<MenuAction[]>(() => {
+    if (!this.canExport()) {
+      return [];
+    }
+    return [
+      { label: 'Mouvements du mois (PDF)', icon: 'file-text', command: () => this.ouvrirMouvements() },
+      ...(this.voitCnss() && this.filtres().cnssARedeclarer
+        ? [{ label: 'CNSS à redéclarer (Excel)', icon: 'file-spreadsheet', command: () => this.telechargerCnss() }]
+        : [])
+    ];
+  });
 
   protected readonly assistantImport = signal(false);
   protected readonly voitCnss = this.droits.voitCnss;

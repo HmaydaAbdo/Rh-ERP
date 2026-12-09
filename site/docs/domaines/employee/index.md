@@ -250,9 +250,10 @@ Les tranches sont : âge `<25`, `25–34`, `35–44`, `45–54`, `55+`; ancienne
 | `POST /employees/entrants-mois` | `ENTRANT_READ` | Entrants du mois : payés ce mois-ci mais pas le mois civil précédent (même définition que le rapport de paie et `/paie/effectifs`). Type `NOUVELLE_EMBAUCHE` (aucun bulletin antérieur) ou `RETOUR` (déjà payé auparavant). `comparable=false` et liste vide si le mois ou le précédent n'a aucun bulletin. Mêmes filtres que les sorties, plus `types`. Montants rendus avec `EMPLOYEE_REMUNERATION_READ` seulement ; page **Entrants** du portail |
 | `POST /employees/sorties-mois/pdf`, `POST /employees/entrants-mois/pdf` | `SORTIE_EXPORT`, `ENTRANT_EXPORT` | PDF A4 paysage du périmètre filtré : chiffres du mois en tête, liste triée par ordre alphabétique du nom (sans regroupement par chantier), pied « Page n/N ». Non audité (lecture) ; montants masqués sans `EMPLOYEE_REMUNERATION_READ` |
 | `GET /employees/mouvements-mois/dernier` | `SORTIE_READ`, `ENTRANT_READ` ou `EMPLOYEE_EXPORT` | Le dernier mois qui a une paie (`{"periode": null}` sans aucune paie). Les pages **Entrants**, **STC / Sortie** et le PDF « Mouvements du mois » s'ouvrent dessus quand l'adresse ne nomme pas de mois |
-| `POST /employees/mouvements-mois/pdf` | `EMPLOYEE_EXPORT` | PDF combiné des entrées et sorties du mois : cartes de synthèse (entrants, sortants, solde net, effectif payé, chantiers concernés, masses), puis un tableau de sortants et un tableau d'entrants, triés par ordre alphabétique du nom. Bouton « Mouvements du mois (PDF) » de la page Employés |
+| `POST /employees/mouvements-mois/pdf` | `EMPLOYEE_EXPORT` | PDF combiné des entrées et sorties du mois : cartes de synthèse (entrants, sortants, solde net, effectif payé, chantiers concernés, masses), puis un tableau de sortants et un tableau d'entrants, triés par ordre alphabétique du nom. Entrée « Mouvements du mois (PDF) » du menu « Exporter » de la page Employés |
 | `DELETE /employees/{id}` | `EMPLOYEE_DELETE` | `204`; absent `404`, fiche utilisée `409` |
 | `POST /employees/import` | `EMPLOYEE_IMPORT` et les écritures de la création | Multipart `file`, paramètres `confirmerMineurs`, `reactiverChantiers`; résultat `200`, fichier ou lignes invalides `400`. Audité `EMPLOYE_IMPORT` (nom, taille et empreinte du fichier, lignes lues, fiches créées ; échec si des lignes sont rejetées) |
+| `GET /employees/import/statuts/modele`, `POST /employees/import/statuts/analyse`, `POST /employees/import/statuts` | `EMPLOYEE_SORTIE` | Statuts de sortie en lot (voir [Import des statuts de sortie](#import-des-statuts-de-sortie)). Audité `EMPLOYE_SORTIE_IMPORT` à la confirmation |
 | `POST /employees/import/cnss` | `EMPLOYEE_IMPORT` | Multipart `file` : déclarations CNSS par CIN (voir [Import des déclarations CNSS](#import-des-déclarations-cnss)) ; `200` avec `misAJour`, `inchanges`, `sansDeclaration`, `doublons`, ou `400` avec les lignes refusées. Audité `EMPLOYE_IMPORT_CNSS` |
 | `POST /employees/{id}/attestation-travail` | `DOCUMENT_ADMIN_EDITER` | Corps `{ civilite }` ; attestation de travail en Word A4 (`.docx`), à retoucher puis imprimer (le PDF a été retiré le 2026-11-27). Bahnschrift Light, contenu en 14 pt, titre et signature en 16 pt ; raison sociale et données de l’employé en gras. En-tête : le logo seul ; pied de page : le bandeau des coordonnées légales, dont le capital social lu dans le paramètre `societe.capital-social`. `400` si l’employé est sorti ou si le matricule ou la date de déclaration CNSS manque ; la civilité choisie est enregistrée sur la fiche (`EMPLOYE_MODIFICATION`, périmètre `origine = ATTESTATION_TRAVAIL`) |
 | `GET /employees/import/modele` | `EMPLOYEE_IMPORT` | Modèle XLSX à remplir, avec les listes des fonctions et des chantiers ouverts |
@@ -353,6 +354,29 @@ atomique : une seule ligne refusée (CIN inconnu ou invalide, matricule invalide
 date manquante ou future, CIN ou matricule en doublon contradictoire dans le fichier) refuse tout le fichier, avec
 la raison de chaque ligne. Une fiche déjà à jour n’est pas réécrite. Menu « Importer les déclarations CNSS » du bouton « Importer »
 (écran Employés).
+
+## Import des statuts de sortie
+
+Type « Statuts de sortie » de l'assistant « Importer » (écran Employés, droit `EMPLOYEE_SORTIE`). Le classeur
+`.xlsx` (première feuille) n'est lu que par deux colonnes, trouvées dans les dix premières lignes : le **CIN** (« CIN »
+ou « N°C.I.N ») et le **Statut** ; le nom, la fonction et toute autre colonne sont ignorés. Le statut vaut « sortie »
+(motif Abandon) ou « STC », sans tenir compte de la casse ni des espaces. Toutes les sorties se posent au **dernier
+mois de paie importé**.
+
+`POST /employees/import/statuts/analyse` (multipart `file`) n'écrit rien et renvoie `periode`, `sorties` (nouvelles
+sorties), `corrections` (le mois a déjà une sortie avec l'autre motif : `motifActuel` → `motif`), `dejaAJour` et
+`lignesIgnorees` (CIN manquant, invalide ou inconnu, statut inconnu, CIN en doublon, pas de paie au mois, déjà sorti un
+mois antérieur, embauché après le mois). L'assistant présente les groupes STC, Abandons et Motifs à corriger, cochés
+d'office, avec « Tout confirmer » / « Tout décocher » par groupe.
+
+`POST /employees/import/statuts` (corps `{periode, lignes: [{employeId, motif}]}`, 5 000 lignes au plus) enregistre en
+une transaction les lignes confirmées, avec les effets d'une sortie unitaire : période close au mois, fiche « Sorti »
+sans affectation, comptes de connexion désactivés, règle STC des heures sup. Une correction ne change que le motif. Si
+une paie plus récente a été importée depuis l'analyse, la requête est refusée (`400`) : relancer l'analyse. Une ligne
+devenue impossible entre l'analyse et la confirmation est ignorée avec sa raison. Audité `EMPLOYE_SORTIE_IMPORT`
+(mois, sorties, corrections). `GET /employees/import/statuts/modele` : modèle CIN, Nom & prénom (non lu), Statut.
+
+Ces écritures ne sont pas exposées à l'assistant IA : il reste en lecture seule.
 
 ## Documents administratifs
 

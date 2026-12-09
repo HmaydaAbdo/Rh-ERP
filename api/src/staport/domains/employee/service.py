@@ -55,6 +55,7 @@ from .exceptions import (
     SortieImpossible,
     StatutNonModifiable,
 )
+from .import_statuts import analyser_statuts, importer_statuts
 from .modele_fiches import FEUILLE_SAISIE, entetes_import, generer_modele, verifier_entetes
 from .models import Employee, EmployeeSortie, EmployeeStatut, TypeSalaire, type_pour
 from .mouvements import anciennete_mois, correspond, derniers_bulletins, entrants_mois
@@ -91,6 +92,9 @@ from .schemas import (
     EmployeeSortieResultat,
     EmployeeSortiesMoisReponse,
     EmployeeSortiesRecherche,
+    EmployeeStatutsAnalyse,
+    EmployeeStatutsImportReponse,
+    EmployeeStatutsImportRequete,
     EmployeeSuppressionBilan,
     EquipeResume,
     FonctionResume,
@@ -1245,6 +1249,14 @@ class ServiceEmployee:
             else:
                 plan.mises_a_jour.append((ligne, existant, changements))
         return plan
+
+    async def analyser_statuts(self, s: AsyncSession, contenu: bytes) -> EmployeeStatutsAnalyse:
+        """Import des statuts de sortie : ce que la confirmation fera, sans rien écrire (`import_statuts`)."""
+        return await analyser_statuts(s, contenu)
+
+    async def importer_statuts(self, s: AsyncSession, r: EmployeeStatutsImportRequete) -> EmployeeStatutsImportReponse:
+        """Enregistre les sorties et corrections confirmées, avec les effets d'une sortie unitaire."""
+        return await importer_statuts(self._auditeur, self._comptes, s, r)
 
     async def analyser_import(
         self, s: AsyncSession, contenu: bytes, droits: DroitsEmploye, permis: PermisImport
