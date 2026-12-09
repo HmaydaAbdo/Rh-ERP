@@ -37,6 +37,7 @@ from staport.domains.function.models import Fonction
 from staport.domains.paie import report as _rapport_paie
 
 from . import repository
+from .cnss import a_redeclarer
 from .exceptions import AttestationImpossible, EmployeeIntrouvable
 from .models import Civilite, Employee, EmployeeStatut
 
@@ -98,7 +99,7 @@ class DocumentGenere:
     nom: str
 
 
-def manques(x: Employee) -> list[str]:
+def manques(x: Employee, derniere_sortie: int | None = None) -> list[str]:
     """Ce qui empêche d'attester : la fiche doit être en poste et déclarée à la CNSS (matricule et date)."""
     raisons: list[str] = []
     if x.statut != EmployeeStatut.ACTIF:
@@ -107,6 +108,8 @@ def manques(x: Employee) -> list[str]:
         raisons.append("le matricule CNSS n'est pas renseigné")
     if x.date_declaration_cnss is None:
         raisons.append("la date de déclaration CNSS n'est pas renseignée")
+    elif a_redeclarer(x.statut, x.date_declaration_cnss, derniere_sortie):
+        raisons.append("la date de déclaration CNSS date d'avant son retour : saisissez la nouvelle")
     return raisons
 
 
@@ -241,7 +244,7 @@ class ServiceAttestation:
             x = await repository.par_id(s, i)
             if x is None:
                 raise EmployeeIntrouvable(i)
-            raisons = manques(x)
+            raisons = manques(x, (await repository.dernieres_sorties(s, [i])).get(i))
             if raisons or x.matricule_cnss is None or x.date_declaration_cnss is None:
                 raise AttestationImpossible(raisons)
             fonction = (await s.execute(select(Fonction.libelle).where(Fonction.id == x.fonction_id))).scalar_one()

@@ -1,4 +1,7 @@
 <div class="app-page__actions app-page__actions--liste">
+  @if (canExport() && voitCnss() && filtres().cnssARedeclarer) {
+    <button stp-button icon="download" type="button" variant="secondary" [loading]="cnssEnCours()" (click)="telechargerCnss()">CNSS à redéclarer (Excel)</button>
+  }
   @if (canExport()) {
     <button stp-button icon="download" type="button" variant="secondary" (click)="ouvrirMouvements()">Mouvements du mois (PDF)</button>
   }

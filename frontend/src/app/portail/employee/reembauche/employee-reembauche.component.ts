@@ -80,6 +80,17 @@ function ageALEmbauche(naissance: Date, embauche: Date): number {
               <small class="app-form__hint">Prérempli avec le dernier salaire connu.</small>
             </div>
           }
+          @if (droits.ecrit('CNSS')) {
+            <div class="field">
+              <label for="reembaucheCnss">Nouvelle déclaration CNSS (facultative)</label>
+              <stp-date-input inputId="reembaucheCnss" [(value)]="declarationCnss" />
+              @if (erreurDeclaration(); as erreur) {
+                <small role="alert" class="field__error">{{ erreur }}</small>
+              } @else {
+                <small class="app-form__hint">Si elle n’est pas encore connue, laissez vide : seule l’attestation de travail attendra.</small>
+              }
+            </div>
+          }
           @if (chantierCloture(); as code) {
             <label class="app-check">
               <input type="checkbox" class="stp-checkbox" [checked]="reactiverChantier()" [disabled]="!peutReactiverChantier()" (change)="reactiverChantier.set(coche($event))" />
@@ -133,6 +144,7 @@ export class EmployeeReembaucheComponent {
   protected readonly chantierId = signal<unknown>(null);
   protected readonly equipeId = signal<unknown>(null);
   protected readonly salaire = signal<number | null>(null);
+  protected readonly declarationCnss = signal<Date | null>(null);
   protected readonly chantierCloture = signal<string | null>(null);
   protected readonly reactiverChantier = signal(false);
   protected readonly confirmerMineur = signal(false);
@@ -156,6 +168,19 @@ export class EmployeeReembaucheComponent {
     return minimale && iso < minimale ? `La nouvelle date d’embauche doit être au plus tôt le ${fromIsoDate(minimale).toLocaleDateString('fr-FR')}.` : null;
   });
 
+  protected readonly erreurDeclaration = computed(() => {
+    const date = this.declarationCnss();
+    if (date === null) {
+      return null;
+    }
+    const iso = toIsoDate(date);
+    if (iso > toIsoDate(new Date())) {
+      return 'La date de déclaration CNSS ne peut pas être future.';
+    }
+    const minimale = this.preparation()?.dateEmbaucheMinimale;
+    return minimale && iso < minimale ? 'Cette date est d’avant le départ : saisissez la nouvelle ou laissez vide.' : null;
+  });
+
   protected readonly ageMineur = computed(() => {
     const naissance = this.employee()?.dateNaissance;
     const embauche = this.dateEmbauche();
@@ -171,6 +196,7 @@ export class EmployeeReembaucheComponent {
       this.preparation() !== null &&
       this.dateEmbauche() !== null &&
       this.erreurDate() === null &&
+      this.erreurDeclaration() === null &&
       this.fonctionId() !== null &&
       this.chantierId() !== null &&
       (this.chantierCloture() === null || this.reactiverChantier()) &&
@@ -202,6 +228,7 @@ export class EmployeeReembaucheComponent {
     this.reactiverChantier.set(false);
     this.confirmerMineur.set(false);
     this.reactiverComptes.set(false);
+    this.declarationCnss.set(null);
     this.service.preparerReembauche(employe.id).subscribe({
       next: (p) => {
         this.preparation.set(p);
@@ -232,6 +259,7 @@ export class EmployeeReembaucheComponent {
     }
     const equipe = this.equipeId();
     const salaire = this.salaire();
+    const declaration = this.declarationCnss();
     const changeSalaire = this.droits.ecrit('REMUNERATION') && salaire !== null && salaire !== this.preparation()?.salaire;
     this.enCours.set(true);
     this.service
@@ -244,7 +272,8 @@ export class EmployeeReembaucheComponent {
         ...(changeSalaire ? { salaire } : {}),
         ...(this.reactiverChantier() ? { reactiverChantier: true } : {}),
         ...(this.ageMineur() !== null ? { confirmerMineur: true } : {}),
-        ...(this.reactiverComptes() ? { reactiverComptes: true } : {})
+        ...(this.reactiverComptes() ? { reactiverComptes: true } : {}),
+        ...(declaration ? { dateDeclarationCnss: toIsoDate(declaration) } : {})
       })
       .pipe(finalize(() => this.enCours.set(false)))
       .subscribe((resultat) => {

@@ -67,6 +67,13 @@ const DEBOUNCE_RECHERCHE_MS = 300;
         </label>
       }
 
+      @if (avecStatut() && voitCnss()) {
+        <label class="app-check">
+          <input type="checkbox" class="stp-checkbox" [formField]="formulaire.cnssARedeclarer" />
+          <span>CNSS à redéclarer</span>
+        </label>
+      }
+
       <button stp-button variant="text" icon="x" class="app-toolbar__clear" type="button" (click)="reinitialiser()">Réinitialiser</button>
     </form>
   `,
@@ -86,6 +93,7 @@ export class EmployeeFiltresComponent {
   protected readonly statutOptions = STATUT_EMPLOYE_OPTIONS;
   /** Le filtre « Salaire à compléter » n'est proposé qu'à qui voit la rémunération (gestionnaire de paie, admin). */
   protected readonly voitRemuneration = inject(EmployeeDroits).voitRemuneration;
+  protected readonly voitCnss = inject(EmployeeDroits).voitCnss;
 
   /** Les filtres courants : ceux de la page, tant que l'utilisateur n'en a pas changé un. */
   private readonly courant = linkedSignal<EmployeeFiltres>(() => this.value());

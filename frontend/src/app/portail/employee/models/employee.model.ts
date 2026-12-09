@@ -35,6 +35,8 @@ export interface Employee {
    * déclaration n'est envoyée qu'à qui la voit. */
   matriculeCnss: string | null;
   dateDeclarationCnss: string | null;
+  /** Revenu après une sortie sans nouvelle déclaration CNSS : l'attestation de travail attend la nouvelle date. */
+  cnssARedeclarer?: boolean;
   civilite: Civilite | null;
 }
 
@@ -95,6 +97,8 @@ export interface EmployeeSearchCriteria {
   matriculeCnss?: string;
   /** Fiches sans salaire (réservé à qui voit la rémunération). */
   salaireACompleter?: boolean;
+  /** Revenus après une sortie, à redéclarer à la CNSS (réservé à qui voit la CNSS). */
+  cnssARedeclarer?: boolean;
 }
 
 export interface EmployeeImportLigneIgnoree {
@@ -196,7 +200,8 @@ export interface CnssImportResult {
   ignores: number;
   lignesIgnorees: EmployeeImportLigneIgnoree[];
 }
-
+
+
 /** Motifs choisis par les RH ; la paie pose seule « STC », « Sortie » ou « Absent du fichier ». */
 export const MOTIFS_SORTIE = ['Démission', 'Fin de contrat', 'Fin de chantier', 'Licenciement', 'Retraite', 'Décès', 'STC', 'Autre'] as const;
 export type MotifSortie = (typeof MOTIFS_SORTIE)[number];
@@ -223,6 +228,8 @@ export interface EmployeeReembaucheRequest {
   reactiverChantier?: boolean;
   /** Réactive les comptes de connexion liés (décochée par défaut). */
   reactiverComptes?: boolean;
+  /** Nouvelle déclaration CNSS (`AAAA-MM-JJ`), si elle est déjà connue. */
+  dateDeclarationCnss?: string;
 }
 
 /** Ce que la fenêtre « Réembaucher » préremplit. */

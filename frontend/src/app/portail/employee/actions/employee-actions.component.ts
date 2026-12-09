@@ -9,7 +9,7 @@ import { MonthPickerComponent } from '../../../shared/ui/month-picker/month-pick
 import { telechargerFichier } from '../../../shared/utils/telecharger-fichier';
 import { DernierMoisService } from '../../mouvement/dernier-mois.service';
 import { moisCourant, versRequete } from '../../mouvement/mouvement-filtres';
-import { AUCUN_FILTRE, EmployeeFiltres } from '../filtres/employee-filtres';
+import { AUCUN_FILTRE, EmployeeFiltres, versCriteres } from '../filtres/employee-filtres';
 import { EmployeeImportWizardComponent } from '../import/employee-import-wizard.component';
 import { EmployeeDroits } from '../models/employee-droits';
 import { EmployeeService } from '../services/employee.service';
@@ -45,10 +45,23 @@ export class EmployeeActionsComponent {
   protected readonly canExport = computed(() => this.droits.peut('exporter'));
 
   protected readonly assistantImport = signal(false);
+  protected readonly voitCnss = this.droits.voitCnss;
+  protected readonly cnssEnCours = signal(false);
 
   protected readonly dialogueMouvements = signal(false);
   protected readonly moisMouvements = signal(moisCourant());
   protected readonly mouvementsEnCours = signal(false);
+
+  protected telechargerCnss(): void {
+    this.cnssEnCours.set(true);
+    this.employeeService
+      .exporterCnssARedeclarer(versCriteres(this.filtres()))
+      .pipe(finalize(() => this.cnssEnCours.set(false)))
+      .subscribe({
+        next: (fichier) => telechargerFichier(fichier, 'CNSS_a_redeclarer.xlsx'),
+        error: () => this.messageService.add({ severity: 'error', summary: 'Impossible de générer la liste.' })
+      });
+  }
 
   protected ouvrirMouvements(): void {
     this.dialogueMouvements.set(true);

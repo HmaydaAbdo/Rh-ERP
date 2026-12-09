@@ -381,6 +381,7 @@ EXIGENCES: dict[tuple[str, str], set[str]] = {
     ("POST", "/paie/restauration/{identifiant_entree}"): {"PAIE_RESTORE"},
 }
 REQUIS_CUMULATIFS: dict[tuple[str, str], set[str]] = {
+    ("POST", "/employees/cnss-a-redeclarer/export"): {"EMPLOYEE_EXPORT", "EMPLOYEE_CNSS_READ"},
     ("POST", "/employees"): {
         "EMPLOYEE_CREATE",
         "EMPLOYEE_READ",
@@ -455,7 +456,7 @@ def _routes(p: Plateforme) -> set[tuple[str, str]]:
 
 def test_les_routes_des_domaines_sont_decouvertes_et_chacune_declare_son_acces(plateforme: Plateforme) -> None:
     declarees = PUBLIQUES | AUTHENTIFIEES | set(EXIGENCES) | set(REQUIS_CUMULATIFS)
-    assert len(declarees) == 120
+    assert len(declarees) == 121
     assert _routes(plateforme) == declarees  # une route ajoutée sans exigence déclarée fait échouer ce test
 
 

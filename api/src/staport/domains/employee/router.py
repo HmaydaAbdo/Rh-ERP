@@ -11,6 +11,7 @@ from staport.domains.paie.periode import afficher_periode
 from staport.platform.base_de_donnees import session_requete
 
 from .attestation import TYPE_DOCX
+from .cnss import classeur as classeur_cnss
 from .cycles import classeur as classeur_cycles
 from .droits import GROUPES, GROUPES_EMBAUCHE, Action, Cycles, DroitsEmploye, Groupe, Mouvements
 from .import_cnss import importer_cnss, modele_cnss
@@ -162,6 +163,20 @@ async def rechercher(
     corps: EmployeeRecherche | None = None,
 ):
     return await contexte.employees.rechercher(session, corps, page, droits)
+
+
+@employees.post(
+    "/cnss-a-redeclarer/export",
+    dependencies=[Depends(exiger(Action.EXPORTER)), Depends(exiger(GROUPES[Groupe.CNSS].lecture))],
+)
+async def exporter_cnss_a_redeclarer(
+    session: Session, contexte: Contexte, droits: Droits, corps: EmployeeRecherche | None = None
+) -> StreamingResponse:
+    return StreamingResponse(
+        classeur_cnss(await contexte.employees.a_redeclarer_cnss(session, corps, droits)),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=CNSS_a_redeclarer.xlsx"},
+    )
 
 
 @employees.post("/analytique", dependencies=[Depends(exiger(Action.CONSULTER))])

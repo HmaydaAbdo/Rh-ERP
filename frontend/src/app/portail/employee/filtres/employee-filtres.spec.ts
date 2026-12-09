@@ -6,7 +6,7 @@ describe('filtres des employés (URL)', () => {
   it("lit tous les filtres d'une URL", () => {
     const filtres = lireFiltres(convertToParamMap({ nom: 'ali', cin: 'AB1', fonctionIds: '7', chantierIds: '3,4', equipeIds: '2', statut: 'INACTIF' }));
 
-    expect(filtres).toEqual({ nomPrenom: 'ali', cin: 'AB1', fonctionIds: [7], chantierIds: [3, 4], equipeIds: [2], statut: 'INACTIF', salaireACompleter: false });
+    expect(filtres).toEqual({ nomPrenom: 'ali', cin: 'AB1', fonctionIds: [7], chantierIds: [3, 4], equipeIds: [2], statut: 'INACTIF', salaireACompleter: false, cnssARedeclarer: false });
   });
 
   it('ignore les valeurs invalides', () => {
@@ -23,11 +23,11 @@ describe('filtres des employés (URL)', () => {
   });
 
   it("écrit des paramètres vides à null pour les retirer de l'URL", () => {
-    expect(versParametres(AUCUN_FILTRE)).toEqual({ nom: null, cin: null, fonctionIds: null, chantierIds: null, equipeIds: null, statut: null, salaire: null });
+    expect(versParametres(AUCUN_FILTRE)).toEqual({ nom: null, cin: null, fonctionIds: null, chantierIds: null, equipeIds: null, statut: null, salaire: null, cnss: null });
   });
 
   it("relit ce qu'il a écrit", () => {
-    const filtres: EmployeeFiltres = { nomPrenom: 'ali', cin: 'AB1', fonctionIds: [7], chantierIds: [3, 4], equipeIds: [0, 5], statut: 'ACTIF', salaireACompleter: true };
+    const filtres: EmployeeFiltres = { nomPrenom: 'ali', cin: 'AB1', fonctionIds: [7], chantierIds: [3, 4], equipeIds: [0, 5], statut: 'ACTIF', salaireACompleter: true, cnssARedeclarer: false };
 
     const params = Object.fromEntries(Object.entries(versParametres(filtres)).filter(([, valeur]) => valeur !== null));
 

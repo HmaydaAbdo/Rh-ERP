@@ -14,6 +14,8 @@ import { MessageComponent } from '../../../shared/ui/message/message.component';
 import { SelectComponent } from '../../../shared/ui/select/select.component';
 import { telechargerFichier } from '../../../shared/utils/telecharger-fichier';
 import { Civilite, CIVILITE_OPTIONS, Employee } from '../../employee/models/employee.model';
+import { EmployeeCnssRedeclarationComponent } from '../../employee/cnss/employee-cnss-redeclaration.component';
+import { EmployeeDroits } from '../../employee/models/employee-droits';
 import { EmployeeService } from '../../employee/services/employee.service';
 
 interface DemandeAttestation {
@@ -27,6 +29,7 @@ export function raisonsAttestationImpossible(employe: Employee): string[] {
   if (employe.statut !== 'ACTIF') raisons.push('l’employé n’est plus en poste');
   if (!employe.matriculeCnss) raisons.push('le matricule CNSS n’est pas renseigné');
   if (!employe.dateDeclarationCnss) raisons.push('la date de déclaration CNSS n’est pas renseignée');
+  else if (employe.cnssARedeclarer) raisons.push('la date de déclaration CNSS date d’avant son retour');
   return raisons;
 }
 
@@ -37,7 +40,7 @@ export function raisonsAttestationImpossible(employe: Employee): string[] {
  */
 @Component({
   selector: 'app-attestation-travail',
-  imports: [DatePipe, FormField, FormRoot, ButtonComponent, FieldErrorComponent, LazySelectComponent, MessageComponent, SelectComponent],
+  imports: [DatePipe, FormField, FormRoot, ButtonComponent, FieldErrorComponent, LazySelectComponent, MessageComponent, SelectComponent, EmployeeCnssRedeclarationComponent],
   templateUrl: './attestation-travail.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -45,6 +48,7 @@ export class AttestationTravailComponent {
   protected readonly employes = inject(EmployeeReferenceService);
   private readonly employeeService = inject(EmployeeService);
   private readonly notifications = inject(NotificationService);
+  private readonly droits = inject(EmployeeDroits);
 
   protected readonly civiliteOptions = CIVILITE_OPTIONS;
   protected readonly generation = signal(false);
@@ -74,6 +78,12 @@ export class AttestationTravailComponent {
     const employe = this.fiche.value();
     return employe ? raisonsAttestationImpossible(employe) : [];
   });
+  /** Quand seule la redéclaration manque et qu'on a le droit de la saisir, elle se fait ici, pas dans Employés. */
+  protected readonly conseil = computed(() =>
+    this.fiche.value()?.cnssARedeclarer && this.raisons().length === 1 && this.droits.ecrit('CNSS')
+      ? 'Saisissez la nouvelle date ci-dessous.'
+      : 'Complétez la fiche depuis l’écran Employés.'
+  );
 
   constructor() {
     // La civilité déjà connue de la fiche est proposée ; l'utilisateur peut la changer avant d'imprimer.

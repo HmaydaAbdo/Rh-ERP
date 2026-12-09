@@ -26,6 +26,7 @@ from staport.domains.paie.models import Paie
 from staport.domains.paie.observation import est_stc_ou_sortie
 
 from . import repository
+from .cnss import a_redeclarer
 from .comptes import ComptesEmploye
 from .cycles import cycles as lire_cycles
 from .cycles import filtrer, sans_employe
@@ -152,6 +153,7 @@ async def reponses(s: AsyncSession, employes: list[Employee]) -> list[EmployeeRe
             )
         ).all()
     }
+    sorties = await repository.dernieres_sorties(s, [x.id for x in employes])
     return [
         EmployeeReponse(
             id=x.id,
@@ -168,6 +170,7 @@ async def reponses(s: AsyncSession, employes: list[Employee]) -> list[EmployeeRe
             statut=x.statut,
             matricule_cnss=x.matricule_cnss,
             date_declaration_cnss=x.date_declaration_cnss,
+            cnss_a_redeclarer=a_redeclarer(x.statut, x.date_declaration_cnss, sorties.get(x.id)),
             civilite=x.civilite,
         )
         for x in employes
@@ -188,6 +191,7 @@ def masquer(r: EmployeeReponse, droits: DroitsEmploye) -> EmployeeReponse:
     if not droits.lit(Groupe.CNSS):
         r.matricule_cnss = None
         r.date_declaration_cnss = None
+        r.cnss_a_redeclarer = False
     return r
 
 
@@ -198,6 +202,7 @@ def criteres_autorises(c: EmployeeRecherche | None, droits: DroitsEmploye) -> Em
         criteres.salaire_a_completer = None
     if not droits.lit(Groupe.CNSS):
         criteres.matricule_cnss = None
+        criteres.cnss_a_redeclarer = None
     return criteres
 
 
@@ -457,6 +462,17 @@ class ServiceEmployee:
             rows, total = await repository.rechercher(s, criteres, p)
             contenu = await reponses(s, list(rows))
         return creer_page([masquer(r, droits) for r in contenu], p.taille, p.page, total)
+
+    async def a_redeclarer_cnss(
+        self, s: AsyncSession, c: EmployeeRecherche | None, droits: DroitsEmploye
+    ) -> list[EmployeeReponse]:
+        """Tous les employés à redéclarer à la CNSS parmi ceux des filtres, par nom."""
+        criteres = criteres_autorises(c, droits).model_copy(update={"cnss_a_redeclarer": True})
+        async with s.begin():
+            trouves = await s.execute(
+                select(Employee).where(*repository.filtres(criteres)).order_by(Employee.nom_prenom, Employee.id)
+            )
+            return await reponses(s, list(trouves.scalars()))
 
     async def lire(self, s: AsyncSession, i: int, droits: DroitsEmploye) -> EmployeeReponse:
         async with s.begin():
@@ -830,6 +846,15 @@ class ServiceEmployee:
                 raise GroupeNonModifiable(message_refus(Groupe.REMUNERATION))
             if r.reactiver_comptes and not peut_reactiver_comptes:
                 raise ActionNonAutorisee(COMPTES_INTERDITS)
+            if r.date_declaration_cnss is not None:
+                if not droits.ecrit(Groupe.CNSS):
+                    raise GroupeNonModifiable(message_refus(Groupe.CNSS))
+                if dernier is not None and mois(r.date_declaration_cnss) <= dernier:
+                    raise ReembaucheImpossible(
+                        f"La nouvelle date de déclaration CNSS doit être après {_en_clair(dernier)} ; "
+                        "si elle n'est pas encore connue, laissez le champ vide."
+                    )
+                x.date_declaration_cnss = r.date_declaration_cnss
             await self._verifier_references(s, r.fonction_id, r.chantier_id, r.equipe_id)
             age = age_a_l_embauche(x.date_naissance, r.date_embauche)
             if age < AGE_MINIMUM:

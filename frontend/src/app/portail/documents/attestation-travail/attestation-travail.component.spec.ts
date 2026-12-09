@@ -32,6 +32,10 @@ describe('raisonsAttestationImpossible', () => {
       'la date de déclaration CNSS n’est pas renseignée'
     ]);
   });
+
+  it('refuse la date d’avant le retour d’un employé à redéclarer', () => {
+    expect(raisonsAttestationImpossible({ ...DECLARE, cnssARedeclarer: true })).toEqual(['la date de déclaration CNSS date d’avant son retour']);
+  });
 });
 
 describe('AttestationTravailComponent', () => {
@@ -41,7 +45,7 @@ describe('AttestationTravailComponent', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  function afficher(employe: Employee) {
+  function afficher(employe: Employee, permissions: string[] = []) {
     service.getById.mockReset().mockReturnValue(of(employe));
     service.attestationTravail.mockReset().mockReturnValue(of(new Blob(['%PDF'], { type: 'application/pdf' })));
     references.fetchPage.mockReturnValue(of({ items: [], totalRecords: 0 }));
@@ -50,7 +54,7 @@ describe('AttestationTravailComponent', () => {
       providers: [
         provideRouter([]),
         { provide: LOCALE_ID, useValue: 'fr-FR' },
-        fournirPermissions(['DOCUMENT_ADMIN_EDITER', 'EMPLOYEE_READ']).providers,
+        fournirPermissions(['DOCUMENT_ADMIN_EDITER', 'EMPLOYEE_READ', ...permissions]).providers,
         { provide: EmployeeService, useValue: service },
         { provide: EmployeeReferenceService, useValue: references },
         { provide: NotificationService, useValue: notifications }
@@ -86,6 +90,17 @@ describe('AttestationTravailComponent', () => {
     expect(page.textContent).toContain('Attestation impossible : le matricule CNSS n’est pas renseigné');
     const bouton = page.querySelector('button[type="submit"]') as HTMLButtonElement;
     expect(bouton.disabled).toBe(true);
+  });
+
+  it.each([
+    { permissions: ['EMPLOYEE_CNSS_READ', 'EMPLOYEE_CNSS_WRITE'], conseil: 'Saisissez la nouvelle date ci-dessous.' },
+    { permissions: [], conseil: 'Complétez la fiche depuis l’écran Employés.' }
+  ])('à redéclarer, conseille selon le droit de saisir : $conseil', async ({ permissions, conseil }) => {
+    const { fixture, page } = afficher({ ...DECLARE, cnssARedeclarer: true }, permissions);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(page.textContent).toContain(conseil);
   });
 
   async function imprimer(employe: Employee = DECLARE) {

@@ -25,6 +25,10 @@ const parametres = z.object({
     .boolean()
     .optional()
     .describe('Vrai pour ne montrer que les fiches sans salaire (réservé à qui voit la rémunération).'),
+  cnssARedeclarer: z
+    .boolean()
+    .optional()
+    .describe('Vrai pour ne montrer que les employés revenus à redéclarer à la CNSS (réservé à qui voit la CNSS).'),
   reinitialiser: z
     .boolean()
     .optional()
@@ -49,6 +53,7 @@ export function fusionnerFiltres(
     equipeIds: demande.equipeIds ?? base.equipeIds,
     statut: demande.statut === undefined ? base.statut : demande.statut,
     salaireACompleter: demande.salaireACompleter ?? base.salaireACompleter,
+    cnssARedeclarer: demande.cnssARedeclarer ?? base.cnssARedeclarer,
   };
 }
 

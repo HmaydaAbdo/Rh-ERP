@@ -18,6 +18,7 @@ import { Employee } from '../models/employee.model';
 import { libelleStatutEmploye } from '../models/employee-statut';
 import { EmployeeService } from '../services/employee.service';
 import { EmployeePeriodesComponent } from '../periodes/employee-periodes.component';
+import { EmployeeCnssRedeclarationComponent } from '../cnss/employee-cnss-redeclaration.component';
 import { EmployeeReembaucheComponent } from '../reembauche/employee-reembauche.component';
 import { EmployeeSortieComponent } from '../sortie/employee-sortie.component';
 import { EmployeeSuppressionComponent } from '../suppression/employee-suppression.component';
@@ -40,7 +41,7 @@ function duree(depuis: string, aujourdhui: Date): { annees: number; mois: number
  */
 @Component({
   selector: 'app-employee-detail',
-  imports: [DatePipe, DecimalPipe, RouterLink, AuditHistoriqueComponent, DialogComponent, ButtonComponent, BadgeComponent, IconComponent, MessageComponent, PaieParcoursComponent, EmployeePeriodesComponent, EmployeeSortieComponent, EmployeeReembaucheComponent, EmployeeSuppressionComponent],
+  imports: [DatePipe, DecimalPipe, RouterLink, AuditHistoriqueComponent, DialogComponent, ButtonComponent, BadgeComponent, IconComponent, MessageComponent, PaieParcoursComponent, EmployeePeriodesComponent, EmployeeSortieComponent, EmployeeReembaucheComponent, EmployeeSuppressionComponent, EmployeeCnssRedeclarationComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './employee-detail.component.html'
 })
@@ -80,6 +81,10 @@ export class EmployeeDetailComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly employee = signal<Employee | null>(null);
+
+  protected declarer(fiche: Employee): void {
+    this.employee.set(fiche);
+  }
   protected readonly loading = signal(true);
   protected readonly erreurChargement = signal(false);
 

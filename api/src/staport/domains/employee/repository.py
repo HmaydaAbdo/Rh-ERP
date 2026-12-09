@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from pydantic.alias_generators import to_camel
-from sqlalchemy import ColumnElement, case, func, or_, select
+from sqlalchemy import ColumnElement, and_, case, extract, func, or_, select
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -68,6 +68,32 @@ async def existe_matricule_cnss(s: AsyncSession, matricule: str, sauf_id: int | 
     return (await s.execute(q)).scalar_one() > 0
 
 
+def _a_redeclarer() -> ColumnElement[bool]:
+    """La règle de `cnss.a_redeclarer` en SQL."""
+    sortie = (
+        select(func.max(EmployeeSortie.periode))
+        .where(EmployeeSortie.employee_id == Employee.id)
+        .correlate(Employee)
+        .scalar_subquery()
+    )
+    declaree = extract("year", Employee.date_declaration_cnss) * 100 + extract("month", Employee.date_declaration_cnss)
+    return and_(
+        Employee.statut == EmployeeStatut.ACTIF,
+        sortie.is_not(None),
+        or_(Employee.date_declaration_cnss.is_(None), declaree <= sortie),
+    )
+
+
+async def dernieres_sorties(s: AsyncSession, identifiants: Sequence[int]) -> dict[int, int]:
+    """Le mois de la dernière sortie de chacun ; absent pour qui n'est jamais sorti."""
+    q = (
+        select(EmployeeSortie.employee_id, func.max(EmployeeSortie.periode))
+        .where(EmployeeSortie.employee_id.in_(identifiants))
+        .group_by(EmployeeSortie.employee_id)
+    )
+    return {i: p for i, p in (await s.execute(q)).all()}
+
+
 def filtres(c: EmployeeRecherche) -> list[ColumnElement[bool]]:
     """Filtres de la recherche, partagés par la liste, l'analyse et les regroupements."""
     f: list[ColumnElement[bool]] = []
@@ -99,6 +125,8 @@ def filtres(c: EmployeeRecherche) -> list[ColumnElement[bool]]:
         f.append(Employee.statut == c.statut)
     if c.matricule_cnss is not None:
         f.append(Employee.matricule_cnss == c.matricule_cnss)
+    if c.cnss_a_redeclarer:
+        f.append(_a_redeclarer())
     if c.salaire_a_completer is not None:
         f.append(Employee.salaire.is_(None) if c.salaire_a_completer else Employee.salaire.is_not(None))
     return f

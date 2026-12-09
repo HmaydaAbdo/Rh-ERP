@@ -381,6 +381,63 @@ def test_reembaucher_ouvre_une_nouvelle_periode_et_garde_l_ancienne_sortie(
     assert plateforme.client.get("/employees/999999999/periodes", headers=entetes).status_code == 404
 
 
+def test_au_retour_la_cnss_est_a_redeclarer_sans_bloquer_la_reembauche(plateforme: Plateforme, connecter: Any) -> None:
+    """KAN-343 : le numéro est gardé, la date d'avant la sortie ne vaut plus ; seule l'attestation attend."""
+    entetes, fonction, chantier, marque = _jeu(plateforme, connecter)
+    matricule = f"8{uuid4().int % 10**8}"
+    corps = _corps(fonction, chantier, marque, matriculeCnss=matricule, dateDeclarationCnss="2024-01-05")
+    cree = plateforme.client.post("/employees", headers=entetes, json=corps).json()
+    url = f"/employees/{cree['id']}"
+
+    def liste() -> list[str]:
+        trouves = plateforme.client.post(
+            "/employees/search", headers=entetes, json={"cin": cree["cin"], "cnssARedeclarer": True}
+        ).json()["content"]
+        return [x["cin"] for x in trouves]
+
+    def attester() -> Any:
+        return plateforme.client.post(f"{url}/attestation-travail", headers=entetes, json={"civilite": "MONSIEUR"})
+
+    assert (cree["cnssARedeclarer"], liste()) == (False, [])
+    sortie = plateforme.client.post(
+        f"{url}/sortie",
+        headers=entetes,
+        json={"version": cree["version"], "periode": "2024-06", "motif": "Fin de chantier"},
+    )
+    assert sortie.status_code == 200, sortie.text
+    sorti = sortie.json()["employe"]
+    retour = {
+        "version": sorti["version"],
+        "dateEmbauche": "2024-09-01",
+        "fonctionId": fonction["id"],
+        "chantierId": chantier["id"],
+    }
+    perimee = plateforme.client.post(
+        f"{url}/reembauche", headers=entetes, json=retour | {"dateDeclarationCnss": "2024-06-30"}
+    )
+    assert perimee.status_code == 400 and "06/2024" in perimee.json()["message"], perimee.text
+
+    revenu = plateforme.client.post(f"{url}/reembauche", headers=entetes, json=retour).json()["employe"]
+    assert (revenu["cnssARedeclarer"], revenu["matriculeCnss"], revenu["dateDeclarationCnss"]) == (
+        True,
+        matricule,
+        "2024-01-05",
+    )
+    assert liste() == [cree["cin"]]
+    refus = attester()
+    assert refus.status_code == 400 and "avant son retour" in refus.text, refus.text
+    export = plateforme.client.post("/employees/cnss-a-redeclarer/export", headers=entetes, json={"cin": cree["cin"]})
+    lignes = list(load_workbook(BytesIO(export.content)).worksheets[0].iter_rows(values_only=True))
+    assert [ligne[1] for ligne in lignes[1:]] == [cree["cin"]]
+
+    declare = plateforme.client.put(
+        url, headers=entetes, json={"version": revenu["version"], "dateDeclarationCnss": "2024-09-03"}
+    )
+    assert declare.status_code == 200, declare.text
+    assert (declare.json()["cnssARedeclarer"], liste()) == (False, [])
+    assert attester().status_code == 200
+
+
 def test_affecter_a_un_chantier_cloture_demande_la_reactivation(plateforme: Plateforme, connecter: Any) -> None:
     entetes, fonction, chantier, marque = _jeu(plateforme, connecter)
     _, _, ferme, _ = _jeu(plateforme, connecter)

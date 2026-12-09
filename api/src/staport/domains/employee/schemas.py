@@ -149,11 +149,14 @@ class EmployeeReembaucheRequete(ModeleApi):
     confirmer_mineur: bool = False
     reactiver_chantier: bool = False
     reactiver_comptes: bool = False
+    # Nouvelle déclaration CNSS, si elle est déjà connue (écriture de la CNSS) ; sinon elle reste à redéclarer.
+    date_declaration_cnss: date | None = None
 
     @model_validator(mode="after")
     def embauche(self):
         if self.date_embauche > date.today():
             raise regle_metier("dateEmbauche", EMBAUCHE_FUTURE)
+        _coherence_des_dates(None, self.date_declaration_cnss)
         return self
 
 
@@ -225,6 +228,8 @@ class EmployeeRecherche(ModeleApi):
     salaire_a_completer: bool | None = None
     # Titulaire exact d'un matricule : filtre réservé à la lecture de la CNSS.
     matricule_cnss: MatriculeCnss = None
+    # Revenus après une sortie, pas encore redéclarés (`cnss.py`) : filtre réservé à la lecture de la CNSS.
+    cnss_a_redeclarer: bool | None = None
 
 
 class FonctionResume(ModeleApi):
@@ -260,6 +265,8 @@ class EmployeeReponse(ModeleApi):
     statut: EmployeeStatut
     matricule_cnss: str | None
     date_declaration_cnss: date | None
+    # Revenu après une sortie sans nouvelle déclaration : l'attestation de travail attend la nouvelle date.
+    cnss_a_redeclarer: bool = False
     civilite: Civilite | None
 
 

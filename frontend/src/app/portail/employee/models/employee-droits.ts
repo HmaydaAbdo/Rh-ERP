@@ -60,4 +60,5 @@ export class EmployeeDroits {
   readonly peutImporter = computed(() => this.peut('importer') && this.embauche());
   readonly peutImporterCnss = computed(() => this.peut('importerCnss') && this.ecrit('CNSS'));
   readonly voitRemuneration = computed(() => this.lit('REMUNERATION'));
+  readonly voitCnss = computed(() => this.lit('CNSS'));
 }

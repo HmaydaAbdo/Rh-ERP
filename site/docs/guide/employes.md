@@ -50,6 +50,15 @@ informations sont préremplies. Une nouvelle période d'emploi commence et l'anc
 
 Un départ et un retour dans le même mois sont une simple absence : annulez la sortie.
 
+### Redéclarer à la CNSS
+
+Une personne qui revient est **à redéclarer à la CNSS**. Son numéro CNSS est gardé ; seule la date est à refaire.
+La réembauche et la paie ne sont pas bloquées : seule l'attestation de travail attend la nouvelle date.
+
+- saisissez-la dans « Réembaucher » si vous la connaissez déjà, sinon laissez le champ vide ;
+- ensuite, saisissez-la depuis la fiche ou l'écran **Documents** (« Saisir la nouvelle date »), ou par l'import CNSS ;
+- dans **Employés**, la case « CNSS à redéclarer » montre toutes les personnes concernées, avec un export Excel.
+
 ## Supprimer
 
 La suppression sert uniquement à effacer une fiche **créée par erreur**. Une personne qui a des bulletins, des heures
@@ -103,6 +112,6 @@ la date réelle.
 
 ## Attestation de travail
 
-Écran **Documents**. Elle est disponible pour un employé en poste et déclaré à la CNSS ; sinon l'application indique ce
-qui manque. La date « depuis le » est celle de la déclaration CNSS. Le document Word peut être retouché avant
+Écran **Documents**. Elle est disponible pour un employé en poste et déclaré à la CNSS (après un retour : redéclaré) ;
+sinon l'application indique ce qui manque. La date « depuis le » est celle de la déclaration CNSS. Le document Word peut être retouché avant
 impression.
