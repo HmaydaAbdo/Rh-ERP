@@ -19,6 +19,7 @@ from staport.domains.employee.assistants import (
     autoriser_retour,
     autoriser_sortie,
 )
+from staport.domains.employee.comptes import ComptesEmploye
 from staport.domains.employee.droits import DroitsEmploye, Groupe
 from staport.domains.employee.models import Employee, EmployeeSortie, EmployeeStatut
 from staport.domains.equipe.models import Equipe
@@ -218,9 +219,15 @@ class ServiceImportPaie:
             observation=normaliser_observation(str(ligne[10])) if len(ligne) > 10 and ligne[10] is not None else None,
         )
 
-    def __init__(self, auditeur: Auditeur, aujourd_hui: Callable[[], date] = date.today) -> None:
+    def __init__(
+        self,
+        auditeur: Auditeur,
+        aujourd_hui: Callable[[], date] = date.today,
+        comptes: ComptesEmploye | None = None,
+    ) -> None:
         self._auditeur = auditeur
         self._aujourd_hui = aujourd_hui
+        self._comptes = comptes
 
     def generer_modele(self) -> BytesIO:
         classeur = Workbook()
@@ -916,6 +923,10 @@ class ServiceImportPaie:
                 employe.statut = EmployeeStatut.INACTIF
                 employe.chantier_id = None
                 employe.equipe_id = None
+            if self._comptes is not None:
+                # Comme une sortie à la main : les comptes de connexion d'un employé sorti sont désactivés.
+                for employe_id in motifs:
+                    await self._comptes.desactiver_comptes_employe(session, employe_id)
             audit_import.nombre_elements = len(lignes)
             audit_import.perimetre["employes_mis_a_jour"] = employes_mis_a_jour
             audit_import.perimetre["departs"] = len(motifs)

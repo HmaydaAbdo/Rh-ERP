@@ -366,7 +366,7 @@ statuts) :
 |---|---|---|
 | Paie | `observation` du bulletin du mois de sortie | prend exactement le motif (« STC » ou « Abandon »), en **écrasant** l'ancienne observation ; l'annulation de la sortie retire le marqueur |
 | Heures supplémentaires | indicateur STC/Abandon, STC (DH) et Net à payer de la ligne du mois | recalculés par `heuresupp/ecouteur.py` ; le forfait est conservé |
-| Comptes de connexion | accès de l'employé | désactivés à la sortie, réactivés à l'annulation |
+| Comptes de connexion | accès de l'employé | désactivés à la sortie (aussi par l'import de paie), réactivés à l'annulation |
 
 Les autres lectures (effectifs de chantier, CNSS à redéclarer, Cycles d'emploi, Sorties du mois, IA et MCP) partent de
 `employe_sortie` et du statut en direct : rien à synchroniser. Dans l'autre sens, un bulletin marqué « STC » ou

@@ -126,6 +126,6 @@ def creer_contexte(
         paies=service_paie,
         export_paie=ServiceExportPaie(),
         materiel_paie=ServiceMaterielPaie(),
-        import_paie=ServiceImportPaie(publication),
+        import_paie=ServiceImportPaie(publication, comptes=service_utilisateur),
         rapport_paie=ServiceRapportPaie(publication),
     )

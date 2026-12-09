@@ -253,6 +253,32 @@ def test_import_enregistre_les_departs_confirmes_et_repasse_les_retours_actifs(
     assert journal["perimetre"]["retours"] == 1
 
 
+def test_l_import_desactive_les_comptes_des_employes_sortis_et_laisse_les_autres(
+    plateforme: Plateforme,
+    connecter: Callable[[str, str], dict[str, Any]],
+    creer_utilisateur: Callable[..., tuple[int, str]],
+    jeu: Jeu,
+) -> None:
+    comptes = {employe: creer_utilisateur(prefixe="imp")[0] for employe in (jeu.stc, jeu.absent, jeu.present)}
+    with plateforme.moteur.begin() as c:
+        for employe, compte in comptes.items():
+            c.execute(text("UPDATE utilisateur SET employee_id = :e WHERE id = :u"), {"e": employe, "u": compte})
+    departs = [{"employeId": jeu.stc, "motif": "STC"}, {"employeId": jeu.absent, "motif": "Abandon"}]
+
+    reponse = _importer(plateforme, _entetes(connecter), jeu, _classeur(jeu), departs)
+
+    assert reponse.status_code == 200, reponse.text
+    with plateforme.moteur.begin() as c:
+        actifs = dict(
+            c.execute(text("SELECT id, actif FROM utilisateur WHERE id = ANY(:u)"), {"u": list(comptes.values())}).all()
+        )
+    assert actifs == {comptes[jeu.stc]: False, comptes[jeu.absent]: False, comptes[jeu.present]: True}
+    with (
+        plateforme.moteur.begin() as c
+    ):  # les comptes ne doivent plus pointer vers les employés que la fixture supprime
+        c.execute(text("UPDATE utilisateur SET employee_id = NULL WHERE id = ANY(:u)"), {"u": list(comptes.values())})
+
+
 def test_import_sans_depart_confirme_laisse_les_employes_actifs(
     plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
 ) -> None:
