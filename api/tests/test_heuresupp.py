@@ -12,6 +12,7 @@ from sqlalchemy import text
 
 from staport.domains.employee.models import TypeSalaire
 from staport.domains.heuresupp import calcul
+from staport.domains.heuresupp.service import MESSAGE_DOUBLON, MESSAGE_SANS_PAIE
 
 PERIODE = 209807
 MOIS = "2098-07"
@@ -197,20 +198,11 @@ def test_creation_refuse_les_saisies_incoherentes_avec_les_messages_du_contrat(
     plateforme: Plateforme, entetes: dict[str, str], jeu: Jeu
 ) -> None:
     premiere = _creer(plateforme, entetes, jeu, 0, heuresSupplementaires="1")
-    with plateforme.moteur.begin() as c:  # forfait déjà posé sur l'autre chantier pour l'employé en STC
-        c.execute(
-            text(
-                "INSERT INTO heures_supp (employee_id, paie_id, fonction_id, chantier_id, periode, montant, "
-                "est_stc_ou_sortie, stc_dh, forfait, net_a_payer) "
-                "VALUES (:e, :p, :f, :c, :m, 0, false, 0, 40, 40)"
-            ),
-            {"e": jeu.employes[2], "p": jeu.bulletins[2], "f": jeu.fonction, "c": jeu.autre_chantier, "m": PERIODE},
-        )
     cas = [
         (_creer(plateforme, entetes, jeu, 0), "Saisissez des heures supplémentaires ou un forfait."),
         (
             _creer(plateforme, entetes, jeu, 0, heuresSupplementaires="1", periode="2098-08"),
-            "Aucune paie n'existe pour cet employé pendant ce mois.",
+            MESSAGE_SANS_PAIE,
         ),
         (
             _creer(plateforme, entetes, jeu, 0, heuresSupplementaires="1", chantierId=999999999),
@@ -218,15 +210,11 @@ def test_creation_refuse_les_saisies_incoherentes_avec_les_messages_du_contrat(
         ),
         (
             _creer(plateforme, entetes, jeu, 0, heuresSupplementaires="1"),
-            "Une ligne existe déjà pour cet employé, ce mois et ce chantier.",
+            MESSAGE_DOUBLON,
         ),
         (
-            _creer(plateforme, entetes, jeu, 2, forfaitDh="10"),
-            "Un forfait existe déjà pour cet employé sur un autre chantier pendant ce mois marqué STC/sortie.",
-        ),
-        (
-            _creer(plateforme, entetes, jeu, 2, heuresSupplementaires="1"),
-            "Un forfait existe déjà pour cet employé sur un autre chantier pendant ce mois marqué STC/sortie.",
+            _creer(plateforme, entetes, jeu, 0, forfaitDh="10", chantierId=jeu.autre_chantier),
+            MESSAGE_DOUBLON,  # un seul enregistrement par employé et par mois, même sur un autre chantier
         ),
     ]
     assert premiere.status_code == 200
@@ -346,7 +334,17 @@ def test_analytique_indicateurs_et_repartitions(plateforme: Plateforme, entetes:
     _creer(plateforme, entetes, jeu, 0, heuresSupplementaires="1", forfaitDh="20")
     _creer(plateforme, entetes, jeu, 1, heuresSupplementaires="5")
     _creer(plateforme, entetes, jeu, 2, heuresSupplementaires="2")
-    _creer(plateforme, entetes, jeu, 1, forfaitDh="7", chantierId=jeu.autre_chantier)
+    with (
+        plateforme.moteur.begin() as c
+    ):  # une ligne sur un second chantier (les anciennes données en ont, la saisie plus)
+        c.execute(
+            text(
+                "INSERT INTO heures_supp (employee_id, paie_id, fonction_id, chantier_id, periode, montant, "
+                "est_stc_ou_sortie, stc_dh, forfait, net_a_payer) "
+                "VALUES (:e, :p, :f, :c, :m, 0, false, 0, 7, 7)"
+            ),
+            {"e": jeu.employes[1], "p": jeu.bulletins[1], "f": jeu.fonction, "c": jeu.autre_chantier, "m": PERIODE},
+        )
 
     reponse = plateforme.client.post(
         "/heures-supp/analytique", headers=entetes, json={"periode": MOIS, "fonctionIds": [jeu.fonction]}

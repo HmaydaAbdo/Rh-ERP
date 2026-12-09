@@ -114,25 +114,12 @@ async def par_id(s: AsyncSession, identifiant: int) -> HeureSupp | None:
     return (await s.execute(select(HeureSupp).where(HeureSupp.id == identifiant))).scalar_one_or_none()
 
 
-async def existe(s: AsyncSession, employee_id: int, periode: int, chantier_id: int) -> bool:
+async def existe(s: AsyncSession, employee_id: int, periode: int) -> bool:
+    """Un seul enregistrement par employé et par mois, sur un seul chantier (décision du 2026-12-09)."""
     q = (
         select(func.count())
         .select_from(HeureSupp)
-        .where(HeureSupp.employee_id == employee_id, HeureSupp.periode == periode, HeureSupp.chantier_id == chantier_id)
-    )
-    return (await s.execute(q)).scalar_one() > 0
-
-
-async def forfait_sur_autre_chantier(s: AsyncSession, employee_id: int, periode: int, chantier_id: int) -> bool:
-    q = (
-        select(func.count())
-        .select_from(HeureSupp)
-        .where(
-            HeureSupp.employee_id == employee_id,
-            HeureSupp.periode == periode,
-            HeureSupp.forfait.is_not(None),
-            HeureSupp.chantier_id != chantier_id,
-        )
+        .where(HeureSupp.employee_id == employee_id, HeureSupp.periode == periode)
     )
     return (await s.execute(q)).scalar_one() > 0
 

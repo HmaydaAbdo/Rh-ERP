@@ -183,7 +183,7 @@ def test_import_ecrit_atomiquement_audite_puis_refuse_de_remplacer_une_ligne_exi
     assert len(journal["perimetre"]["fichierSha256"]) == 64
     assert doublon.status_code == 400
     assert doublon.json()["message"].startswith(BLOQUE)
-    assert "une ligne existe déjà pour ce mois et ce chantier" in doublon.json()["message"]
+    assert "une ligne existe déjà pour cet employé ce mois-là" in doublon.json()["message"]
     assert remplace.status_code in (404, 405)
     assert _lignes_en_base(plateforme, jeu) == 3
 
@@ -359,7 +359,7 @@ def test_les_corrections_alignent_un_nom_et_creent_une_fiche_manquante(
         assert reponse.status_code == 200, reponse.text
         corps = reponse.json()
         assert corps["erreurs"] == [
-            "CIN ZZ9999 : aucun bulletin de paie n'existe pour cet employé pendant le mois choisi."
+            "CIN ZZ9999 : aucun bulletin de paie pour cet employé ce mois-là : importez d'abord sa paie du mois."
         ]
         assert corps["lignes"][0]["identiteEcart"] is False
         with plateforme.moteur.connect() as c:

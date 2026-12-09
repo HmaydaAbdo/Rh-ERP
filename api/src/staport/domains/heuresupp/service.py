@@ -31,7 +31,14 @@ from .schemas import (
 )
 
 ENTITE = "HeureSupp"
-MESSAGE_DOUBLON = "Une ligne existe déjà pour cet employé, ce mois et ce chantier."
+MESSAGE_DOUBLON = (
+    "Une ligne d'heures supplémentaires existe déjà pour cet employé ce mois-là : "
+    "un seul enregistrement par employé et par mois, sur un seul chantier."
+)
+MESSAGE_SANS_PAIE = (
+    "Aucun bulletin de paie pour cet employé ce mois-là : importez d'abord sa paie du mois, "
+    "puis saisissez ses heures supplémentaires."
+)
 DEFINITIONS = Definitions(
     heures="Somme des P/H du mois, en heures décimales.",
     montant_dh="Somme de S/H × P/H, chaque ligne arrondie à l'entier de dirham (HALF_DOWN).",  # noqa: RUF001
@@ -183,16 +190,12 @@ class ServiceHeuresSupp:
                 raise EmployeeIntrouvable(r.employee_id)
             bulletin = await repository.paie_du_mois(s, r.employee_id, r.periode)
             if bulletin is None:
-                raise HeuresSuppInvalide("Aucune paie n'existe pour cet employé pendant ce mois.")
+                raise HeuresSuppInvalide(MESSAGE_SANS_PAIE)
             if await s.get(Chantier, r.chantier_id) is None:
                 raise HeuresSuppInvalide("Le chantier sélectionné n'existe plus.")
-            if await repository.existe(s, r.employee_id, r.periode, r.chantier_id):
+            if await repository.existe(s, r.employee_id, r.periode):
                 raise HeuresSuppInvalide(MESSAGE_DOUBLON)
             stc = est_stc_ou_sortie(bulletin.observation)
-            if stc and await repository.forfait_sur_autre_chantier(s, r.employee_id, r.periode, r.chantier_id):
-                raise HeuresSuppInvalide(
-                    "Un forfait existe déjà pour cet employé sur un autre chantier pendant ce mois marqué STC/sortie."
-                )
             avec_heures = r.heures_supplementaires is not None
             taux: Decimal | None = None
             if avec_heures:

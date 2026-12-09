@@ -117,7 +117,7 @@ async def _charger(s: AsyncSession, d: _Dossier, periode: int, chantier_id: int)
     d.fonction_libelle = None if fonction is None else fonction.libelle
     bulletin = await repository.paie_du_mois(s, employe.id, periode)
     if bulletin is None:
-        d.erreurs.append("aucun bulletin de paie n'existe pour cet employé pendant le mois choisi.")
+        d.erreurs.append("aucun bulletin de paie pour cet employé ce mois-là : importez d'abord sa paie du mois.")
     else:
         d.paie_id = bulletin.id
         d.stc_ou_sortie = est_stc_ou_sortie(bulletin.observation)
@@ -128,14 +128,10 @@ async def _charger(s: AsyncSession, d: _Dossier, periode: int, chantier_id: int)
             )
         else:
             d.salaire_horaire = calcul.salaire_horaire(employe.salaire, TypeSalaire(employe.type_salaire))
-    if await repository.existe(s, employe.id, periode, chantier_id):
+    if await repository.existe(s, employe.id, periode):
         d.erreurs.append(
-            "une ligne existe déjà pour ce mois et ce chantier ; un import ne la remplace jamais "
-            "(modifiez-la depuis l'écran Heures supplémentaires)."
-        )
-    if d.stc_ou_sortie and await repository.forfait_sur_autre_chantier(s, employe.id, periode, chantier_id):
-        d.erreurs.append(
-            "un forfait existe déjà pour cet employé sur un autre chantier pendant le mois marqué STC/sortie."
+            "une ligne existe déjà pour cet employé ce mois-là (un seul enregistrement par employé et par mois, sur un "
+            "seul chantier) ; un import ne la remplace jamais (modifiez-la depuis l'écran Heures supplémentaires)."
         )
 
 
@@ -411,10 +407,10 @@ class ServiceImportHeuresSupp:
             employe = d.employe
             if employe is None or d.paie_id is None:
                 raise HeuresSuppInvalide("L'import est bloqué : une fiche ou un bulletin a disparu pendant l'import.")
-            if await repository.existe(s, employe.id, periode, chantier_id):
+            if await repository.existe(s, employe.id, periode):
                 raise HeuresSuppInvalide(
-                    f"Une ligne existe déjà pour le CIN {employe.cin} sur ce mois et ce chantier : "
-                    "un import ne la remplace jamais."
+                    f"Une ligne existe déjà pour le CIN {employe.cin} ce mois-là (un seul enregistrement par employé "
+                    "et par mois) : un import ne la remplace jamais."
                 )
             montant = (
                 calcul.ZERO
@@ -455,7 +451,7 @@ class ServiceImportHeuresSupp:
             await s.flush()
         except IntegrityError as erreur:  # un import concurrent a écrit la même ligne : la contrainte d'unicité tranche
             raise HeuresSuppInvalide(
-                "Une ligne existe déjà pour un employé de ce lot, ce mois et ce chantier ; relancez l'analyse."
+                "Une ligne existe déjà pour un employé de ce lot ce mois-là ; relancez l'analyse."
             ) from erreur
         return ImportResultat(
             periode=periode,
