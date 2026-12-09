@@ -1,4 +1,4 @@
-"""Import des statuts de sortie en lot (CIN, Statut « sortie » ou « STC ») au dernier mois de paie importé."""
+"""Import des statuts de sortie en lot (CIN, Statut « STC » ou « Abandon ») au dernier mois de paie importé."""
 
 # ruff: noqa: F811  (les fixtures `jeu` et `entetes` importées de test_heuresupp sont reprises par nom)
 
@@ -216,3 +216,22 @@ def test_l_import_met_a_jour_les_heures_sup_comme_une_sortie_manuelle(
     assert corrige.status_code == 200, corrige.text
     assert corrige.json()["corrections"] == 1
     assert apres_abandon == apres_stc
+
+
+def test_le_statut_abandon_du_fichier_est_accepte_comme_l_ancien_mot_sortie(
+    plateforme: Plateforme, jeu: Jeu, entetes: dict[str, str]
+) -> None:
+    contenu = _fichier(
+        [
+            ["", "", _cin(plateforme, jeu.employes[0]), "Abandon"],
+            ["", "", _cin(plateforme, jeu.employes[1]), "SORTIE"],
+        ]
+    )
+
+    analyse = _analyser(plateforme, entetes, contenu).json()
+
+    assert [(x["employeId"], x["motif"]) for x in analyse["sorties"]] == [
+        (jeu.employes[0], "Abandon"),
+        (jeu.employes[1], "Abandon"),
+    ]
+    assert analyse["lignesIgnorees"] == []

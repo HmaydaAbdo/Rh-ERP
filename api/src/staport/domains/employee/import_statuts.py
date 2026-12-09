@@ -3,7 +3,7 @@ ou en Abandon, au dernier mois de paie importé.
 
 Seules deux colonnes sont lues, n'importe où dans l'en-tête (parmi les dix premières lignes) : le CIN (« CIN » ou
 « N°C.I.N ») et le statut (« Statut »). Le nom, la fonction ou toute autre colonne ne sont pas lus. Le statut vaut
-« sortie », qui donne Abandon, ou « STC », sans tenir compte de la casse ni des espaces.
+« STC » ou « Abandon » (« sortie », l'ancien mot, donne Abandon), sans tenir compte de la casse ni des espaces.
 
 L'analyse n'écrit rien : elle classe chaque ligne en nouvelle sortie, motif à corriger (le mois a déjà une sortie avec
 l'autre motif), déjà à jour, ou ligne non traitée avec sa raison (CIN inconnu, statut illisible, pas de paie au mois,
@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from staport.domains.common.audit_contexte import Auditeur, TypeOperation
 from staport.domains.common.cles import CIN_REGLE, cin_canonique, cin_valide
 from staport.domains.paie.models import Paie
+from staport.domains.paie.observation import motif_de_observation
 from staport.domains.paie.periode import afficher_periode
 
 from . import propagation
@@ -44,8 +45,6 @@ from .schemas import (
     MotifSortie,
 )
 
-# Les valeurs de la colonne Statut, après minuscules et espaces retirés.
-_STATUTS = {"sortie": MotifSortie.ABANDON, "stc": MotifSortie.STC}
 _ENTETES_CIN = {"cin", "ncin", "numcin", "numerocin"}
 _ENTETE_STATUT = "statut"
 _LIGNES_ENTETE = 10
@@ -88,7 +87,9 @@ def _cellule(ligne: tuple[Any, ...], i: int) -> Any:
 
 
 def _statut(valeur: Any) -> MotifSortie | None:
-    return _STATUTS.get("".join(str(valeur or "").split()).casefold())
+    """Le motif que dit la colonne Statut, par le vocabulaire unique de la paie (STC, Abandon, ancien « sortie »)."""
+    motif = motif_de_observation(str(valeur or ""))
+    return None if motif is None else MotifSortie(motif)
 
 
 def _en_clair(periode: int) -> str:
@@ -142,7 +143,7 @@ def modele_statuts() -> BytesIO:
     colonnes: tuple[tuple[str, int, str], ...] = (
         ("CIN", 14, "Obligatoire. Le CIN d'un employé existant."),
         ("Nom & prénom", 32, "Facultatif, repère pour la saisie : il n'est pas lu."),
-        ("Statut", 12, "« sortie » (Abandon) ou « STC »."),
+        ("Statut", 12, "« STC » ou « Abandon » (« sortie » est accepté comme Abandon)."),
     )
     classeur = Workbook()
     saisie = cast(Worksheet, classeur.active)
@@ -203,7 +204,7 @@ async def analyser_statuts(s: AsyncSession, contenu: bytes) -> EmployeeStatutsAn
                 raison = CIN_REGLE
             elif motif is None:
                 texte = str(statut_brut or "").strip()
-                raison = f"Statut « {texte} » inconnu : sortie ou STC" if texte else "Statut manquant"
+                raison = f"Statut « {texte} » inconnu : STC ou Abandon" if texte else "Statut manquant"
             elif x is None:
                 raison = "Aucun employé avec ce CIN"
             elif cin in vus:
