@@ -25,6 +25,7 @@ from staport.domains.function.models import Fonction
 from .exceptions import AucunePaiePeriode
 from .materiel import tableaux_materiel
 from .models import Paie
+from .observation import MARQUEURS_SQL
 from .rapport_calcul import BulletinRapport, mesurer, regrouper_sections
 from .rapport_graphique import graphique_evolution, graphique_repartition, hauteur_repartition, nombre_parts
 from .rapport_texte import (
@@ -82,7 +83,7 @@ class ServiceRapportPaie:
             .order_by(Fonction.libelle, Employee.nom_prenom)
         )
         conditions_evolution = _conditions(_periodes_recentes(requete.periode, 13), requete)
-        est_stc = func.lower(func.btrim(Paie.observation, " \t\n\r\f\v")).in_(["stc", "sortie"])
+        est_stc = func.lower(func.btrim(Paie.observation, " \t\n\r\f\v")).in_(MARQUEURS_SQL)
         q_evolution_chantier = (
             select(
                 Paie.chantier_id,

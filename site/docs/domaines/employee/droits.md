@@ -81,7 +81,7 @@ Règles :
   enregistrée au mois importé reste acquise, la ligne du mois est son dernier salaire (ni retour, ni second départ) ;
 - Annuler la sortie : la dernière sortie disparaît, la fiche redevient « En poste » avec la date d'embauche, le chantier
   et l'équipe de la période, et les comptes liés désactivés sont réactivés. Refusée après une paie d'un mois postérieur
-  (Réembaucher) ou pour une sortie constatée par un bulletin STC / sortie (corriger le bulletin).
+  (Réembaucher). Elle retire aussi le marqueur « STC » ou « Abandon » de l'observation du bulletin du mois.
 - Réembaucher (KAN-329) : ouvre une nouvelle période d'emploi pour un employé sorti. Fenêtre partagée (fiche, liste,
   formulaire « Créer », écran Paie) : nouvelle date d'embauche (après le mois de sortie et le dernier mois payé, jamais
   future ; une sortie et un retour dans le même mois se règlent par « Annuler la sortie »), fonction, chantier et équipe

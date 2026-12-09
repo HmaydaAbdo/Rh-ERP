@@ -1,5 +1,5 @@
 /**
- * Un départ du mois (STC ou sortie) : le salarié, le motif enregistré, et le détail de son dernier bulletin au mois du départ
+ * Un départ du mois (STC ou Abandon) : le salarié, le motif enregistré, et le détail de son dernier bulletin au mois du départ
  * ou avant. Les champs de paie (`salaire`, `typeSalaire`, `joursTravailles`, `montantDernierBulletin`, `observation`) ne sont
  * rendus que pour un utilisateur qui a le droit de lire la paie ; l'affectation (`chantier`, `equipe`, `fonction`) l'est toujours.
  */

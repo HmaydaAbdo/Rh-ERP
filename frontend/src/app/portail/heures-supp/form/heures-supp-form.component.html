@@ -18,7 +18,7 @@
         <div><dt>Forfait actuel</dt><dd>{{ actuelle.forfaitDh === null ? '—' : (actuelle.forfaitDh | number:'1.0-0') + ' DH' }}</dd></div>
         <div><dt>Net à payer actuel</dt><dd>{{ actuelle.netAPayerDh | number:'1.0-0' }} DH</dd></div>
       </dl>
-        @if (actuelle.stcOuSortie) { <stp-message class="mb-4" severity="warn" text="La paie du mois est marquée STC/sortie : le montant des heures passe en STC (DH). Le forfait reste possible." /> }
+        @if (actuelle.stcOuSortie) { <stp-message class="mb-4" severity="warn" text="La paie du mois est marquée STC ou Abandon : le montant des heures passe en STC (DH). Le forfait reste possible." /> }
     }
     @if (erreur()) { <stp-message severity="error" [text]="erreur()!" /> }
     <form [formRoot]="form" class="app-form__grid app-form__grid--2">

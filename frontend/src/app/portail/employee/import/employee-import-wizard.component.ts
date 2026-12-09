@@ -32,7 +32,7 @@ const TYPES: Record<TypeImport, { libelle: string; detail: string; modele: strin
   },
   statuts: {
     libelle: 'Statuts de sortie',
-    detail: 'STC ou Abandon (« sortie ») par CIN, au dernier mois de paie importé ; chaque sortie se confirme, une par une ou en lot.',
+    detail: 'STC ou Abandon par CIN, au dernier mois de paie importé ; chaque sortie se confirme, une par une ou en lot.',
     modele: 'Modele_Import_Statuts.xlsx'
   }
 };
@@ -100,7 +100,7 @@ export class EmployeeImportWizardComponent {
   protected readonly groupesStatuts = computed(() =>
     [
       { cle: 'stc', titre: 'STC', aide: '« STC » dans le fichier.', lignes: this.sortiesStc() },
-      { cle: 'abandon', titre: 'Abandons', aide: '« sortie » dans le fichier.', lignes: this.sortiesAbandon() },
+      { cle: 'abandon', titre: 'Abandons', aide: '« Abandon » (ou « sortie ») dans le fichier.', lignes: this.sortiesAbandon() },
       {
         cle: 'corrections',
         titre: 'Motifs à corriger',

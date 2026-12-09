@@ -22,12 +22,10 @@ from staport.domains.common.pagination import Pagination
 from staport.domains.common.schemas import Page, creer_page
 from staport.domains.equipe.models import Equipe
 from staport.domains.function.models import Fonction
-from staport.domains.heuresupp import ecouteur as ecouteur_heures_supp
 from staport.domains.heuresupp.models import HeureSupp
 from staport.domains.paie.models import Paie
-from staport.domains.paie.observation import est_stc_ou_sortie
 
-from . import repository
+from . import propagation, repository
 from .cnss import a_redeclarer
 from .comptes import ComptesEmploye
 from .cycles import cycles as lire_cycles
@@ -704,7 +702,7 @@ class ServiceEmployee:
             x.chantier_id = None
             x.equipe_id = None
             await s.flush()
-            await ecouteur_heures_supp.sortie_modifiee(s, i, r.periode)
+            await propagation.sortie_modifiee(s, i, r.periode)
             comptes = await self._comptes.desactiver_comptes_employe(s, i) if self._comptes else []
             return EmployeeSortieResultat(employe=masquer(await reponse(s, x), droits), comptes=comptes)
 
@@ -748,8 +746,6 @@ class ServiceEmployee:
             )
             if posterieur.scalar_one() > 0:
                 raise SortieImpossible("Une paie postérieure à la sortie existe : utilisez « Réembaucher ».")
-            if any(b.periode == sortie.periode and est_stc_ou_sortie(b.observation) for b in bulletins):
-                raise SortieImpossible("Cette sortie vient du bulletin de paie (STC ou sortie) : corrigez le bulletin.")
             chantier, equipe = sortie.chantier_id, sortie.equipe_id
             if chantier is None and bulletins:
                 chantier, equipe = bulletins[0].chantier_id, bulletins[0].equipe_id
@@ -764,7 +760,7 @@ class ServiceEmployee:
             x.chantier_id = chantier
             x.equipe_id = equipe
             await s.flush()
-            await ecouteur_heures_supp.sortie_modifiee(s, i, periode_sortie)
+            await propagation.sortie_modifiee(s, i, periode_sortie)
             comptes = await self._comptes.reactiver_comptes_employe(s, i) if self._comptes else []
             return EmployeeSortieResultat(employe=masquer(await reponse(s, x), droits), comptes=comptes)
 

@@ -59,7 +59,7 @@
                 }
                 @if (store.abandons().length > 0) {
                   <div class="app-wizard__lot">
-                    <p class="app-wizard__consigne"><strong>Abandons</strong> ({{ store.abandons().length }}) : « sortie » dans le fichier, ou payés le mois précédent et absents du fichier. Confirmez ceux qui ont abandonné leur poste.</p>
+                    <p class="app-wizard__consigne"><strong>Abandons</strong> ({{ store.abandons().length }}) : « Abandon » (ou « sortie ») dans le fichier, ou payés le mois précédent et absents du fichier. Confirmez ceux qui ont abandonné leur poste.</p>
                     <button stp-button type="button" variant="secondary" [disabled]="!store.peutSortir()" (click)="store.confirmerLot('Abandon', true)">Tout confirmer</button>
                     <button stp-button type="button" variant="secondary" [disabled]="!store.peutSortir()" (click)="store.confirmerLot('Abandon', false)">Tout décocher</button>
                   </div>

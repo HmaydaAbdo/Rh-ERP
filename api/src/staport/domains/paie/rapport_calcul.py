@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Protocol
 
+from .observation import est_sortie
+
 
 class BulletinRapport(Protocol):
     salaire_total: Decimal
@@ -23,7 +25,7 @@ class MesuresRapport:
 
 def mesurer(bulletins: Sequence[BulletinRapport]) -> MesuresRapport:
     """La masse provient du total enregistré, jamais du recalcul des composantes."""
-    sorties = [b for b in bulletins if (b.observation or "").strip().casefold() in {"stc", "sortie"}]
+    sorties = [b for b in bulletins if est_sortie(b.observation)]
     return MesuresRapport(
         masse=sum((b.salaire_total for b in bulletins), Decimal(0)),
         effectif=len(bulletins),

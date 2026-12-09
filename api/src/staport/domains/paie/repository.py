@@ -12,6 +12,7 @@ from staport.domains.equipe.models import Equipe
 from staport.domains.function.models import Fonction
 
 from .models import Paie
+from .observation import MARQUEURS_SQL
 from .schemas import PaieRecherche
 
 _EMPLOYEE = aliased(Employee)
@@ -182,7 +183,7 @@ async def derniere_periode(s: AsyncSession) -> int | None:
 
 
 async def periodes(s: AsyncSession) -> list[tuple[int, int, int, object, int, object]]:
-    sortie = func.lower(func.btrim(Paie.observation)).in_(("stc", "sortie"))
+    sortie = func.lower(func.btrim(Paie.observation)).in_(MARQUEURS_SQL)
     q = (
         select(
             Paie.periode,

@@ -3,7 +3,7 @@
 Même règle que l'import et que la reprise `V30`, appliquée à chaque écriture manuelle de bulletin (création,
 modification, suppression, restauration) :
 
-- un bulletin « STC » ou « sortie » constate un départ à son mois (`employe_sortie`, motif « STC » ou « Abandon ») ;
+- un bulletin « STC » ou « Abandon » constate un départ à son mois (`employe_sortie`, motif « STC » ou « Abandon ») ;
   la fiche est INACTIVE tant qu'un départ est postérieur ou égal au dernier bulletin, sans chantier ni équipe
   (contrainte `ck_employe_affectations_statut`) ;
 - sinon la fiche est ACTIVE et reprend fonction, chantier et équipe du dernier bulletin. Un employé sorti n'est jamais
@@ -25,7 +25,7 @@ from staport.domains.employee.periodes import mois
 from staport.domains.equipe.models import Equipe
 
 from .models import Paie
-from .observation import MOTIF_ABANDON, MOTIFS_SORTIE, est_stc_ou_sortie, motif_de_observation
+from .observation import MOTIF_ABANDON, MOTIFS_SORTIE, est_sortie, motif_de_observation
 
 _MOTIFS_DU_BULLETIN = MOTIFS_SORTIE
 
@@ -49,7 +49,7 @@ async def aligner_fiche(s: AsyncSession, employee_id: int, periodes_touchees: Co
     bulletins = list((await s.execute(select(Paie).where(Paie.employee_id == employee_id))).scalars())
     departs = list((await s.execute(select(EmployeeSortie).where(EmployeeSortie.employee_id == employee_id))).scalars())
 
-    constates = {b.periode: _motif(b.observation) for b in bulletins if est_stc_ou_sortie(b.observation)}
+    constates = {b.periode: _motif(b.observation) for b in bulletins if est_sortie(b.observation)}
     periodes_depart = {d.periode for d in departs}
     for periode, motif in constates.items():
         if periode not in periodes_depart:

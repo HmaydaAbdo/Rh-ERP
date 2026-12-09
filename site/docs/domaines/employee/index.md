@@ -125,8 +125,8 @@ L'assistant RH n'accède aux employés que par des **outils MCP de lecture**, en
 - L’import Paie aligne les fiches selon son assistant : un employé sorti présent dans le fichier
   redevient en poste, sauf s'il est sorti au mois importé (sa ligne est son dernier salaire); un départ confirmé est enregistré avec sa période et son motif. Un départ par
   employé et par mois au plus, motif obligatoire : « STC » ou « Abandon » (rien d'autre). Un employé actif payé le mois précédent et absent du
-  fichier est proposé en « Abandon » ; l'assistant range les départs par motif (STC, Abandon) et le responsable paie les confirme un par un ou en lot (« Tout confirmer » / « Tout décocher »), sans saisir de motif ; l'observation « sortie » donne aussi « Abandon » (migration
-  `0022_motifs_sortie_stc_abandon` : tous les anciens motifs libres deviennent « Abandon »). Les règles de cet
+  fichier est proposé en « Abandon » ; l'assistant range les départs par motif (STC, Abandon) et le responsable paie les confirme un par un ou en lot (« Tout confirmer » / « Tout décocher »), sans saisir de motif ; l'ancien mot « sortie » d'un fichier est rangé sous « Abandon » (migrations
+  `0022_motifs_sortie_stc_abandon` : tous les anciens motifs libres deviennent « Abandon » ; `0023_observation_stc_abandon` : les observations des bulletins). Les règles de cet
   assistant appartiennent au [domaine Paie](../paie/index.md).
 
 ## Modèle de données
@@ -355,12 +355,30 @@ date manquante ou future, CIN ou matricule en doublon contradictoire dans le fic
 la raison de chaque ligne. Une fiche déjà à jour n’est pas réécrite. Menu « Importer les déclarations CNSS » du bouton « Importer »
 (écran Employés).
 
+## Propagation d'une sortie (cohérence des domaines)
+
+La sortie d'un employé (`employe_sortie`, motif « STC » ou « Abandon ») est la **seule vérité** : aucun autre domaine ne
+la recopie, sauf deux instantanés que `employee/propagation.py` (`sortie_modifiee`) aligne dans la même transaction à
+chaque création, correction ou annulation, quel que soit l'écran d'origine (sortie à la main, annulation, import des
+statuts) :
+
+| Domaine | Ce qui suit | Comment |
+|---|---|---|
+| Paie | `observation` du bulletin du mois de sortie | prend exactement le motif (« STC » ou « Abandon »), en **écrasant** l'ancienne observation ; l'annulation de la sortie retire le marqueur |
+| Heures supplémentaires | indicateur STC/Abandon, STC (DH) et Net à payer de la ligne du mois | recalculés par `heuresupp/ecouteur.py` ; le forfait est conservé |
+| Comptes de connexion | accès de l'employé | désactivés à la sortie, réactivés à l'annulation |
+
+Les autres lectures (effectifs de chantier, CNSS à redéclarer, Cycles d'emploi, Sorties du mois, IA et MCP) partent de
+`employe_sortie` et du statut en direct : rien à synchroniser. Dans l'autre sens, un bulletin marqué « STC » ou
+« Abandon » constate le départ à son mois (`paie/fiche_employe.py`) ; la propagation garantit que modifier ensuite ce
+bulletin ne défait jamais une sortie posée côté Employé (`tests/test_coherence_sorties.py`).
+
 ## Import des statuts de sortie
 
 Type « Statuts de sortie » de l'assistant « Importer » (écran Employés, droit `EMPLOYEE_SORTIE`). Le classeur
 `.xlsx` (première feuille) n'est lu que par deux colonnes, trouvées dans les dix premières lignes : le **CIN** (« CIN »
-ou « N°C.I.N ») et le **Statut** ; le nom, la fonction et toute autre colonne sont ignorés. Le statut vaut « sortie »
-(motif Abandon) ou « STC », sans tenir compte de la casse ni des espaces. Toutes les sorties se posent au **dernier
+ou « N°C.I.N ») et le **Statut** ; le nom, la fonction et toute autre colonne sont ignorés. Le statut vaut « STC » ou « Abandon »
+(« sortie », l'ancien mot, est accepté comme Abandon), sans tenir compte de la casse ni des espaces. Toutes les sorties se posent au **dernier
 mois de paie importé**.
 
 `POST /employees/import/statuts/analyse` (multipart `file`) n'écrit rien et renvoie `periode`, `sorties` (nouvelles

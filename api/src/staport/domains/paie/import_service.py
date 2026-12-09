@@ -26,7 +26,7 @@ from staport.domains.function.models import Fonction
 
 from .exceptions import ErreurImportPaie
 from .models import Paie
-from .observation import MOTIF_ABANDON, MOTIFS_SORTIE, est_stc_ou_sortie, motif_de_observation
+from .observation import MOTIF_ABANDON, MOTIFS_SORTIE, est_sortie, motif_de_observation, normaliser_observation
 from .periode import afficher_periode, mois_precedent, mois_suivant
 from .schemas import (
     PaieImportAnalyse,
@@ -118,7 +118,7 @@ def _nombre_ligne(ligne: list[Any], index: int) -> Decimal | None:
 
 def signature_ligne(ligne: list[Any]) -> tuple[Any, ...]:
     """Ce qui fait la paie d'un employé : jours, récupérations, salaire, primes, total et observation."""
-    observation = str(ligne[10]).strip().lower() if len(ligne) > 10 and ligne[10] is not None else ""
+    observation = (normaliser_observation(str(ligne[10])) or "").strip().lower() if len(ligne) > 10 else ""
     return (
         _nombre_ligne(ligne, 3),
         _nombre_ligne(ligne, 4),
@@ -156,10 +156,10 @@ def departs_et_retours(
         if employe is None or employe.id in sortis_ce_mois:
             continue
         observation = str(ligne[10]) if len(ligne) > 10 and ligne[10] is not None else None
-        if est_stc_ou_sortie(observation) and employe.statut == EmployeeStatut.INACTIF:
+        if est_sortie(observation) and employe.statut == EmployeeStatut.INACTIF:
             # Déjà sorti : la ligne STC est son solde de tout compte, ni second départ ni retour (KAN-340).
             continue
-        if est_stc_ou_sortie(observation):
+        if est_sortie(observation):
             motif = cast(str, motif_de_observation(observation))
             departs.append(
                 PaieImportDepart(employe_id=employe.id, cin=employe.cin, nom_prenom=employe.nom_prenom, motif=motif)
@@ -215,7 +215,7 @@ class ServiceImportPaie:
             prime_roulage_ordinaire=montant_ligne(ligne, 7),
             prime_roulage_dimanche=montant_ligne(ligne, 8),
             salaire_total=montant_ligne(ligne, 9) or Decimal(0),
-            observation=str(ligne[10]) if len(ligne) > 10 and ligne[10] is not None else None,
+            observation=normaliser_observation(str(ligne[10])) if len(ligne) > 10 and ligne[10] is not None else None,
         )
 
     def __init__(self, auditeur: Auditeur, aujourd_hui: Callable[[], date] = date.today) -> None:

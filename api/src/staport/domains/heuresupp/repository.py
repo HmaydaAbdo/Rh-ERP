@@ -10,7 +10,7 @@ from staport.domains.employee.models import Employee, EmployeeSortie
 from staport.domains.equipe.models import Equipe
 from staport.domains.function.models import Fonction
 from staport.domains.paie.models import Paie
-from staport.domains.paie.observation import est_stc_ou_sortie
+from staport.domains.paie.observation import est_sortie
 
 from .models import HeureSupp
 from .schemas import HeuresSuppRecherche
@@ -173,8 +173,8 @@ async def sortie_stc_du_mois(s: AsyncSession, employee_id: int, periode: int) ->
 
 
 async def est_stc_du_mois(s: AsyncSession, employee_id: int, periode: int, observation: str | None) -> bool:
-    """Règle STC des heures sup : le bulletin du mois est marqué STC/sortie, ou l'employé est sorti ce mois en STC."""
-    return est_stc_ou_sortie(observation) or await sortie_stc_du_mois(s, employee_id, periode)
+    """Règle STC des heures sup : bulletin du mois marqué STC ou Abandon, ou employé sorti ce mois (STC ou Abandon)."""
+    return est_sortie(observation) or await sortie_stc_du_mois(s, employee_id, periode)
 
 
 async def paie_du_mois(s: AsyncSession, employee_id: int, periode: int) -> Paie | None:

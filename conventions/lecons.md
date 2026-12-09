@@ -279,3 +279,11 @@ offerts au modèle avant d'accuser le modèle.
   `ag-ui-langgraph` (0.0.47 comme 0.1.0) n'émet pas `TOOL_CALL_ARGS` quand le nom et les arguments arrivent dans le même
   fragment. À retenir : essayer tout outil du navigateur **en réel, jusqu'à l'écran**, et retirer le complément
   `arguments_livres_d_un_bloc` dès que la bibliothèque émet ces arguments.
+
+- **Un fait écrit à deux endroits se défait par l'un des deux** (KAN-346, 2026-12-09). La sortie d'un employé existe dans
+  `employe_sortie` et dans l'observation « STC » / « Abandon » du bulletin ; la paie recalcule la fiche depuis ses
+  bulletins. Une sortie posée côté Employé (à la main ou par l'import des statuts) sans marqueur sur le bulletin était
+  **supprimée** à la première modification de ce bulletin, et la règle « marqueur de sortie » était répétée à six endroits
+  (SQL, export, rapport). **Règle** : un seul fichier porte le vocabulaire (`paie/observation.py`), un seul point
+  propage une sortie (`employee/propagation.py`), et tout nouveau chemin qui crée, corrige ou annule une sortie l'appelle.
+  Prouver la cohérence par un test qui modifie le bulletin après coup, pas seulement par l'écran de l'import.

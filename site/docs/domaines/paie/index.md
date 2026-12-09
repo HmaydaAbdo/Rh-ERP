@@ -21,7 +21,7 @@ sidebar_position: 1
 Le contrat HTTP emploie `AAAA-MM` pour les mois et restitue les résumés des références dans les réponses de bulletin.
 
 La façade `service.py` du domaine (recherche d'un bulletin par employé et mois) fournit aux domaines consommateurs le bulletin exact d'un employé pour un
-mois. Heures supplémentaires l'utilise pour vérifier l'existence de la paie et lire l'observation STC/sortie ; le marqueur et
+mois. Heures supplémentaires l'utilise pour vérifier l'existence de la paie et lire l'observation STC ou Abandon ; le marqueur et
 les montants sont ensuite conservés dans son propre instantané.
 
 ```text
@@ -107,7 +107,7 @@ Les vues Cartes et Analytique de **tous** les domaines (Chantier, Équipe, Fonct
 | Bulletins de paie | Nombre de bulletins du mois (un par employé) |
 | Masse salariale | Somme des salaires totaux du mois, en DH |
 | Coût moyen | Masse ÷ effectif ; indisponible sans bulletin |
-| STC (personnes / DH) | Bulletins en solde de tout compte ou sortie ce mois-là (`est_stc_ou_sortie`, règle du rapport) et leur montant |
+| STC (personnes / DH) | Bulletins en solde de tout compte ou Abandon ce mois-là (`est_sortie`, règle du rapport) et leur montant |
 | Entrées | Payés ce mois-ci et absents de la paie du mois précédent |
 | Plus payés | Payés le mois précédent et absents ce mois-ci |
 | Variation nette | Effectif − effectif du mois précédent ; entrées − plus payés = variation |
@@ -293,7 +293,7 @@ reçoit le fichier et refait l'analyse (`import_service.py`, lecture du classeur
 | 1. Fichier | — | Le mois est **imposé** : celui qui suit exactement le dernier mois importé (au tout premier import, l'utilisateur le choisit). |
 | 2. Contrôle | `POST /paie/import/analyse` | Analyse **sans rien enregistrer**. Quatre sortes de problèmes, chacune avec sa solution (ci-dessous). On corrige, on réimporte le fichier corrigé, et on recommence jusqu'à **zéro problème**. |
 | — | `POST /paie/import/corrections` | Depuis le contrôle : met à jour des fiches avec les valeurs du fichier, ou crée les employés des CIN inconnus. Renvoie la nouvelle analyse. (Rouvrir un chantier clôturé passe par `PUT /chantiers/{id}`, puis le fichier est réanalysé.) |
-| 3. Départs | — | Les employés qui quittent Staport, **tous cochés** : ceux marqués STC ou « sortie » dans le fichier (motif « STC » / « Sortie » prérempli) et les actifs **absents** du fichier (motif à saisir). Décoché = l'employé reste en poste. |
+| 3. Départs | — | Les employés qui quittent Staport, **tous cochés** : ceux marqués « STC » ou « Abandon » dans le fichier (« sortie » reste accepté comme Abandon ; motif prérempli) et les actifs **absents** du fichier (motif à saisir). Décoché = l'employé reste en poste. |
 | 4. Retours | — | Les employés sortis présents dans le fichier pour un mois postérieur à leur sortie (KAN-329) : chacun est **réembauché** à l'import avec l'affectation et le salaire de sa ligne. La nouvelle date d'embauche est demandée, proposée au 1er du mois importé (après la sortie, au plus tard dans le mois importé, jamais future). Décoché = ligne refusée : l'import attend qu'elle soit retirée du fichier. Un employé sorti après le mois importé n'est pas un retour : son bulletin s'enregistre seul. |
 | 5. Import | `POST /paie/import` | Refait l'analyse : refus (`400`) si le fichier n'est pas prêt, si un départ envoyé n'a pas été proposé ou si un retour n'a pas de date valide. Sinon, en une transaction : les bulletins, les retours (ACTIF, nouvelle date d'embauche), les départs confirmés (INACTIF + départ du mois dans `employe_sortie`, avec la date d'embauche, le chantier et l'équipe de la période). Si un employé du fichier a déjà un bulletin ce mois-là, l'analyse bloque le mois (`MOIS_DEJA_IMPORTE`) : un import n'écrase jamais un bulletin. |
 

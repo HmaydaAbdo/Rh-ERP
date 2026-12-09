@@ -4,11 +4,12 @@ from datetime import date
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from staport.domains.common.schemas import ModeleApi, Montant, Nombre, Page
 from staport.domains.employee.schemas import verifier_embauche
 
+from .observation import normaliser_observation
 from .periode import PeriodePaie
 
 MontantEntier = Annotated[Montant, Field(ge=0, max_digits=10, decimal_places=0)]
@@ -30,6 +31,11 @@ class PaieChampsBulletin(ModeleApi):
     prime_roulage_dimanche: MontantEntier | None = None
     salaire_total: MontantEntier
     observation: str | None = Field(default=None, max_length=255)
+
+    @field_validator("observation")
+    @classmethod
+    def _observation_officielle(cls, valeur: str | None) -> str | None:
+        return normaliser_observation(valeur)
 
 
 class PaieCreationRequete(PaieChampsBulletin):

@@ -27,10 +27,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from staport.domains.common.audit_contexte import Auditeur, TypeOperation
 from staport.domains.common.cles import CIN_REGLE, cin_canonique, cin_valide
-from staport.domains.heuresupp import ecouteur as ecouteur_heures_supp
 from staport.domains.paie.models import Paie
 from staport.domains.paie.periode import afficher_periode
 
+from . import propagation
 from .comptes import ComptesEmploye
 from .exceptions import ErreurImportEmployee
 from .models import Employee, EmployeeSortie, EmployeeStatut
@@ -301,7 +301,7 @@ async def importer_statuts(
         await s.flush()
         for employe_id in motifs:
             if employe_id in employes:
-                await ecouteur_heures_supp.sortie_modifiee(s, employe_id, periode)
+                await propagation.sortie_modifiee(s, employe_id, periode)
         if comptes is not None:
             for employe_id in sortis:
                 await comptes.desactiver_comptes_employe(s, employe_id)

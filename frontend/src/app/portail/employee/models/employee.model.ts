@@ -204,7 +204,7 @@ export interface CnssImportResult {
 }
 
 
-/** Les deux seuls motifs de sortie : STC, ou Abandon (la « sortie » de l'ancienne version, aussi posée par la paie). */
+/** Les deux seuls motifs de sortie : STC, ou Abandon (aussi posés par la paie). */
 export const MOTIFS_SORTIE = ['STC', 'Abandon'] as const;
 export type MotifSortie = (typeof MOTIFS_SORTIE)[number];
 

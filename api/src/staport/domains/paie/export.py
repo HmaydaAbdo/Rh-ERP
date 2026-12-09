@@ -20,6 +20,7 @@ from staport.domains.function.models import Fonction
 
 from .materiel import tableaux_materiel
 from .models import Paie
+from .observation import est_sortie
 from .schemas import PaieExportRequete
 
 
@@ -247,8 +248,8 @@ def _ecrire(
     fonctions: dict[str, tuple[int, int]] = {}
     for paie, _, _, _, fonction in lignes:
         compte, stc = fonctions.get(fonction.libelle, (0, 0))
-        est_sortie = (paie.observation or "").strip().casefold() in {"stc", "sortie"}
-        fonctions[fonction.libelle] = (compte + 1, stc + int(est_sortie))
+        sortie = est_sortie(paie.observation)
+        fonctions[fonction.libelle] = (compte + 1, stc + int(sortie))
     fonctions_triees = sorted(fonctions.items(), key=lambda item: item[0].casefold())
     for index, (fonction, (compte, stc)) in enumerate(fonctions_triees, start=depart_recap + 1):
         for colonne, valeur in enumerate((fonction, compte, stc), start=1):

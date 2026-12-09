@@ -174,3 +174,45 @@ def test_un_fichier_sans_colonne_statut_est_refuse(plateforme: Plateforme, entet
 
     assert reponse.status_code == 400
     assert "Statut" in reponse.text
+
+
+def test_l_import_met_a_jour_les_heures_sup_comme_une_sortie_manuelle(
+    plateforme: Plateforme, jeu: Jeu, entetes: dict[str, str]
+) -> None:
+    """Le domaine heures sup suit l'import : toute sortie du mois (STC ou Abandon) applique la règle « STC ou sortie » à
+    la ligne du mois, y compris quand le fichier corrige le motif. Même effet que `POST /employees/{id}/sortie`."""
+    employe = jeu.employes[0]
+    creation = plateforme.client.post(
+        "/heures-supp",
+        headers=entetes,
+        json={
+            "employeeId": employe,
+            "periode": MOIS,
+            "chantierId": jeu.chantier,
+            "heuresSupplementaires": "2",
+            "forfaitDh": "30",
+        },
+    )
+    assert creation.status_code == 200, creation.text
+    ligne = creation.json()["id"]
+
+    def _etat() -> tuple[Any, ...]:
+        corps = plateforme.client.get(f"/heures-supp/{ligne}", headers=entetes).json()
+        return corps["stcOuSortie"], corps["stcDh"], corps["netAPayerDh"]
+
+    def _confirmer(motif: str) -> Any:
+        corps = {"periode": MOIS, "lignes": [{"employeId": employe, "motif": motif}]}
+        return plateforme.client.post("/employees/import/statuts", headers=entetes, json=corps)
+
+    avant = _etat()
+    en_stc = _confirmer("STC")
+    apres_stc = _etat()
+    corrige = _confirmer("Abandon")
+    apres_abandon = _etat()
+
+    assert avant == (False, 0.0, 50.0)
+    assert en_stc.status_code == 200, en_stc.text
+    assert apres_stc == (True, 20.0, 30.0)
+    assert corrige.status_code == 200, corrige.text
+    assert corrige.json()["corrections"] == 1
+    assert apres_abandon == apres_stc

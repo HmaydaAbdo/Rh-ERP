@@ -34,7 +34,7 @@
               @if (type() === 'employes') {
                 <p class="app-wizard__legende">Une personne déjà connue par son CIN est mise à jour, ou réembauchée si elle est sortie. Une fonction ou un chantier absent est proposé à la création ; un chantier clôturé est réactivé.</p>
               } @else if (type() === 'statuts') {
-                <p class="app-wizard__legende">Seules deux colonnes sont lues : le CIN et le statut, « sortie » (Abandon) ou « STC ». Votre fichier habituel convient s’il les contient. Toutes les sorties se posent au dernier mois de paie importé.</p>
+                <p class="app-wizard__legende">Seules deux colonnes sont lues : le CIN et le statut, « STC » ou « Abandon » (« sortie » est accepté comme Abandon). Votre fichier habituel convient s’il les contient. Toutes les sorties se posent au dernier mois de paie importé.</p>
               } @else {
                 <p class="app-wizard__legende">Chaque ligne donne le CIN, le matricule CNSS et la date de déclaration. Un CIN inconnu est signalé sans bloquer les autres lignes.</p>
               }
