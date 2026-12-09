@@ -47,7 +47,7 @@ const DEBOUNCE_RECHERCHE_MS = 300;
         placeholder="Chantier"
       ></app-lazy-select>
 
-      <stp-select [formField]="formulaire.surCarte" [options]="optionsSurCarte" ariaLabel="Chantier sur la carte" placeholder="Carte"></stp-select>
+      <stp-select class="app-toolbar__compact" [formField]="formulaire.surCarte" [options]="optionsSurCarte" ariaLabel="Chantier sur la carte" placeholder="Carte"></stp-select>
 
       <app-lazy-select
         [formField]="formulaire.equipeIds"

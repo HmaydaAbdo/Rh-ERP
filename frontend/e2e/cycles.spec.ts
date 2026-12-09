@@ -37,6 +37,7 @@ async function capture(page: Page, nom: string): Promise<void> {
 }
 
 test('Cycles d’emploi : les trois vues, filtres dans l’URL, export, axe', async ({ page }) => {
+  test.slow(); // trois vues, six analyses axe (deux thèmes) et trois captures : plus de 30 s sous charge
   const mock = await mockApi(page, { username: 'rh', permissions: ['EMPLOYEE_READ', 'CYCLE_READ', 'CYCLE_EXPORT'] }, {
     'POST /employees/cycles': () => CYCLES,
     ...REFERENTIELS

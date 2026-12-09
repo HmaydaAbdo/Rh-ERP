@@ -8,7 +8,7 @@ from typing import Any
 from conftest import Plateforme
 from openpyxl import Workbook, load_workbook
 from sqlalchemy import text
-from test_heuresupp import MOIS, PERIODE, Jeu, entetes, jeu  # noqa: F401
+from test_heuresupp import MOIS, PERIODE, Jeu, entetes, jeu  # noqa: F401  # pyright: ignore[reportUnusedImport]
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 

@@ -234,7 +234,7 @@ test.describe('Paie', () => {
     const ecart = { employeId: 4, numeroLigne: 4, cin: 'AB1234', nomPrenom: 'ALAMI Karim',
       champs: [{ champ: 'chantier', base: 'C059', fichier: 'C168' }] };
     const analyse = { periode: '2026-09', totalLignes: 1, erreurs: [], avertissements: [], chantiersClotures: [], cinInconnus: [], ecarts: [ecart],
-      departs: [{ employeId: 7, cin: 'CD5678', nomPrenom: 'BENNANI Omar', motif: null }], retours: [], controlesPeriode: [], blocagesPeriode: [], pret: false };
+      departs: [{ employeId: 7, cin: 'CD5678', nomPrenom: 'BENNANI Omar', motif: 'Abandon' }], retours: [], controlesPeriode: [], blocagesPeriode: [], pret: false };
     const mock = await mockApi(page, { username: 'paie', permissions: [...DROITS, 'EMPLOYEE_UPDATE', 'EMPLOYEE_SORTIE'] }, {
       ...routes(),
       'POST /paie/import/analyse': () => analyse,
@@ -256,8 +256,12 @@ test.describe('Paie', () => {
     await expect(dialogue.getByText('Aucun problème')).toBeVisible();
     await dialogue.getByRole('button', { name: 'Continuer' }).click();
 
-    await expect(dialogue.getByRole('button', { name: 'Continuer' })).toBeDisabled();
-    await dialogue.getByLabel('Motif du départ de BENNANI Omar').fill('Démission');
+    // Le motif vient de l'analyse : le responsable paie confirme seulement, un par un ou en lot.
+    const depart = dialogue.getByRole('checkbox', { name: /BENNANI Omar/ });
+    await expect(depart).toBeChecked();
+    await dialogue.getByRole('button', { name: 'Tout décocher' }).click();
+    await expect(depart).not.toBeChecked();
+    await depart.check();
     await dialogue.getByRole('button', { name: 'Continuer' }).click();
     await expect(dialogue.getByText('Aucun retour ce mois-ci')).toBeVisible();
     await dialogue.getByRole('button', { name: 'Continuer' }).click();
@@ -265,7 +269,7 @@ test.describe('Paie', () => {
 
     await expect(dialogue.getByText('Paie de septembre 2026 importée')).toBeVisible();
     expect(String(mock.bodies['POST /paie/import/corrections']?.[0])).toContain('{"aligner":[{"employeId":4}],"creer":[]}');
-    expect(String(mock.bodies['POST /paie/import']?.[0])).toContain('{"departs":[{"employeId":7,"motif":"Démission","sansMotif":false}],"retours":[]}');
+    expect(String(mock.bodies['POST /paie/import']?.[0])).toContain('{"departs":[{"employeId":7,"motif":"Abandon"}],"retours":[]}');
   });
 
   test('rouvre un chantier clôturé depuis l’assistant, puis réanalyse le même fichier', async ({ page }) => {

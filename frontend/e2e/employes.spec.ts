@@ -104,7 +104,10 @@ test.describe('Employés — en-tête', () => {
   test('les actions ne recouvrent jamais les onglets de vue, quelle que soit la largeur', async ({ page }) => {
     await mockApi(page, { username: 'rh', permissions: [...DROITS, 'EMPLOYEE_CREATE', 'EMPLOYEE_UPDATE', 'EMPLOYEE_IDENTITE_WRITE', 'EMPLOYEE_EMPLOI_WRITE', 'EMPLOYEE_PERSONNEL_READ', 'EMPLOYEE_PERSONNEL_WRITE', 'EMPLOYEE_IMPORT', 'EMPLOYEE_EXPORT'] }, routes());
     await page.goto('/employees');
-    await expect(page.getByRole('button', { name: 'Mouvements du mois (PDF)' })).toBeVisible();
+    // Les exports sont réunis dans le menu « Exporter » (KAN-346).
+    await page.getByRole('button', { name: 'Exporter' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Mouvements du mois (PDF)' })).toBeVisible();
+    await page.keyboard.press('Escape');
     for (const largeur of [1500, 1024, 900, 800]) {
       await page.setViewportSize({ width: largeur, height: 800 });
       // Chaque onglet et le titre comparés à chaque bouton d'action : le conteneur des onglets peut se réduire à rien

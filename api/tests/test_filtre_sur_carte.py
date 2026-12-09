@@ -6,7 +6,7 @@ from typing import Any
 
 from conftest import Plateforme
 from sqlalchemy import text
-from test_heuresupp import MOIS, PERIODE, Jeu, entetes, jeu  # noqa: F401
+from test_heuresupp import MOIS, PERIODE, Jeu, entetes, jeu  # noqa: F401  # pyright: ignore[reportUnusedImport]
 
 from staport.domains.chantier.carte_filtre import chantier_sur_carte_correspond
 

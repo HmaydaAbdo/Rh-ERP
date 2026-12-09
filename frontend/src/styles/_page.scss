@@ -90,6 +90,12 @@
     }
   }
 
+  // Un filtre court (« Carte » : sur la carte / hors carte ; un CIN) : moins large que les listes
+  > .app-toolbar__compact,
+  > input.app-toolbar__compact {
+    flex: 0 1 7rem;
+  }
+
   .app-toolbar__clear {
     margin-inline-start: auto;
   }

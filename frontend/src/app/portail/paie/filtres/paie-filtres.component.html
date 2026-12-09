@@ -73,7 +73,7 @@
           [attr.title]="periode() ? 'Chantiers qui ont de la paie en ' + libelle() : null"
         ></app-lazy-select>
       }
-      <stp-select [formField]="formulaire.surCarte" [options]="optionsSurCarte" ariaLabel="Chantier sur la carte" placeholder="Carte"></stp-select>
+      <stp-select class="app-toolbar__compact" [formField]="formulaire.surCarte" [options]="optionsSurCarte" ariaLabel="Chantier sur la carte" placeholder="Carte"></stp-select>
     }
     @if (peutChoisirEquipes()) {
       @for (source of sourcesEquipes(); track source) {

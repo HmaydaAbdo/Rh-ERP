@@ -47,12 +47,12 @@ const CONFIG: CollectionShellConfig = {
       <form collection-filters class="app-toolbar" aria-label="Filtres des heures supplémentaires" (submit)="$event.preventDefault()">
         <stp-month-input ariaLabel="Période des heures supplémentaires" [value]="mois()" (valueChange)="choisirMois($event)" />
         <input class="stp-input" type="search" placeholder="Nom &amp; prénom" aria-label="Nom et prénom" autocomplete="off" [value]="nomPrenom()" (input)="saisirTexte('nom', $event)" />
-        <input class="stp-input" type="search" placeholder="CIN" aria-label="CIN" autocomplete="off" spellcheck="false" [value]="cin()" (input)="saisirTexte('cin', $event)" />
+        <input class="stp-input app-toolbar__compact" type="search" placeholder="CIN" aria-label="CIN" autocomplete="off" spellcheck="false" [value]="cin()" (input)="saisirTexte('cin', $event)" />
         @if (peutLireChantier()) { <app-lazy-select ariaLabel="Chantiers" [source]="chantiers" [multiple]="true" [bulkFilterActions]="true" optionLabel="code" placeholder="Chantiers" summaryLabel="{0} chantiers" [value]="chantierIds()" (valueChange)="choisirIds('chantierIds', $event)" /> }
-        @if (peutLireChantier()) { <stp-select ariaLabel="Chantier sur la carte" placeholder="Carte" [options]="optionsSurCarte" [value]="surCarte()" (valueChange)="choisirSurCarte($event)" /> }
+        @if (peutLireChantier()) { <stp-select class="app-toolbar__compact" ariaLabel="Chantier sur la carte" placeholder="Carte" [options]="optionsSurCarte" [value]="surCarte()" (valueChange)="choisirSurCarte($event)" /> }
         @if (peutLireEquipe()) { <app-lazy-select ariaLabel="Équipes" [source]="equipes" [multiple]="true" [bulkFilterActions]="true" optionLabel="libelle" placeholder="Équipes" summaryLabel="{0} équipes" [value]="equipeIds()" (valueChange)="choisirIds('equipeIds', $event)" /> }
         @if (peutLireFonction()) { <app-lazy-select ariaLabel="Fonctions" [source]="fonctions" [multiple]="true" [bulkFilterActions]="true" optionLabel="libelle" placeholder="Fonctions" summaryLabel="{0} fonctions" [value]="fonctionIds()" (valueChange)="choisirIds('fonctionIds', $event)" /> }
-        <button stp-button variant="text" icon="x" class="app-toolbar__clear" type="button" aria-label="Effacer les filtres" [disabled]="!aDesFiltres()" (click)="effacerFiltres()">Effacer</button>
+        <button stp-button variant="text" icon="x" iconOnly class="app-toolbar__clear" type="button" aria-label="Effacer les filtres" title="Effacer les filtres" [disabled]="!aDesFiltres()" (click)="effacerFiltres()"></button>
       </form>
     </app-collection-shell>
     <stp-dialog header="Exporter les heures supplémentaires" width="34rem" [(open)]="exportOuvert">
