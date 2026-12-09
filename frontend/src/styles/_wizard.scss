@@ -479,6 +479,19 @@
   }
 
   // ---- Départs confirmés ----
+  &__lot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-block: var(--space-md) var(--space-sm);
+
+    .app-wizard__consigne {
+      flex: 1 1 24rem;
+      margin: 0;
+    }
+  }
+
   &__departs {
     display: flex;
     flex-direction: column;

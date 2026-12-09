@@ -37,27 +37,38 @@
                 @if (analyse.departs.length === 0) {
                   <p class="app-wizard__consigne">Aucun départ ce mois-ci : tous les employés en poste sont dans le fichier, sans sortant.</p>
                 }
-                @if (store.abandons().length > 0) {
-                  <p class="app-wizard__consigne">
-                    <strong>{{ store.abandons().length }} abandon(s) enregistré(s) automatiquement</strong> : employés payés le mois précédent et absents du fichier, ou marqués « sortie ». Rien à confirmer.
-                  </p>
-                  <ul class="app-wizard__departs">
-                    @for (depart of store.abandons(); track depart.employeId) {
-                      <li><span><strong>{{ depart.nomPrenom }}</strong> <small>CIN {{ depart.cin }} · Abandon</small></span></li>
-                    }
-                  </ul>
+                @if (!store.peutSortir()) {
+                  <stp-message severity="warn" text="Vous ne pouvez pas enregistrer de départ : la paie s’importe sans ces départs, qu’un utilisateur habilité saisira." />
                 }
                 @if (store.departsStc().length > 0) {
-                  <p class="app-wizard__consigne">Ces employés sont en STC dans le fichier. Décochez ceux qui restent.</p>
-                  @if (!store.peutSortir()) {
-                    <stp-message severity="warn" text="Vous ne pouvez pas enregistrer de STC : la paie s’importe sans ces départs, qu’un utilisateur habilité saisira." />
-                  }
+                  <div class="app-wizard__lot">
+                    <p class="app-wizard__consigne"><strong>STC</strong> ({{ store.departsStc().length }}) : « stc » dans le fichier. Confirmez ceux qui quittent, décochez ceux qui restent.</p>
+                    <button stp-button type="button" variant="secondary" [disabled]="!store.peutSortir()" (click)="store.confirmerLot('STC', true)">Tout confirmer</button>
+                    <button stp-button type="button" variant="secondary" [disabled]="!store.peutSortir()" (click)="store.confirmerLot('STC', false)">Tout décocher</button>
+                  </div>
                   <ul class="app-wizard__departs">
                     @for (depart of store.departsStc(); track depart.employeId) {
                       <li [class.app-wizard__depart--decoche]="!store.departs()[depart.employeId]?.coche">
                         <label class="app-wizard__case">
                           <input type="checkbox" [checked]="store.departs()[depart.employeId]?.coche" [disabled]="!store.peutSortir()" (change)="store.saisirDepart(depart.employeId, { coche: coche($event) })" />
                           <span><strong>{{ depart.nomPrenom }}</strong> <small>CIN {{ depart.cin }} · STC</small></span>
+                        </label>
+                      </li>
+                    }
+                  </ul>
+                }
+                @if (store.abandons().length > 0) {
+                  <div class="app-wizard__lot">
+                    <p class="app-wizard__consigne"><strong>Abandons</strong> ({{ store.abandons().length }}) : « sortie » dans le fichier, ou payés le mois précédent et absents du fichier. Confirmez ceux qui ont abandonné leur poste.</p>
+                    <button stp-button type="button" variant="secondary" [disabled]="!store.peutSortir()" (click)="store.confirmerLot('Abandon', true)">Tout confirmer</button>
+                    <button stp-button type="button" variant="secondary" [disabled]="!store.peutSortir()" (click)="store.confirmerLot('Abandon', false)">Tout décocher</button>
+                  </div>
+                  <ul class="app-wizard__departs">
+                    @for (depart of store.abandons(); track depart.employeId) {
+                      <li [class.app-wizard__depart--decoche]="!store.departs()[depart.employeId]?.coche">
+                        <label class="app-wizard__case">
+                          <input type="checkbox" [checked]="store.departs()[depart.employeId]?.coche" [disabled]="!store.peutSortir()" (change)="store.saisirDepart(depart.employeId, { coche: coche($event) })" />
+                          <span><strong>{{ depart.nomPrenom }}</strong> <small>CIN {{ depart.cin }} · Abandon</small></span>
                         </label>
                       </li>
                     }
@@ -107,7 +118,7 @@
                 <dl class="app-wizard__bilan">
                   <div><dt>Mois</dt><dd>{{ store.libellePeriode(store.mois()) }}</dd></div>
                   <div><dt>Bulletins à créer</dt><dd>{{ analyse.totalLignes }}</dd></div>
-                  <div><dt>Départs enregistrés</dt><dd>{{ store.departsConfirmes().length + store.abandons().length }}</dd></div>
+                  <div><dt>Départs confirmés</dt><dd>{{ store.departsConfirmes().length }}</dd></div>
                   <div><dt>Retours</dt><dd>{{ analyse.retours.length }}</dd></div>
                 </dl>
                 <p class="app-wizard__legende">Tout est enregistré d'un coup : bulletins, départs et retours (réembauches).</p>

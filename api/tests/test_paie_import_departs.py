@@ -253,16 +253,15 @@ def test_import_enregistre_les_departs_confirmes_et_repasse_les_retours_actifs(
     assert journal["perimetre"]["retours"] == 1
 
 
-def test_import_sans_stc_confirme_laisse_le_stc_actif_mais_enregistre_l_abandon_d_office(
+def test_import_sans_depart_confirme_laisse_les_employes_actifs(
     plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
 ) -> None:
     reponse = _importer(plateforme, _entetes(connecter), jeu, _classeur(jeu), [])
 
     assert reponse.status_code == 200, reponse.text
-    assert reponse.json()["departs"] == 1
-    assert _statut(plateforme, jeu.stc)[0] == "ACTIF"  # le STC se confirme dans l'assistant
-    assert _statut(plateforme, jeu.absent)[0] == "INACTIF"  # l'abandon, jamais demandé au responsable paie
-    assert _motif_sortie(plateforme, jeu.absent, jeu.periode_numerique) == "Abandon"
+    assert reponse.json()["departs"] == 0
+    assert _statut(plateforme, jeu.stc)[0] == "ACTIF"
+    assert _statut(plateforme, jeu.absent)[0] == "ACTIF"  # l'abandon se confirme aussi : rien n'est enregistré d'office
     assert _bulletins(plateforme, jeu) == 3
 
 
@@ -409,7 +408,7 @@ def _motif_sortie(plateforme: Plateforme, employe: int, periode: int) -> str | N
         ).scalar_one_or_none()
 
 
-def test_un_absent_paye_le_mois_precedent_est_propose_et_enregistre_en_abandon_sans_saisie(
+def test_un_absent_paye_le_mois_precedent_confirme_est_enregistre_en_abandon_sans_saisie_de_motif(
     plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
 ) -> None:
     departs = [{"employeId": jeu.stc, "motif": "STC"}, {"employeId": jeu.absent}]

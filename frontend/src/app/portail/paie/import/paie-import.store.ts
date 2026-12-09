@@ -250,16 +250,15 @@ export class PaieImportStore {
   readonly decisionsEquipeEnvoyees = computed(() =>
     Object.entries(this.decisionsEquipe()).map(([id, action]) => ({ employeId: Number(id), action }))
   );
-  /** Les abandons (« sortie » du fichier, absent payé le mois précédent) : enregistrés d'office par le serveur, sans demander. */
-  readonly abandons = computed(() => (this.analyse()?.departs ?? []).filter((d) => d.motif === 'Abandon'));
-  /** Les STC du fichier : seuls départs à confirmer (cochés d'office, à décocher si l'employé reste). */
+  /** Les départs d'un motif (« STC » ou « Abandon »), à confirmer un par un ou en lot. */
   readonly departsStc = computed(() => (this.analyse()?.departs ?? []).filter((d) => d.motif === 'STC'));
+  readonly abandons = computed(() => (this.analyse()?.departs ?? []).filter((d) => d.motif === 'Abandon'));
   readonly departsConfirmes = computed(() =>
-    this.departsStc()
+    (this.analyse()?.departs ?? [])
       .filter((d) => this.departs()[d.employeId]?.coche)
-      .map((d) => ({ employeId: d.employeId, motif: 'STC' }))
+      .map((d) => ({ employeId: d.employeId, motif: d.motif }))
   );
-  /** Rien à saisir : le motif vient du fichier. */
+  /** Rien à saisir : le motif vient du fichier, le responsable paie confirme seulement. */
   readonly departsValides = computed(() => true);
 
   readonly retoursConfirmes = computed(() =>
@@ -476,6 +475,22 @@ export class PaieImportStore {
 
   saisirDepart(employeId: number, saisie: Partial<DepartSaisi>): void {
     this.departs.update((departs) => ({ ...departs, [employeId]: { ...departs[employeId], ...saisie } }));
+  }
+
+  /** Confirme ou décoche en lot tous les départs d'un motif. */
+  confirmerLot(motif: string, coche: boolean): void {
+    if (!this.peutSortir()) {
+      return;
+    }
+    this.departs.update((departs) => {
+      const suite = { ...departs };
+      for (const d of this.analyse()?.departs ?? []) {
+        if (d.motif === motif) {
+          suite[d.employeId] = { ...suite[d.employeId], coche };
+        }
+      }
+      return suite;
+    });
   }
 
   suivant(): void {

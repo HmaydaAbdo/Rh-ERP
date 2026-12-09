@@ -153,18 +153,22 @@ describe('PaieImportStore', () => {
     expect(service.importer).toHaveBeenCalledWith(fichier, '2026-10', [{ employeId: 1, motif: 'STC' }], false, [], true, [{ employeId: 3, dateEmbauche: '2026-10-01' }]);
   });
 
-  it('enregistre les abandons d’office : seuls les STC du fichier se confirment', () => {
+  it('range les départs par motif et se confirme un par un ou en lot', () => {
     service.analyserImport.mockReturnValue(of(PRETE));
     store.ouvrir();
     store.analyser(fichier);
 
     expect(store.abandons().map((d) => d.employeId)).toEqual([2]); // OMAR, absent du fichier
     expect(store.departsStc().map((d) => d.employeId)).toEqual([1]); // ALI porte STC dans le fichier
-    expect(store.departsConfirmes()).toEqual([{ employeId: 1, motif: 'STC' }]);
-    expect(store.departsValides()).toBe(true);
+    expect(store.departsConfirmes()).toEqual([{ employeId: 1, motif: 'STC' }, { employeId: 2, motif: 'Abandon' }]);
 
-    store.saisirDepart(1, { coche: false });
-    expect(store.departsConfirmes()).toEqual([]);
+    store.confirmerLot('Abandon', false);
+    expect(store.departsConfirmes()).toEqual([{ employeId: 1, motif: 'STC' }]);
+    store.saisirDepart(2, { coche: true });
+    store.confirmerLot('STC', false);
+    expect(store.departsConfirmes()).toEqual([{ employeId: 2, motif: 'Abandon' }]);
+    store.confirmerLot('STC', true);
+    expect(store.departsConfirmes()).toHaveLength(2);
   });
 
   it('exige la confirmation du salaire zéro sans valider un salaire différent', () => {

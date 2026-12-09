@@ -26,7 +26,7 @@ from staport.domains.function.models import Fonction
 
 from .exceptions import ErreurImportPaie
 from .models import Paie
-from .observation import MOTIF_ABANDON, MOTIF_STC, MOTIFS_SORTIE, est_stc_ou_sortie, motif_de_observation
+from .observation import MOTIF_ABANDON, MOTIFS_SORTIE, est_stc_ou_sortie, motif_de_observation
 from .periode import afficher_periode, mois_precedent, mois_suivant
 from .schemas import (
     PaieImportAnalyse,
@@ -807,10 +807,8 @@ class ServiceImportPaie:
                 "La période demande confirmation : " + " ".join(c.message for c in analyse.controles_periode)
             )
         proposes = {depart.employe_id: depart for depart in analyse.departs}
-        # Les abandons (« sortie » du fichier, absent payé le mois précédent) s'enregistrent d'office : le responsable
-        # paie n'est pas sollicité. Seuls les STC du fichier se confirment (et se décochent) dans l'assistant.
-        motifs: dict[int, str] = {d.employe_id: d.motif for d in analyse.departs if d.motif == MOTIF_ABANDON}
-        stc_confirmes = 0
+        # Le responsable paie confirme chaque départ (STC ou Abandon), un par un ou en lot ; le motif vient du fichier.
+        motifs: dict[int, str] = {}
         for depart in departs_confirmes.departs:
             propose = proposes.get(depart.employe_id)
             if propose is None:
@@ -823,9 +821,8 @@ class ServiceImportPaie:
                     f"Le motif du départ de l'employé {depart.employe_id} est « STC » ou « Abandon »."
                 )
             motifs[depart.employe_id] = propose.motif  # le motif vient du fichier : il ne se choisit pas ici
-            stc_confirmes += propose.motif == MOTIF_STC
         dates_retour = self._dates_retour(analyse.retours, departs_confirmes, periode)
-        if stc_confirmes:
+        if motifs:
             autoriser_sortie(droits)
         if analyse.retours:
             autoriser_retour(droits, ())
