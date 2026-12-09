@@ -143,7 +143,6 @@ def test_l_analyse_signale_les_ecarts_les_inconnus_et_les_forfaits(
     assert (corps["pret"], corps["lignesZero"], corps["totalLignes"]) == (False, 1, 3)
     assert corps["erreurs"] == [
         "CIN ZZ0000 : aucune fiche employé ne correspond à ce CIN ; créez la fiche avant de relancer l'analyse.",
-        f"CIN {cins[2]} : le forfait est interdit car la paie du même mois est marquée STC/sortie.",
     ]
     par_cin = {ligne["cin"]: ligne for ligne in corps["lignes"]}
     assert par_cin[cins[0]]["identiteEcart"] is False  # nom différent : ignoré, seul le CIN compte

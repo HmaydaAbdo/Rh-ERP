@@ -222,7 +222,7 @@ def test_creation_refuse_les_saisies_incoherentes_avec_les_messages_du_contrat(
         ),
         (
             _creer(plateforme, entetes, jeu, 2, forfaitDh="10"),
-            "Le forfait est interdit car la paie est marquée STC/sortie.",
+            "Un forfait existe déjà pour cet employé sur un autre chantier pendant ce mois marqué STC/sortie.",
         ),
         (
             _creer(plateforme, entetes, jeu, 2, heuresSupplementaires="1"),
@@ -241,13 +241,26 @@ def test_creation_refuse_les_saisies_incoherentes_avec_les_messages_du_contrat(
     assert (decimale.status_code, decimale.json()["forfaitDh"]) == (200, 1.0)
 
 
-def test_un_bulletin_stc_donne_un_montant_porte_en_stc_sans_forfait(
+def test_un_bulletin_stc_porte_le_montant_en_stc_et_accepte_ensuite_un_forfait(
     plateforme: Plateforme, entetes: dict[str, str], jeu: Jeu
 ) -> None:
     corps = _creer(plateforme, entetes, jeu, 2, heuresSupplementaires="2").json()
 
     assert (corps["stcOuSortie"], corps["salaireHoraireDh"], corps["montantDh"]) == (True, 38.0, 76.0)
     assert (corps["stcDh"], corps["forfaitDh"], corps["netAPayerDh"]) == (76.0, None, 0.0)
+
+    # La paie se fait d'abord, les heures supplémentaires ensuite : le forfait d'un sorti est accepté (2026-12-09).
+    avec_forfait = plateforme.client.put(
+        f"/heures-supp/{corps['id']}",
+        headers=entetes,
+        json={"version": corps["version"], "heuresSupplementaires": "2", "forfaitDh": "25"},
+    )
+    assert avec_forfait.status_code == 200, avec_forfait.text
+    assert (avec_forfait.json()["stcDh"], avec_forfait.json()["forfaitDh"], avec_forfait.json()["netAPayerDh"]) == (
+        76.0,
+        25.0,
+        25.0,
+    )
 
 
 def test_modification_recalcule_avec_le_taux_enregistre_et_controle_la_version(
@@ -435,11 +448,11 @@ def test_modifier_le_bulletin_recalcule_les_lignes_liees(
         True,
         20.0,
         20.0,
-        None,
-        0.0,
+        30.0,
+        30.0,
     )
     assert sorti.status_code == 200, sorti.text
-    assert (retour["stcOuSortie"], retour["stcDh"], retour["netAPayerDh"]) == (False, 0.0, 20.0)
+    assert (retour["stcOuSortie"], retour["stcDh"], retour["netAPayerDh"]) == (False, 0.0, 50.0)
 
 
 def test_un_bulletin_lie_ne_peut_pas_etre_supprime(plateforme: Plateforme, entetes: dict[str, str], jeu: Jeu) -> None:

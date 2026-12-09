@@ -142,8 +142,6 @@ async def _charger(s: AsyncSession, d: _Dossier, periode: int, chantier_id: int)
 def _verifier_forfait(d: _Dossier) -> None:
     if d.employe is None or d.paie_id is None:
         return
-    if d.stc_ou_sortie:
-        d.erreurs.append("le forfait est interdit car la paie du même mois est marquée STC/sortie.")
     if d.forfait is None or d.forfait < 0 or d.forfait != d.forfait.to_integral_value():
         d.erreurs.append("le forfait doit être un montant en DH entier de dirhams, positif ou nul (sans décimales).")
 

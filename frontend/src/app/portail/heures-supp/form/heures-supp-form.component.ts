@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
-import { FormField, FormRoot, disabled, form, min, required } from '@angular/forms/signals';
+import { FormField, FormRoot, form, min, required } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
@@ -63,7 +63,6 @@ export class HeuresSuppFormComponent {
     required(chemin.chantierId, { message: 'Choisissez un chantier.' });
     min(chemin.heuresSupplementaires, 0, { message: 'Les heures ne peuvent pas être négatives.' });
     min(chemin.forfaitDh, 0, { message: 'Le forfait ne peut pas être négatif.' });
-    disabled(chemin.forfaitDh, () => this.ligne()?.stcOuSortie ?? false);
   });
 
   private readonly service = inject(HeuresSuppService);

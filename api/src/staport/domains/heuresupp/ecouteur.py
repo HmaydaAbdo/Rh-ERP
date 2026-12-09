@@ -1,7 +1,7 @@
 """Les lignes suivent leur bulletin, dans la transaction de la paie.
 
 Appelé par `paie.service` et par l'import de paie : une modification du marqueur STC/sortie recalcule STC et net (le
-forfait, interdit en STC/sortie, est annulé), un changement de fonction du bulletin est repris ; la suppression d'un
+forfait, permis en STC/sortie, est conservé), un changement de fonction du bulletin est repris ; la suppression d'un
 bulletin lié est refusée. Ce module n'importe rien de `paie.service`.
 """
 
@@ -21,8 +21,6 @@ async def paie_modifiee(s: AsyncSession, paie_id: int, observation: str | None, 
         if ligne.est_stc_ou_sortie == stc:
             continue
         ligne.est_stc_ou_sortie = stc
-        if stc:
-            ligne.forfait = None
         ligne.stc_dh = calcul.stc_dh(ligne.montant, stc)
         ligne.net_a_payer = calcul.net_a_payer(ligne.montant, ligne.stc_dh, ligne.forfait)
     await s.flush()

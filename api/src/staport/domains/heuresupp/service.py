@@ -36,7 +36,7 @@ DEFINITIONS = Definitions(
     heures="Somme des P/H du mois, en heures décimales.",
     montant_dh="Somme de S/H × P/H, chaque ligne arrondie à l'entier de dirham (HALF_DOWN).",  # noqa: RUF001
     stc_dh="Somme du Montant pour les bulletins du même mois marqués exactement STC ou sortie.",
-    forfait_dh="Somme des forfaits saisis séparément des heures ; interdit pour un employé STC/sortie.",
+    forfait_dh="Somme des forfaits saisis séparément des heures, y compris pour un employé STC/sortie.",
     net_a_payer_dh="Somme de Montant − STC (DH) + Forfait.",  # noqa: RUF001
 )
 
@@ -189,8 +189,6 @@ class ServiceHeuresSupp:
             if await repository.existe(s, r.employee_id, r.periode, r.chantier_id):
                 raise HeuresSuppInvalide(MESSAGE_DOUBLON)
             stc = est_stc_ou_sortie(bulletin.observation)
-            if stc and r.forfait_dh is not None:
-                raise HeuresSuppInvalide("Le forfait est interdit car la paie est marquée STC/sortie.")
             if stc and await repository.forfait_sur_autre_chantier(s, r.employee_id, r.periode, r.chantier_id):
                 raise HeuresSuppInvalide(
                     "Un forfait existe déjà pour cet employé sur un autre chantier pendant ce mois marqué STC/sortie."
@@ -240,8 +238,6 @@ class ServiceHeuresSupp:
                 raise HeuresSuppInvalide("Cette ligne a été modifiée entre-temps. Actualisez-la avant de réessayer.")
             if r.heures_supplementaires is None and r.forfait_dh is None:
                 raise HeuresSuppInvalide("Saisissez des heures supplémentaires ou un forfait.")
-            if ligne.est_stc_ou_sortie and r.forfait_dh is not None:
-                raise HeuresSuppInvalide("Le forfait est interdit car la paie du mois est marquée STC/sortie.")
             taux = ligne.salaire_horaire
             if r.heures_supplementaires is not None and taux is None:
                 raise HeuresSuppInvalide("Aucun taux horaire n'est enregistré pour cette ligne.")
