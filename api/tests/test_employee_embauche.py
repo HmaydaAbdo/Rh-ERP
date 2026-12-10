@@ -857,3 +857,20 @@ def test_un_fichier_sans_colonnes_de_salaire_s_importe_et_garde_les_salaires(
     assert (reponse.json()["crees"], reponse.json()["misAJour"]) == (1, 1)
     assert _fiches(plateforme, corps["cin"])[0][1] == corps["salaire"]
     assert _fiches(plateforme, f"SS{marque}")[0][1] is None
+
+
+def test_modifier_la_fiche_ne_change_pas_le_statut(plateforme: Plateforme, connecter: Any) -> None:
+    """Non-régression : l'ancien formulaire « Modifier » pouvait passer un employé INACTIF sans sortie (KAN-346)."""
+    entetes, fonction, chantier, marque = _jeu(plateforme, connecter)
+    cree = plateforme.client.post("/employees", headers=entetes, json=_corps(fonction, chantier, marque)).json()
+
+    refus = plateforme.client.put(
+        f"/employees/{cree['id']}", headers=entetes, json={"version": cree["version"], "statut": "INACTIF"}
+    )
+    identique = plateforme.client.put(
+        f"/employees/{cree['id']}", headers=entetes, json={"version": cree["version"], "statut": cree["statut"]}
+    )
+
+    assert refus.status_code == 400, refus.text
+    assert identique.status_code == 200, identique.text
+    assert _fiches(plateforme, f"CY{marque}")[0][3] == cree["statut"]

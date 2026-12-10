@@ -55,7 +55,7 @@ def test_la_base_construit_le_schema_et_les_donnees_de_reference(creer_base: Cal
     moteur = create_engine(url)
     with moteur.connect() as c:
         version = c.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert version == "0023_observation_stc_abandon"
+        assert version == "0024_correctifs_audit_sorties"
         retiree = text("SELECT count(*) FROM pg_constraint WHERE conname = 'ck_heures_supp_forfait_stc'")
         assert c.execute(retiree).scalar_one() == 0
         tables = set(c.execute(text("SELECT tablename FROM pg_tables WHERE schemaname='public'")).scalars())
@@ -119,7 +119,7 @@ def test_deploiement_sur_base_neuve_et_relance_sont_idempotents(
     with moteur.connect() as connexion:
         assert (
             connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0023_observation_stc_abandon"
+            == "0024_correctifs_audit_sorties"
         )
         assert connexion.execute(text("SELECT count(*) FROM role")).scalar_one() > 0
         assert connexion.execute(
@@ -203,7 +203,7 @@ def test_une_base_de_production_restauree_monte_a_la_derniere_revision_et_perd_l
     with moteur.connect() as connexion:
         assert (
             connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0023_observation_stc_abandon"
+            == "0024_correctifs_audit_sorties"
         )
         assert connexion.execute(text("SELECT to_regclass('public.flyway_schema_history')")).scalar_one() is None
         # Les rôles existants sont conservés ; seul CHARGE_RH (révision 0010) s'ajoute.
@@ -847,4 +847,105 @@ def test_la_revision_0022_ramene_tous_les_motifs_de_sortie_a_stc_ou_abandon(
     with moteur.connect() as c:
         motifs = [r[0] for r in c.execute(text("SELECT motif FROM employe_sortie ORDER BY employee_id")).all()]
     assert motifs == ["STC", "STC", "Abandon", "Abandon", "Abandon", "Abandon", "Abandon", "Abandon"]
+    moteur.dispose()
+
+
+def test_la_revision_0024_corrige_la_note_ter_la_sortie_manquante_et_les_dates_de_retour(
+    creer_base: Callable[[str], str],
+) -> None:
+    url = creer_base("correctifs_audit_sorties")
+    command.upgrade(_config(url), "0023_observation_stc_abandon")
+    moteur = create_engine(url)
+    with moteur.begin() as c:
+        fonction = c.execute(text("INSERT INTO fonction (libelle) VALUES ('MACON') RETURNING id")).scalar_one()
+        chantier = c.execute(text("INSERT INTO chantier (code) VALUES ('C001') RETURNING id")).scalar_one()
+
+        def employe(identifiant: int, cin: str, embauche: str, statut: str) -> None:
+            c.execute(
+                text(
+                    "INSERT INTO employe (id, nom_prenom, cin, date_naissance, date_embauche, fonction_id, "
+                    "chantier_id, statut) OVERRIDING SYSTEM VALUE VALUES (:i, :cin, :cin, '1990-01-01', :d, :f, "
+                    "CASE WHEN :s = 'ACTIF' THEN :c END, :s)"
+                ),
+                {"i": identifiant, "cin": cin, "d": embauche, "f": fonction, "c": chantier, "s": statut},
+            )
+
+        def bulletin(identifiant: int, periode: int, observation: str | None) -> int:
+            return c.execute(
+                text(
+                    "INSERT INTO paie (employee_id, periode, fonction_id, chantier_id, nombre_jours_travailles, "
+                    "salaire_mensuel, salaire_total, observation) "
+                    "VALUES (:e, :p, :f, :c, 3, 5500, 635, :o) RETURNING id"
+                ),
+                {"e": identifiant, "p": periode, "f": fonction, "c": chantier, "o": observation},
+            ).scalar_one()
+
+        # 6959 : en poste, bulletin de novembre noté « TER ». 6971 : inactif sans sortie, heures sup à 126 DH.
+        employe(6959, "TER0001", "2026-11-20", "ACTIF")
+        bulletin(6959, 202611, "TER")
+        employe(6971, "SANS001", "2026-11-27", "INACTIF")
+        paie_6971 = bulletin(6971, 202611, None)
+        c.execute(
+            text(
+                "INSERT INTO heures_supp (employee_id, paie_id, fonction_id, chantier_id, periode, salaire_reference, "
+                "type_salaire_reference, s_h, p_h, montant, est_stc_ou_sortie, stc_dh, net_a_payer) "
+                "VALUES (6971, :p, :f, :c, 202611, 5500, 'MENSUEL', 21, 6, 126, false, 0, 126)"
+            ),
+            {"p": paie_6971, "f": fonction, "c": chantier},
+        )
+        # 800 : sorti en STC (2026-10), revenu le 2026-11-01, ressorti en Abandon (2026-11) ; la fiche date d'avant.
+        employe(800, "DEUX001", "2026-05-05", "INACTIF")
+        # 801 : même chose mais la fiche porte déjà la date du dernier retour. 802 : un seul départ, rien à dater.
+        employe(801, "DEUX002", "2026-11-01", "INACTIF")
+        employe(802, "UNSEUL1", "2026-05-05", "INACTIF")
+        for identifiant, premiere, reprise in ((800, 202610, "2026-11-01"), (801, 202610, "2026-11-01")):
+            c.execute(
+                text(
+                    "INSERT INTO employe_sortie (employee_id, periode, motif, date_embauche) VALUES "
+                    "(:e, :p, 'STC', '2026-05-05'), (:e, 202611, 'Abandon', :r)"
+                ),
+                {"e": identifiant, "p": premiere, "r": reprise},
+            )
+        c.execute(
+            text(
+                "INSERT INTO employe_sortie (employee_id, periode, motif, date_embauche) VALUES (802, 202610, 'STC', "
+                "'2026-05-05')"
+            )
+        )
+
+    command.upgrade(_config(url), "head")
+
+    with moteur.connect() as c:
+        assert c.execute(text("SELECT observation FROM paie WHERE employee_id = 6959")).scalar_one() is None
+        sortie = c.execute(
+            text("SELECT periode, motif, chantier_id FROM employe_sortie WHERE employee_id = 6971")
+        ).one()
+        assert (sortie.periode, sortie.motif) == (202611, "STC")
+        assert c.execute(text("SELECT observation FROM paie WHERE employee_id = 6971")).scalar_one() == "STC"
+        heures = c.execute(
+            text("SELECT est_stc_ou_sortie, stc_dh, net_a_payer FROM heures_supp WHERE employee_id = 6971")
+        ).one()
+        assert (heures.est_stc_ou_sortie, heures.stc_dh, heures.net_a_payer) == (True, 126, 0)
+        dates = dict(c.execute(text("SELECT id, date_embauche FROM employe WHERE id IN (800, 801, 802)")).all())
+        assert dates == {800: date(2026, 11, 1), 801: date(2026, 11, 1), 802: date(2026, 5, 5)}
+        # Rien d'autre ne bouge, et chaque changement est audité.
+        assert c.execute(text("SELECT count(*) FROM employe_sortie")).scalar_one() == 6
+        assert c.execute(text("SELECT count(*) FROM employe_aud WHERE revtype = 1")).scalar_one() == 1
+        assert c.execute(text("SELECT count(*) FROM paie_aud WHERE revtype = 1")).scalar_one() == 2
+        assert c.execute(text("SELECT count(*) FROM employe_sortie_aud WHERE revtype = 0")).scalar_one() == 1
+        assert c.execute(text("SELECT count(*) FROM heures_supp_aud WHERE revtype = 1")).scalar_one() == 1
+        journal = dict(
+            c.execute(
+                text(
+                    "SELECT action, nombre_elements FROM audit_journal "
+                    "WHERE perimetre ->> 'migration' = '0024_correctifs_audit_sorties'"
+                )
+            ).all()
+        )
+        assert journal == {
+            "PAIE_MODIFICATION": 2,
+            "EMPLOYE_SORTIE": 1,
+            "HEURES_SUP_MODIFICATION": 1,
+            "EMPLOYE_MODIFICATION": 1,
+        }
     moteur.dispose()

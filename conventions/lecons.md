@@ -287,3 +287,12 @@ offerts au modèle avant d'accuser le modèle.
   (SQL, export, rapport). **Règle** : un seul fichier porte le vocabulaire (`paie/observation.py`), un seul point
   propage une sortie (`employee/propagation.py`), et tout nouveau chemin qui crée, corrige ou annule une sortie l'appelle.
   Prouver la cohérence par un test qui modifie le bulletin après coup, pas seulement par l'écran de l'import.
+
+- **Un audit se vérifie avant d'être annoncé, et un statut ne se change qu'à un endroit** (KAN-346, 2026-12-10). Mon
+  premier audit de la prod annonçait 9 employés « payés après leur sortie » : la requête comptait les bulletins après la
+  **première** sortie de chaque employé, alors que ce sont des cycles sortie → retour → sortie légitimes. **Règle** :
+  compter les bulletins après la **dernière** sortie seulement, et relire un résultat surprenant avant de l'annoncer. Le
+  vrai défaut était ailleurs : la date de la fiche restée sur le premier cycle, et un employé INACTIF sans sortie, produits
+  vraisemblablement par l'ancien formulaire « Modifier » qui changeait le statut (non vérifié). `modifier()` refuse
+  désormais tout changement de statut (test `test_modifier_la_fiche_ne_change_pas_le_statut`) ; la migration 0024 corrige
+  les données existantes.
