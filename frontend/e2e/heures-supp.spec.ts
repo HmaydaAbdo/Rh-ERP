@@ -88,11 +88,14 @@ test('les vues Cartes et Analytique affichent les heures supplémentaires et sui
   await page.goto('/heures-supp/cartes?periode=2026-10&cin=AB123');
   await expect(page.getByText('Aucune donnée n’est disponible pour votre compte.')).toHaveCount(0);
   await expect(page.getByText('C4', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Exporter' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Exporter', exact: true })).toBeVisible();
 
   await page.goto('/heures-supp/analytique?periode=2026-10&cin=AB123');
   await expect(page.getByRole('heading', { name: 'Analyse des heures supplémentaires' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Exporter' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Exporter', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Répartition par chantier' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Exporter en Excel' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Exporter en PDF' })).toBeEnabled();
   await expect(page.getByRole('button', { name: /Importer/ }).first()).toBeVisible();
   await expect(page.getByText(/130 DH/).first()).toBeVisible();
   expect(api.bodies['POST /heures-supp/analytique']?.at(-1)).toMatchObject({ periode: '2026-10', cin: 'AB123' });

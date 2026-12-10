@@ -296,3 +296,4 @@ offerts au modèle avant d'accuser le modèle.
   vraisemblablement par l'ancien formulaire « Modifier » qui changeait le statut (non vérifié). `modifier()` refuse
   désormais tout changement de statut (test `test_modifier_la_fiche_ne_change_pas_le_statut`) ; la migration 0024 corrige
   les données existantes.
+- **Un bouton ajouté peut rendre ambigu un sélecteur E2E existant (KAN-348).** Les boutons « Exporter en Excel » / « Exporter en PDF » de l'analytique des heures sup ont fait échouer `getByRole('button', { name: 'Exporter' })` (3 résultats). Avant d'ajouter un bouton dont le libellé contient celui d'un autre, chercher les sélecteurs de `frontend/e2e` et lancer le spec concerné en local (`ARCGIS_API_KEY=… npx playwright test e2e/<spec>`), pas seulement les tests unitaires.
