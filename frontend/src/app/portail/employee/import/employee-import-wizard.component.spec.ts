@@ -176,4 +176,33 @@ describe('EmployeeImportWizardComponent', () => {
     expect(racine().textContent).toContain('1 sortie(s) enregistrée(s)');
     expect(importe).toHaveBeenCalledTimes(1);
   });
+
+  it('termine sans bouton grisé quand le fichier des statuts est déjà enregistré', () => {
+    ouvrir(SORTIE);
+    service.analyserStatuts.mockReturnValue(of({ ...STATUTS, sorties: [], corrections: [], dejaAJour: 34, lignesIgnorees: [] }));
+    composant().suivant();
+    deposer();
+
+    expect(composant().aEnregistrer()).toBe(0);
+    expect(racine().textContent).toContain('Tout est déjà à jour');
+    const terminer = [...racine().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Terminer');
+    expect(terminer).toBeDefined();
+    expect(terminer?.disabled).toBe(false);
+    terminer?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.visible()).toBe(false);
+    expect(service.importerStatuts).not.toHaveBeenCalled();
+  });
+
+  it('dit de cocher une sortie quand toutes sont décochées, et permet de terminer', () => {
+    ouvrir(SORTIE);
+    composant().suivant();
+    deposer();
+    composant().confirmerLot([...STATUTS.sorties, ...STATUTS.corrections], false);
+    fixture.detectChanges();
+
+    expect(racine().textContent).toContain('Aucune sortie cochée');
+    expect([...racine().querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Terminer')).toBe(true);
+  });
 });

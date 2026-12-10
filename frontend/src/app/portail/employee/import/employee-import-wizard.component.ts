@@ -125,6 +125,28 @@ export class EmployeeImportWizardComponent {
     return a ? a.nouveaux.length + a.retours.length + a.misesAJour.length : 0;
   });
 
+  /**
+   * Pourquoi la vérification n'a rien à enregistrer. Un fichier déjà enregistré (tout « déjà à jour ») n'est pas une
+   * erreur : l'assistant se termine au lieu de laisser un bouton grisé sans issue.
+   */
+  protected readonly rienAEnregistrer = computed<string>(() => {
+    if (this.type() === 'statuts') {
+      const a = this.analyseStatuts();
+      if (a && a.sorties.length + a.corrections.length > 0) {
+        return 'Aucune sortie cochée : cochez celles à enregistrer, ou terminez sans rien changer.';
+      }
+      if (a && a.dejaAJour > 0) {
+        return 'Tout est déjà à jour : ces statuts sont déjà enregistrés, il n’y a rien à confirmer.';
+      }
+      return 'Aucune sortie à enregistrer : voyez les lignes non traitées, corrigez le fichier et choisissez-le de nouveau.';
+    }
+    const a = this.analyse();
+    if (a && a.inchanges > 0 && a.lignesIgnorees.length === 0) {
+      return 'Tout est déjà à jour : ce fichier est déjà enregistré, il n’y a rien à importer.';
+    }
+    return 'Rien à enregistrer : corrigez les lignes ignorées dans le fichier et choisissez-le de nouveau.';
+  });
+
   constructor() {
     effect(() => {
       if (this.visible()) {

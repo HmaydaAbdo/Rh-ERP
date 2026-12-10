@@ -233,9 +233,11 @@
           }
           @case ('verification') {
             @if (aEnregistrer() === 0) {
-              <span class="app-wizard__indice">Rien à enregistrer : corrigez le fichier et choisissez-le de nouveau.</span>
+              <span class="app-wizard__indice" role="status">{{ rienAEnregistrer() }}</span>
+              <button stp-button icon="check" type="button" (click)="setVisible(false)">Terminer</button>
+            } @else {
+              <button stp-button icon="upload" type="button" (click)="importer()">{{ type() === 'statuts' ? 'Confirmer ' + aEnregistrer() + ' sortie(s)' : 'Confirmer et importer' }}</button>
             }
-            <button stp-button icon="upload" type="button" [disabled]="aEnregistrer() === 0" (click)="importer()">{{ type() === 'statuts' ? 'Confirmer ' + aEnregistrer() + ' sortie(s)' : 'Confirmer et importer' }}</button>
           }
         }
       </footer>
