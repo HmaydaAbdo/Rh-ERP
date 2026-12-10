@@ -222,8 +222,14 @@
           <div class="app-kpi"><span>Net à payer</span><strong>{{ formaterMontant(analyse.indicateurs.netAPayerDh) }} DH</strong></div>
         </section>
         <section class="app-panel" aria-labelledby="hs-repartition-titre">
-          <h4 id="hs-repartition-titre">Répartition par {{ libelleDimensionVue() }}</h4>
-          <stp-table label="Répartition des heures supplémentaires" [value]="groupesHeuresSupp()" [columns]="colonnesHeuresSupp()" [paginated]="false" [reorderable]="false" [rowActionsVisible]="false" emptyMessage="Aucune donnée sur ce périmètre."><ng-template stpCell let-l let-col="col">@switch (col.field) { @case ('heures') { {{ l.heures | number: '1.0-0' }} } @case ('montantDh') { {{ formaterMontant(l.montantDh) }} } @case ('stcDh') { {{ formaterMontant(l.stcDh) }} } @case ('forfaitDh') { {{ formaterMontant(l.forfaitDh) }} } @case ('netAPayerDh') { {{ formaterMontant(l.netAPayerDh) }} } @default { {{ l[col.field] }} } }</ng-template></stp-table>
+          <div class="app-panel__head">
+            <h4 id="hs-repartition-titre">{{ titreRepartitionHeuresSupp() }}</h4>
+            <div class="app-page__actions" role="group" [attr.aria-label]="'Exporter le tableau ' + titreRepartitionHeuresSupp()">
+              <button stp-button variant="secondary" icon="file-spreadsheet" type="button" [loading]="exportRepartition() === 'xlsx'" [disabled]="exportRepartition() !== null || groupesHeuresSupp().length === 0" (click)="exporterRepartitionHeuresSupp('xlsx')">Exporter en Excel</button>
+              <button stp-button variant="secondary" icon="file-text" type="button" [loading]="exportRepartition() === 'pdf'" [disabled]="exportRepartition() !== null || groupesHeuresSupp().length === 0" (click)="exporterRepartitionHeuresSupp('pdf')">Exporter en PDF</button>
+            </div>
+          </div>
+          <stp-table [label]="titreRepartitionHeuresSupp()" [value]="groupesHeuresSupp()" [columns]="colonnesHeuresSupp()" [paginated]="false" [reorderable]="false" [rowActionsVisible]="false" emptyMessage="Aucune donnée sur ce périmètre."><ng-template stpCell let-l let-col="col">@switch (col.field) { @case ('heures') { {{ l.heures | number: '1.0-0' }} } @case ('montantDh') { {{ formaterMontant(l.montantDh) }} } @case ('stcDh') { {{ formaterMontant(l.stcDh) }} } @case ('forfaitDh') { {{ formaterMontant(l.forfaitDh) }} } @case ('netAPayerDh') { {{ formaterMontant(l.netAPayerDh) }} } @default { {{ l[col.field] }} } }</ng-template></stp-table>
         </section>
       </section>
     } @else if (!chargement()) {

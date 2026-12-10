@@ -30,7 +30,9 @@ import { TableCellDirective, TableComponent } from '../../../shared/ui/table/tab
 import { formaterMontant, formaterVariation, libellePeriode } from '../../paie/paie-format';
 import { PaieService } from '../../paie/services/paie.service';
 import { HeuresSuppService } from '../../heures-supp/services/heures-supp.service';
-import { HeuresSuppAnalytique } from '../../heures-supp/models/heures-supp.model';
+import { HeuresSuppAnalytique, HeuresSuppRepartitionFormat, HeuresSuppSearchCriteria } from '../../heures-supp/models/heures-supp.model';
+import { NotificationService } from '../../../shared/ui/feedback/feedback.service';
+import { telechargerFichier } from '../../../shared/utils/telecharger-fichier';
 import {
   cleIds, DIMENSIONS, Dimension, etapeChoisie, LIBELLES_DIMENSIONS, lirePerimetre, Portee, porteeDe, porteeVide
 } from '../perimetre';
@@ -102,6 +104,10 @@ export class AnalytiquePerimetreComponent implements OnInit {
   private readonly employeeService = inject(EmployeeService);
   private readonly paieService = inject(PaieService);
   private readonly heuresSuppService = inject(HeuresSuppService);
+  private readonly notifications = inject(NotificationService);
+  /** Critères de la dernière analyse des heures supplémentaires chargée : l'export reprend exactement l'écran. */
+  private critereHeuresSupp: HeuresSuppSearchCriteria | null = null;
+  protected readonly exportRepartition = signal<HeuresSuppRepartitionFormat | null>(null);
   private readonly authService = inject(AuthService);
   private readonly theme = inject(ThemeService);
   private readonly chantiers = inject(ChantierReferenceService);
@@ -133,8 +139,10 @@ export class AnalytiquePerimetreComponent implements OnInit {
     { field: 'rattachement', header: 'Rattachement' },
     { field: 'bulletins', header: 'Bulletins', align: 'text-end' }
   ];
+  /** Le tableau suit la dimension réellement répartie (chantier à la racine), pas celle du module. */
+  protected readonly titreRepartitionHeuresSupp = computed(() => `Répartition par ${LIBELLES_DIMENSIONS[this.dimension()].toLocaleLowerCase('fr')}`);
   protected readonly colonnesHeuresSupp = computed<TableColumn[]>(() => [
-    { field: 'libelle', header: this.libelleDimensionVueMaj() },
+    { field: 'libelle', header: LIBELLES_DIMENSIONS[this.dimension()] },
     { field: 'effectif', header: 'Effectif', align: 'text-end' },
     { field: 'heures', header: 'Heures', align: 'text-end' },
     { field: 'montantDh', header: 'Montant (DH)', align: 'text-end' },
@@ -664,6 +672,18 @@ export class AnalytiquePerimetreComponent implements OnInit {
     this.mesureEvolutionEquipe.set(Array.isArray(value) ? value as MesureEvolution[] : []);
   }
 
+  /** Télécharge le tableau « Répartition par … » des heures supplémentaires, avec les filtres et la dimension affichés. */
+  protected exporterRepartitionHeuresSupp(format: HeuresSuppRepartitionFormat): void {
+    const criteres = this.critereHeuresSupp;
+    if (!criteres || this.exportRepartition() !== null) return;
+    const dimension = this.dimension();
+    this.exportRepartition.set(format);
+    this.heuresSuppService.exporterRepartition(criteres, dimension, format).pipe(finalize(() => this.exportRepartition.set(null))).subscribe({
+      next: (fichier) => telechargerFichier(fichier, `Repartition_par_${dimension.toLowerCase()}_${criteres.periode ?? 'tous-les-mois'}.${format}`),
+      error: () => this.notifications.add({ severity: 'error', summary: `Impossible de générer l’export ${format === 'xlsx' ? 'Excel' : 'PDF'}.` })
+    });
+  }
+
   protected choisirChantierEquipe(value: unknown): void {
     this.naviguer({ chantierIds: typeof value === 'number' ? String(value) : null });
   }
@@ -816,8 +836,9 @@ export class AnalytiquePerimetreComponent implements OnInit {
         const paie$ = this.voitPaie() && periode ? this.suivreSource<PaieAnalytique | null>(this.paieService.analyser(module.criterePaie(params, portee, periode)), 'Les indicateurs de paie n’ont pas pu être chargés.', null) : of(null);
         const fiches$ = this.voitEmployes() ? this.suivreSource<EmployeeAnalytique | null>(this.employeeService.analyser(module.critereEmployes(params, portee)), 'Les indicateurs des fiches Employé n’ont pas pu être chargés.', null) : of(null);
         const mouvements$ = this.voitDecomptesPaie() ? this.suivreSource(this.paieService.effectifs(module.criterePaie(params, portee, null)), 'Les mouvements mensuels n’ont pas pu être chargés.', [] as PaieEffectifMois[]) : of<PaieEffectifMois[]>([]);
-        const heuresSupp$ = this.voitHeuresSupp() && periode && module.critereHeuresSupp
-          ? this.suivreSource(this.heuresSuppService.analyser(module.critereHeuresSupp(params, portee, periode)), 'Les indicateurs Heures supplémentaires n’ont pas pu être chargés.', null)
+        this.critereHeuresSupp = this.voitHeuresSupp() && periode && module.critereHeuresSupp ? module.critereHeuresSupp(params, portee, periode) : null;
+        const heuresSupp$ = this.critereHeuresSupp
+          ? this.suivreSource(this.heuresSuppService.analyser(this.critereHeuresSupp), 'Les indicateurs Heures supplémentaires n’ont pas pu être chargés.', null)
           : of<HeuresSuppAnalytique | null>(null);
         return forkJoin([paie$, fiches$, mouvements$, heuresSupp$]).pipe(map(([paie, fiches, mouvements, heuresSupp]) => ({ portee, donnees: { ...vide, paie, fiches, mouvements, heuresSupp } })));
       })

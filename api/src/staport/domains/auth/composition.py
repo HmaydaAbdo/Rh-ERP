@@ -22,6 +22,7 @@ from staport.domains.equipe.service import ServiceEquipe
 from staport.domains.function.service import ServiceFonction
 from staport.domains.heuresupp import audit as _historique_heuresupp  # noqa: F401  # pyright: ignore[reportUnusedImport]
 from staport.domains.heuresupp.export_pdf import ServiceExportPdfHeuresSupp
+from staport.domains.heuresupp.export_repartition import ServiceExportRepartitionHeuresSupp
 from staport.domains.heuresupp.import_service import ServiceImportHeuresSupp
 from staport.domains.heuresupp.service import ServiceHeuresSupp
 from staport.domains.paie.export import ServiceExportPaie
@@ -50,6 +51,7 @@ class ContexteAuth:
     heures_supp: ServiceHeuresSupp
     import_heures_supp: ServiceImportHeuresSupp
     export_pdf_heures_supp: ServiceExportPdfHeuresSupp
+    export_repartition_heures_supp: ServiceExportRepartitionHeuresSupp
     fonctions: ServiceFonction
     equipes: ServiceEquipe
     chantiers: ServiceChantier
@@ -102,6 +104,7 @@ def creer_contexte(
     service_utilisateur = ServiceUtilisateur(hacheur, params, publication, service_auth)
     service_employee = ServiceEmployee(publication, service_utilisateur)
     service_accueil = ServiceAccueil(publication, service_utilisateur.charger)
+    service_heures_supp = ServiceHeuresSupp(publication)
     return ContexteAuth(
         auth=service_auth,
         utilisateurs=service_utilisateur,
@@ -114,9 +117,10 @@ def creer_contexte(
         origines_autorisees=origines(configuration.cors_allowed_origins),
         cookie_secure=configuration.cookie_secure,
         accueil=service_accueil,
-        heures_supp=ServiceHeuresSupp(publication),
+        heures_supp=service_heures_supp,
         import_heures_supp=ServiceImportHeuresSupp(publication),
         export_pdf_heures_supp=ServiceExportPdfHeuresSupp(),
+        export_repartition_heures_supp=ServiceExportRepartitionHeuresSupp(service_heures_supp),
         fonctions=service_fonction,
         equipes=service_equipe,
         chantiers=service_chantier,

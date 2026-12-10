@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { Page } from '../../../shared/models/page.model';
-import { HeuresSupp, HeuresSuppAnalytique, HeuresSuppImportAnalyse, HeuresSuppImportCorrections, HeuresSuppExportMode, HeuresSuppForfaitPrecedent, HeuresSuppImportForfait, HeuresSuppImportPrerequis, HeuresSuppImportResult, HeuresSuppSearchCriteria } from '../models/heures-supp.model';
+import { HeuresSupp, HeuresSuppAnalytique, HeuresSuppImportAnalyse, HeuresSuppImportCorrections, HeuresSuppExportMode, HeuresSuppForfaitPrecedent, HeuresSuppRepartitionDimension, HeuresSuppRepartitionFormat, HeuresSuppImportForfait, HeuresSuppImportPrerequis, HeuresSuppImportResult, HeuresSuppSearchCriteria } from '../models/heures-supp.model';
 
 @Injectable({ providedIn: 'root' })
 export class HeuresSuppService {
@@ -37,6 +37,11 @@ export class HeuresSuppService {
 
   analyser(criteria: HeuresSuppSearchCriteria): Observable<HeuresSuppAnalytique> {
     return this.http.post<HeuresSuppAnalytique>(`${this.baseUrl}/analytique`, criteria);
+  }
+
+  /** Le tableau « Répartition par … » de la vue Analytique, en Excel ou en PDF, pour les mêmes critères que `analyser`. */
+  exporterRepartition(criteria: HeuresSuppSearchCriteria, dimension: HeuresSuppRepartitionDimension, format: HeuresSuppRepartitionFormat): Observable<Blob> {
+    return this.http.post(`${this.baseUrl}/analytique/export/${format}`, { ...criteria, dimension }, { responseType: 'blob' });
   }
 
   periodes(): Observable<string[]> { return this.http.get<string[]>(`${this.baseUrl}/periodes`); }

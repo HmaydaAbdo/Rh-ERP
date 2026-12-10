@@ -15,6 +15,8 @@ from staport.platform.base_de_donnees import session_requete
 
 from .exceptions import InvalidHeuresSuppPeriode
 from .export_pdf import nom_fichier
+from .export_repartition import MEDIA_EXCEL
+from .export_repartition import nom_fichier as nom_fichier_repartition
 from .import_fichier import generer_modele
 from .repository import TRIS
 from .schemas import (
@@ -24,6 +26,7 @@ from .schemas import (
     HeuresSuppExportRequete,
     HeuresSuppModificationRequete,
     HeuresSuppRecherche,
+    HeuresSuppRepartitionExportRequete,
     HeuresSuppSuppressionGroupe,
     HeuresSuppSuppressionMois,
     HeureSuppReponse,
@@ -63,6 +66,30 @@ async def analyser(
     session: Session, contexte: Contexte, corps: HeuresSuppRecherche | None = None
 ) -> HeuresSuppAnalytique:
     return await contexte.heures_supp.analyser(session, corps)
+
+
+@heures_supp.post("/analytique/export/xlsx", dependencies=list(LECTURE))
+async def exporter_repartition_excel(
+    corps: HeuresSuppRepartitionExportRequete, session: Session, contexte: Contexte
+) -> StreamingResponse:
+    """Le tableau « Répartition par … » de la vue Analytique, en Excel, pour les filtres de l'écran."""
+    return StreamingResponse(
+        await contexte.export_repartition_heures_supp.excel(session, corps),
+        media_type=MEDIA_EXCEL,
+        headers={"Content-Disposition": f"attachment; filename={nom_fichier_repartition(corps, 'xlsx')}"},
+    )
+
+
+@heures_supp.post("/analytique/export/pdf", dependencies=list(LECTURE))
+async def exporter_repartition_pdf(
+    corps: HeuresSuppRepartitionExportRequete, session: Session, contexte: Contexte
+) -> Response:
+    """Le même tableau en PDF A4 paysage."""
+    return Response(
+        await contexte.export_repartition_heures_supp.pdf(session, corps),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename={nom_fichier_repartition(corps, 'pdf')}"},
+    )
 
 
 @heures_supp.put("/{identifiant}", dependencies=[Depends(exiger("HEURES_SUP_IMPORT")), Depends(exiger("PAIE_READ"))])

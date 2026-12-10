@@ -35,6 +35,19 @@ describe('HeuresSuppService', () => {
     request.flush(new Blob(['%PDF']));
   });
 
+  it('exporte le tableau Répartition par chantier de l’analytique en Excel et en PDF', () => {
+    service.exporterRepartition({ periode: '2026-10', equipeIds: [3] }, 'CHANTIER', 'xlsx').subscribe();
+    service.exporterRepartition({ periode: '2026-10' }, 'FONCTION', 'pdf').subscribe();
+    const excel = http.expectOne('heures-supp/analytique/export/xlsx');
+    const pdf = http.expectOne('heures-supp/analytique/export/pdf');
+    expect(excel.request.method).toBe('POST');
+    expect(excel.request.responseType).toBe('blob');
+    expect(excel.request.body).toEqual({ periode: '2026-10', equipeIds: [3], dimension: 'CHANTIER' });
+    expect(pdf.request.body).toEqual({ periode: '2026-10', dimension: 'FONCTION' });
+    excel.flush(new Blob(['xlsx']));
+    pdf.flush(new Blob(['%PDF']));
+  });
+
   it('charge les forfaits du dernier mois du chantier', () => {
     let recu: unknown;
     service.forfaitsPrecedents('2026-10', 4).subscribe((forfaits) => (recu = forfaits));

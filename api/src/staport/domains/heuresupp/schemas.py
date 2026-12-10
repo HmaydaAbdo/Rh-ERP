@@ -235,3 +235,15 @@ class HeuresSuppExportRequete(HeuresSuppRecherche):
 
     def criteres(self) -> HeuresSuppRecherche:
         return HeuresSuppRecherche.model_validate(self.model_dump(exclude={"tri", "mode"}))
+
+
+DimensionRepartition = Literal["CHANTIER", "EQUIPE", "FONCTION"]
+
+
+class HeuresSuppRepartitionExportRequete(HeuresSuppRecherche):
+    """Filtres de la vue Analytique et dimension du tableau « Répartition par … » affiché (chantier par défaut)."""
+
+    dimension: DimensionRepartition = "CHANTIER"
+
+    def criteres(self) -> HeuresSuppRecherche:
+        return HeuresSuppRecherche.model_validate(self.model_dump(exclude={"dimension"}))

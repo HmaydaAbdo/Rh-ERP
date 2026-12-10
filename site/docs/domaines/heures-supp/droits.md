@@ -15,6 +15,7 @@ sidebar_position: 3
 | `POST /heures-supp/suppression-groupe` | `HEURES_SUP_PURGE` et `PAIE_READ` |
 | `GET /heures-supp/import/prerequis` | `HEURES_SUP_IMPORT`, `PAIE_READ` et `CHANTIER_READ` |
 | `POST /heures-supp/export/pdf` | `HEURES_SUP_READ` **et** `PAIE_READ` |
+| `POST /heures-supp/analytique/export/xlsx`, `POST /heures-supp/analytique/export/pdf` | `HEURES_SUP_READ` **et** `PAIE_READ` (les mêmes que la vue Analytique qu'ils exportent) |
 | `GET /heures-supp/import/modele` | `HEURES_SUP_IMPORT` **et** `PAIE_READ` |
 | `POST /heures-supp/import/analyse`, `POST /heures-supp/import` | `HEURES_SUP_IMPORT`, `PAIE_READ` et `EMPLOYEE_READ` |
 | `POST /heures-supp/import/corrections` | `HEURES_SUP_IMPORT`, `PAIE_READ` et `FUNCTION_READ` ; puis `EMPLOYEE_CREATE` ou `EMPLOYEE_UPDATE` et l'écriture des groupes touchés |

@@ -521,6 +521,8 @@ LECTURES_PAR_POST = {
     ("POST", "/heures-supp/analytique"),
     ("POST", "/heures-supp/import/analyse"),
     ("POST", "/heures-supp/export/pdf"),
+    ("POST", "/heures-supp/analytique/export/xlsx"),
+    ("POST", "/heures-supp/analytique/export/pdf"),
     ("POST", "/paie/periodes/search"),
     ("POST", "/paie/chantiers/search"),
     ("POST", "/paie/analytique"),

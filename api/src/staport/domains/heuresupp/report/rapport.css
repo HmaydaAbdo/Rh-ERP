@@ -29,3 +29,12 @@ table.heures td.emargement { height: 26pt; }
 .vide { margin-top: 30pt; font-size: 11pt; }
 /* Nombre d'heures et S/H : en-tête et chiffres centrés. */
 table.heures th:nth-child(4), table.heures td:nth-child(4), table.heures th:nth-child(5), table.heures td:nth-child(5) { text-align: center; }
+/* Tableau « Répartition par … » de la vue Analytique : libellés à gauche, chiffres alignés à droite, ligne de total. */
+table.repartition { width: 802pt; table-layout: fixed; border-collapse: collapse; font-size: 10pt; }
+table.repartition thead { display: table-header-group; }
+table.repartition tr { page-break-inside: avoid; }
+table.repartition th, table.repartition td { padding: 4pt 3pt; border: 0.5pt solid #9a9a9a; overflow-wrap: break-word; }
+table.repartition th { background: #e6e6e6; font-weight: bold; text-align: left; vertical-align: bottom; }
+table.repartition td.num, table.repartition th.num { text-align: right; white-space: nowrap; width: 70pt; }
+table.repartition.avec-code th:first-child { width: 80pt; }
+table.repartition tr.total td { font-weight: bold; background: #f0f0f0; }

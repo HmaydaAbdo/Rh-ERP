@@ -121,6 +121,9 @@ export interface HeuresSuppImportForfait { cin: string; montantDh: number; }
 export interface HeuresSuppForfaitPrecedent { cin: string; nomPrenom: string; montantDh: number; periode: string; }
 /** Colonne d'émargement du PDF : signature seule (étroite) ou signature et empreinte (large). */
 export type HeuresSuppExportMode = 'signature' | 'signature_empreinte';
+/** Dimension du tableau « Répartition par … » de la vue Analytique exportée (mêmes valeurs que les étapes du périmètre). */
+export type HeuresSuppRepartitionDimension = 'CHANTIER' | 'EQUIPE' | 'FONCTION';
+export type HeuresSuppRepartitionFormat = 'xlsx' | 'pdf';
 export interface HeuresSuppCreationEmploye {
   numeroLigne: number;
   dateNaissance: string;
