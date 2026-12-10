@@ -406,8 +406,11 @@ jobs:
       - name: Build all images locally
         run: |
           set -euo pipefail
+          # Une image dérivée hérite des étiquettes de son image de base (ex. litellm :
+          # org.opencontainers.image.source=https://github.com/BerriAI/litellm). ghcr.io rattache alors le
+          # paquet à ce dépôt tiers et refuse le GITHUB_TOKEN (« denied ») : on impose la source Rh-ERP.
           build() {
-            docker build "$@"
+            docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$@"
             docker builder prune --force > /dev/null
             df -h / | tail -1
           }

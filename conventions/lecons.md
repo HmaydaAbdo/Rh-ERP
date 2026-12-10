@@ -297,3 +297,10 @@ offerts au modèle avant d'accuser le modèle.
   désormais tout changement de statut (test `test_modifier_la_fiche_ne_change_pas_le_statut`) ; la migration 0024 corrige
   les données existantes.
 - **Un bouton ajouté peut rendre ambigu un sélecteur E2E existant (KAN-348).** Les boutons « Exporter en Excel » / « Exporter en PDF » de l'analytique des heures sup ont fait échouer `getByRole('button', { name: 'Exporter' })` (3 résultats). Avant d'ajouter un bouton dont le libellé contient celui d'un autre, chercher les sélecteurs de `frontend/e2e` et lancer le spec concerné en local (`ARCGIS_API_KEY=… npx playwright test e2e/<spec>`), pas seulement les tests unitaires.
+- **Une image dérivée hérite de la source OCI de son image de base, et ghcr.io refuse alors le push (KAN-347, 2026-12-10).**
+  `publish-images` poussait postgres, api, frontend et backup, puis échouait sur litellm avec « error from registry: denied »,
+  connexion réussie et `packages: write` en place. L'image litellm part de `ghcr.io/berriai/litellm` dont l'étiquette
+  `org.opencontainers.image.source` désigne le dépôt BerriAI/litellm (déduit, l'étiquette n'a pas pu être lue depuis le
+  conteneur : non vérifié). ghcr.io rattache le paquet au dépôt désigné par cette étiquette ; le `GITHUB_TOKEN` de Rh-ERP n'y a
+  aucun droit. **Règle** : la CI impose `--label org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY` à
+  chaque build publié ; ne jamais retirer ce paramètre, même pour une image « maison ».
