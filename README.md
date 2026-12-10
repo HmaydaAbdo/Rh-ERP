@@ -70,7 +70,7 @@ Détail de ce qui est testé : [`site/docs/exploitation/tests.md`](site/docs/exp
 
 ```bash
 cp .env.example .env
-# renseigner DOCKERHUB_USERNAME + toutes les valeurs (voir .env.example) ; COOKIE_SECURE=true,
+# renseigner IMAGE_NAMESPACE + toutes les valeurs (voir .env.example) ; COOKIE_SECURE=true,
 # FRONTEND_URL en HTTPS réel pour une vraie mise en production.
 docker compose pull    # récupère les images publiées par la CI
 docker compose up -d   # toute la pile : ERP, sauvegarde, rétention pgAudit, LiteLLM et assistant IA
@@ -85,12 +85,12 @@ de production localement sans dépendre d'un registre), construire et tagger les
 avant `docker compose up -d` — `docker compose pull` échouera sinon :
 
 ```bash
-docker build -t $DOCKERHUB_USERNAME/staport-intelligence-api:$BACKEND_IMAGE_TAG ./backend
-docker build -t $DOCKERHUB_USERNAME/staport-intelligence-frontend:$FRONTEND_IMAGE_TAG ./frontend
-docker build -t $DOCKERHUB_USERNAME/staport-intelligence-postgres:$POSTGRES_IMAGE_TAG ./database
-docker build -t $DOCKERHUB_USERNAME/staport-intelligence-backup:$BACKUP_IMAGE_TAG ./backup
-docker build -t $DOCKERHUB_USERNAME/staport-intelligence-litellm:$LITELLM_IMAGE_TAG ./litellm
-docker build -t $DOCKERHUB_USERNAME/staport-intelligence-ia:$IA_IMAGE_TAG ./ia
+docker build -t $IMAGE_NAMESPACE/staport-intelligence-api:$BACKEND_IMAGE_TAG ./backend
+docker build -t $IMAGE_NAMESPACE/staport-intelligence-frontend:$FRONTEND_IMAGE_TAG ./frontend
+docker build -t $IMAGE_NAMESPACE/staport-intelligence-postgres:$POSTGRES_IMAGE_TAG ./database
+docker build -t $IMAGE_NAMESPACE/staport-intelligence-backup:$BACKUP_IMAGE_TAG ./backup
+docker build -t $IMAGE_NAMESPACE/staport-intelligence-litellm:$LITELLM_IMAGE_TAG ./litellm
+docker build -t $IMAGE_NAMESPACE/staport-intelligence-ia:$IA_IMAGE_TAG ./ia
 docker compose up -d
 ```
 

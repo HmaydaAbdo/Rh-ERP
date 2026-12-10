@@ -15,7 +15,7 @@
 services:
   postgres:
     container_name: erp-rh-postgres
-    image: ${DOCKERHUB_USERNAME:?DOCKERHUB_USERNAME est obligatoire}/staport-intelligence-postgres:${POSTGRES_IMAGE_TAG:?POSTGRES_IMAGE_TAG est obligatoire}
+    image: ${IMAGE_NAMESPACE:?IMAGE_NAMESPACE est obligatoire}/staport-intelligence-postgres:${POSTGRES_IMAGE_TAG:?POSTGRES_IMAGE_TAG est obligatoire}
     command:
       - postgres
       - -c
@@ -70,7 +70,7 @@ services:
 
   backup:
     container_name: erp-rh-backup
-    image: ${DOCKERHUB_USERNAME:?DOCKERHUB_USERNAME est obligatoire}/staport-intelligence-backup:${BACKUP_IMAGE_TAG:?BACKUP_IMAGE_TAG est obligatoire}
+    image: ${IMAGE_NAMESPACE:?IMAGE_NAMESPACE est obligatoire}/staport-intelligence-backup:${BACKUP_IMAGE_TAG:?BACKUP_IMAGE_TAG est obligatoire}
     # Démarré par défaut, comme tous les services : `docker compose pull && docker compose up -d` suffit.
     restart: unless-stopped
     depends_on:
@@ -112,7 +112,7 @@ services:
 
   postgres-log-retention:
     container_name: erp-rh-postgres-log-retention
-    image: ${DOCKERHUB_USERNAME:?DOCKERHUB_USERNAME est obligatoire}/staport-intelligence-postgres:${POSTGRES_IMAGE_TAG:?POSTGRES_IMAGE_TAG est obligatoire}
+    image: ${IMAGE_NAMESPACE:?IMAGE_NAMESPACE est obligatoire}/staport-intelligence-postgres:${POSTGRES_IMAGE_TAG:?POSTGRES_IMAGE_TAG est obligatoire}
     # Rétention des journaux pgAudit, démarrée par défaut avec la sauvegarde.
     restart: unless-stopped
     user: postgres
@@ -136,7 +136,7 @@ services:
 
   api:
     container_name: erp-rh-api
-    image: ${DOCKERHUB_USERNAME:?DOCKERHUB_USERNAME est obligatoire}/staport-intelligence-api:${API_IMAGE_TAG:-latest}
+    image: ${IMAGE_NAMESPACE:?IMAGE_NAMESPACE est obligatoire}/staport-intelligence-api:${API_IMAGE_TAG:-latest}
     restart: unless-stopped
     # Arrêt en douceur (KAN-39) : le run en cours termine son étape et enregistre son point de reprise.
     stop_grace_period: 60s
@@ -206,7 +206,7 @@ services:
 
   frontend:
     container_name: erp-rh-frontend
-    image: ${DOCKERHUB_USERNAME:?DOCKERHUB_USERNAME est obligatoire}/staport-intelligence-frontend:${FRONTEND_IMAGE_TAG:?FRONTEND_IMAGE_TAG est obligatoire}
+    image: ${IMAGE_NAMESPACE:?IMAGE_NAMESPACE est obligatoire}/staport-intelligence-frontend:${FRONTEND_IMAGE_TAG:?FRONTEND_IMAGE_TAG est obligatoire}
     restart: unless-stopped
     depends_on:
       api:
@@ -236,7 +236,7 @@ services:
   # Documentation (site statique Docusaurus, voir site/). Aucune dépendance : ni base ni backend.
   docs:
     container_name: erp-rh-docs
-    image: ${DOCKERHUB_USERNAME:?DOCKERHUB_USERNAME est obligatoire}/staport-intelligence-docs:${DOCS_IMAGE_TAG:-latest}
+    image: ${IMAGE_NAMESPACE:?IMAGE_NAMESPACE est obligatoire}/staport-intelligence-docs:${DOCS_IMAGE_TAG:-latest}
     restart: unless-stopped
     networks:
       - web-net
@@ -255,7 +255,7 @@ services:
   # .env racine unique ; IA_ENABLED=false coupe l'assistant sans arrêter l'ERP.
   litellm:
     container_name: erp-rh-litellm
-    image: ${DOCKERHUB_USERNAME:?DOCKERHUB_USERNAME est obligatoire}/staport-intelligence-litellm:${LITELLM_IMAGE_TAG:-latest}
+    image: ${IMAGE_NAMESPACE:?IMAGE_NAMESPACE est obligatoire}/staport-intelligence-litellm:${LITELLM_IMAGE_TAG:-latest}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -291,7 +291,7 @@ services:
 
   ia:
     container_name: erp-rh-ia
-    image: ${DOCKERHUB_USERNAME:?DOCKERHUB_USERNAME est obligatoire}/staport-intelligence-ia:${IA_IMAGE_TAG:-latest}
+    image: ${IMAGE_NAMESPACE:?IMAGE_NAMESPACE est obligatoire}/staport-intelligence-ia:${IA_IMAGE_TAG:-latest}
     restart: unless-stopped
     # Arrêt en douceur (KAN-39) : le run en cours termine son étape et enregistre son point de reprise.
     stop_grace_period: 60s
@@ -367,7 +367,7 @@ services:
   # nginx). Il applique le middleware A2UI et relaie l'agent AG-UI du service IA avec le jeton de l'utilisateur.
   copilot-runtime:
     container_name: erp-rh-copilot-runtime
-    image: ${DOCKERHUB_USERNAME:?DOCKERHUB_USERNAME est obligatoire}/staport-intelligence-copilot-runtime:${COPILOT_RUNTIME_IMAGE_TAG:-latest}
+    image: ${IMAGE_NAMESPACE:?IMAGE_NAMESPACE est obligatoire}/staport-intelligence-copilot-runtime:${COPILOT_RUNTIME_IMAGE_TAG:-latest}
     restart: unless-stopped
     depends_on:
       ia:
@@ -457,7 +457,7 @@ services:
   # dans une mémoire volatile, l'export les renvoie à l'agent qui les range dans l'espace de l'utilisateur.
   mcp-excel:
     container_name: erp-rh-mcp-excel
-    image: ${DOCKERHUB_USERNAME:?DOCKERHUB_USERNAME est obligatoire}/staport-intelligence-mcp-excel:${MCP_EXCEL_IMAGE_TAG:-latest}
+    image: ${IMAGE_NAMESPACE:?IMAGE_NAMESPACE est obligatoire}/staport-intelligence-mcp-excel:${MCP_EXCEL_IMAGE_TAG:-latest}
     restart: unless-stopped
     environment:
       EXCEL_MCP_AUTH_TOKEN: ${IA_BUREAUTIQUE_CLE:?IA_BUREAUTIQUE_CLE est obligatoire (voir .env.example)}
@@ -524,7 +524,7 @@ services:
   # conservées sans limite dans la base `phoenix` du PostgreSQL de l'ERP ; interface sur 127.0.0.1 seulement, connexion obligatoire.
   phoenix:
     container_name: erp-rh-phoenix
-    image: ${DOCKERHUB_USERNAME:?DOCKERHUB_USERNAME est obligatoire}/staport-intelligence-phoenix:${PHOENIX_IMAGE_TAG:-latest}
+    image: ${IMAGE_NAMESPACE:?IMAGE_NAMESPACE est obligatoire}/staport-intelligence-phoenix:${PHOENIX_IMAGE_TAG:-latest}
     restart: unless-stopped
     depends_on:
       postgres:
