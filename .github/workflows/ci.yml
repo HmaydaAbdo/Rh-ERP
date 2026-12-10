@@ -406,9 +406,8 @@ jobs:
       - name: Build all images locally
         run: |
           set -euo pipefail
-          # Une image dérivée hérite des étiquettes de son image de base (ex. litellm :
-          # org.opencontainers.image.source=https://github.com/BerriAI/litellm). ghcr.io rattache alors le
-          # paquet à ce dépôt tiers et refuse le GITHUB_TOKEN (« denied ») : on impose la source Rh-ERP.
+          # Une image dérivée hérite des étiquettes de son image de base (ex. litellm, dont la source pointe
+          # vers BerriAI/litellm, non vérifié) : on impose la source Rh-ERP pour que ghcr.io rattache chaque paquet à ce dépôt.
           build() {
             docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$@"
             docker builder prune --force > /dev/null
@@ -447,16 +446,31 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # Les tests, le contrôle de couverture, les audits et les builds de toutes les images sont verts.
+      # Le premier push vers un paquet encore inexistant crée le paquet puis voit son manifeste refusé
+      # (« error from registry: denied ») : constaté sur postgres, frontend, litellm et ia, chacun accepté au run
+      # suivant, une fois le paquet rattaché à Rh-ERP. On réessaie donc chaque push, avec une attente croissante.
       - name: Publish validated images
         run: |
           set -euo pipefail
+          push() {
+            local attempt
+            for attempt in 1 2 3 4 5; do
+              if docker push "$1"; then
+                return 0
+              fi
+              echo "::warning::push refusé pour $1 (essai $attempt), nouvel essai dans $((attempt * 20)) s"
+              sleep $((attempt * 20))
+            done
+            echo "::error::push impossible pour $1"
+            return 1
+          }
           for image in postgres api frontend backup litellm ia copilot-runtime phoenix mcp-excel docs; do
             repository="$IMAGE_NAMESPACE/staport-intelligence-$image"
-            docker push "$repository:$GITHUB_SHA"
+            push "$repository:$GITHUB_SHA"
             if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
-              docker push "$repository:latest"
+              push "$repository:latest"
             fi
             if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
-              docker push "$repository:$GITHUB_REF_NAME"
+              push "$repository:$GITHUB_REF_NAME"
             fi
           done
