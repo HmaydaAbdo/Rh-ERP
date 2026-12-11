@@ -73,6 +73,20 @@ Deux règles imposées par le propriétaire, sans exception :
   étape manuelle, aucun script à lancer à part, aucun profil à activer pour le fonctionnement normal. Les variables
   obligatoires sont documentées dans `.env.example`.
 
+- **Maîtrise module par module : audit, correction jusqu'à zéro, documentation (décision du propriétaire, 2026-12-11).**
+  Tous les modules passent l'un après l'autre par le même parcours, en commençant par Employés :
+  1. *Audit* : la dernière sauvegarde de production (archive `age`, lecture seule) est restaurée dans une base jetable
+     et contrôlée contre toutes les règles métier du module. Les contrôles ne renvoient que des nombres : aucune donnée
+     personnelle ne sort de la base jetable (ni Jira, ni code, ni commit, ni message).
+  2. *Effets des autres modules* : on recense chaque module qui crée, modifie ou supprime les données du module audité
+     (quoi, quand, par quel code), et on contrôle aussi ces effets dans la base.
+  3. *Correction point par point*, jusqu'à zéro incohérence : pour chaque écart, la cause dans le code, le correctif
+     (code, ou migration auditée qui ne fait rien sur une base saine), un garde-fou pour qu'il ne revienne pas
+     (contrainte, validation ou test), la CI verte et la preuve dans la tâche Jira. Un écart dont la correction est une
+     règle métier non écrite attend la décision du propriétaire ; on avance sur les autres en attendant. Pas de rapport
+     à la place d'une correction.
+  4. *Documentation client* du module, une fois l'audit à zéro : simple, fluide et exhaustive, avec un BPMN par
+     processus et une section « Ce que les autres modules changent ici ».
 - **Avertir le propriétaire avant chaque push vers `main` de ce qui change en production.** La production n'est pilotée
   que par deux fichiers, `docker-compose.yml` et le fichier `.env` du serveur. Avant tout push vers `main`, comparer le diff
   à `docker-compose.yml` et `.env.example`, et donner au propriétaire, avant le push : les variables à
