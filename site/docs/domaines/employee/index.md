@@ -126,7 +126,7 @@ L'assistant RH n'accède aux employés que par des **outils MCP de lecture**, en
   redevient en poste, sauf s'il est sorti au mois importé (sa ligne est son dernier salaire); un départ confirmé est enregistré avec sa période et son motif. Un départ par
   employé et par mois au plus, motif obligatoire : « STC » ou « Abandon » (rien d'autre). Un employé actif payé le mois précédent et absent du
   fichier est proposé en « Abandon » ; l'assistant range les départs par motif (STC, Abandon) et le responsable paie les confirme un par un ou en lot (« Tout confirmer » / « Tout décocher »), sans saisir de motif ; l'ancien mot « sortie » d'un fichier est rangé sous « Abandon » (migrations
-  `0022_motifs_sortie_stc_abandon` : tous les anciens motifs libres deviennent « Abandon » ; `0023_observation_stc_abandon` : les observations des bulletins ; `0024_correctifs_audit_sorties` : correctifs issus de l'audit de la prod du 10/12 — note « TER » effacée, sortie STC manquante posée, date de la fiche réalignée sur le dernier retour). Les règles de cet
+  `0022_motifs_sortie_stc_abandon` : tous les anciens motifs libres deviennent « Abandon » ; `0023_observation_stc_abandon` : les observations des bulletins ; `0024_correctifs_audit_sorties` : correctifs issus de l'audit de la prod du 10/12 — note « TER » effacée, sortie STC manquante posée, date de la fiche réalignée sur le dernier retour ; `0025_affectation_des_sorties` : les anciennes sorties sans chantier reprennent le chantier et l'équipe du dernier bulletin au mois de la sortie). Les règles de cet
   assistant appartiennent au [domaine Paie](../paie/index.md).
 
 ## Modèle de données
@@ -167,6 +167,10 @@ Table `employe_sortie`, entité `EmployeeSortie`, auditée :
 | `employee_id` | `BIGINT` | FK obligatoire vers l’employé |
 | `periode` | `INT` | Mois `aaaaMM`, obligatoire |
 | `motif` | `VARCHAR(255)` | Obligatoire en base ; « STC » ou « Abandon » (révision `0022`) |
+| `date_embauche` | `DATE` | Date d'embauche de la période d'emploi que la sortie clôt |
+| `chantier_id` | `BIGINT` | FK vers `chantier` : chantier de la période close, celui de la fiche au moment de la sortie (le dernier bulletin pour une sortie constatée par la paie ; révision `0025` pour les anciennes sorties) |
+| `equipe_id` | `BIGINT` | FK vers `equipe` : équipe de la période close, même source |
+| `import_paie` | `BOOLEAN` | Vrai pour un départ confirmé par l'import de paie (retiré si le mois importé est supprimé) |
 
 L’unicité `(employee_id, periode)` permet plusieurs départs à des mois différents pour une personne
 qui revient puis repart. Les bulletins et départs sont les sources du parcours historique.
