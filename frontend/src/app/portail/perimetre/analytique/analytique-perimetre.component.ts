@@ -857,7 +857,7 @@ export class AnalytiquePerimetreComponent implements OnInit {
           ? this.chantiers.fetchById(id).pipe(map((c) => c.code))
           : dimension === 'EQUIPE'
             ? this.equipes.fetchById(id).pipe(map((e) => e.libelle || e.code))
-            : this.fonctions.fetchById(id).pipe(map((f) => f.libelle));
+            : this.fonctions.fetchById(id).pipe(map((f) => f.abreviation));
       source.pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef)).subscribe((libelle) => {
         if (libelle) {
           this.noms.update((noms) => ({ ...noms, [cle]: libelle }));

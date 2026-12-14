@@ -210,7 +210,7 @@ describe('AnalytiquePerimetreComponent', () => {
         { provide: ThemeService, useValue: { theme: signal('light') } },
         { provide: ChantierReferenceService, useValue: { fetchPage: () => of({ items: ITEMS.map((item) => ({ id: item.id, code: item.code!, designation: item.libelle, actif: true })), totalRecords: ITEMS.length }), fetchById: () => of({ id: 1, code: 'C168', designation: 'Nador', actif: true }) } },
         { provide: EquipeReferenceService, useValue: { fetchById: () => of({ id: 5, code: 'CH' }) } },
-        { provide: FunctionReferenceService, useValue: { fetchPage: () => of({ items: ITEMS.map((item) => ({ id: item.id, libelle: item.libelle })), totalRecords: ITEMS.length }), fetchById: () => of({ id: 7, libelle: 'MACON' }) } }
+        { provide: FunctionReferenceService, useValue: { fetchPage: () => of({ items: ITEMS.map((item) => ({ id: item.id, abreviation: item.libelle, libelle: null })), totalRecords: ITEMS.length }), fetchById: () => of({ id: 7, abreviation: 'MACON', libelle: null }) } }
       ]
     });
     harness = await RouterTestingHarness.create();
