@@ -126,11 +126,12 @@ def test_l_export_rempli_puis_reimporte_complete_les_libelles_sans_rien_creer(
     lignes = [[c.value for c in ligne] for ligne in feuille.iter_rows()]
     assert lignes[0] == ["Abréviation", "Libellé"]
     assert [f"CHEF {marque}", None] in lignes and [f"MAC {marque}", "Maçon"] in lignes
-    for ligne in feuille.iter_rows(min_row=2):
-        if ligne[0].value == f"CHEF {marque}":
-            ligne[1].value = "  Chef   de chantier "
-        if ligne[0].value == f"MAC {marque}":
-            ligne[1].value = "Maçon"  # inchangé : ne compte pas
+    for numero in range(2, feuille.max_row + 1):
+        abreviation = feuille.cell(numero, 1).value
+        if abreviation == f"CHEF {marque}":
+            feuille.cell(numero, 2, "  Chef   de chantier ")
+        if abreviation == f"MAC {marque}":
+            feuille.cell(numero, 2, "Maçon")  # inchangé : ne compte pas
     rempli = BytesIO()
     classeur.save(rempli)
 
