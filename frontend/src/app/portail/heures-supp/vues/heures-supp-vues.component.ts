@@ -42,7 +42,7 @@ const CONFIG: CollectionShellConfig = {
   template: `
     <app-collection-shell [configuration]="configuration">
       <stp-split-button collection-actions label="Importer" icon="upload" moreLabel="Autres actions d’import" [items]="menuImport" [disabled]="telechargementModele()" (clicked)="ouvrirImport()" />
-      <button collection-actions stp-button variant="secondary" icon="download" type="button" [disabled]="!exportPossible()" [attr.title]="exportPossible() ? null : 'Filtrez un seul mois et un seul chantier pour exporter le PDF.'" (click)="ouvrirExport()">Exporter</button>
+      <button collection-actions stp-button variant="secondary" icon="download" type="button" [disabled]="!exportPossible()" [attr.title]="exportPossible() ? null : 'Filtrez un mois pour exporter le PDF.'" (click)="ouvrirExport()">Exporter</button>
       @if (peutAjouter()) { <a collection-actions stp-button variant="primary" icon="plus" routerLink="/heures-supp/new">Ajouter une ligne</a> }
       <form collection-filters class="app-toolbar" aria-label="Filtres des heures supplémentaires" (submit)="$event.preventDefault()">
         <stp-month-input ariaLabel="Période des heures supplémentaires" [value]="mois()" (valueChange)="choisirMois($event)" />
@@ -62,7 +62,7 @@ const CONFIG: CollectionShellConfig = {
         <label class="app-wizard__case"><input type="radio" name="hs-export-mode" value="signature" [checked]="modeExport() === 'signature'" (change)="modeExport.set('signature')" /><span><strong>Signature</strong> <small>Une colonne étroite, pour la direction.</small></span></label>
         <label class="app-wizard__case"><input type="radio" name="hs-export-mode" value="signature_empreinte" [checked]="modeExport() === 'signature_empreinte'" (change)="modeExport.set('signature_empreinte')" /><span><strong>Signature et empreinte</strong> <small>Une colonne plus large, avec une zone pour l’empreinte.</small></span></label>
       </fieldset>
-      <p class="app-wizard__legende">Le PDF porte sur un seul mois et un seul chantier, classé par employé de A à Z.</p>
+      <p class="app-wizard__legende">Le PDF porte sur un seul mois et sur les chantiers filtrés (tous si aucun), classé par employé de A à Z, regroupé par chantier quand il y en a plusieurs.</p>
       <div stpDialogFooter>
         <button stp-button variant="secondary" type="button" (click)="exportOuvert.set(false)">Annuler</button>
         <button stp-button variant="primary" icon="download" type="button" [loading]="exportEtat.enCours()" (click)="exporterPdf()">Exporter en PDF</button>
@@ -152,28 +152,31 @@ export class HeuresSuppVuesComponent {
   }
   private lireIds(value: string | null): number[] { return value?.split(',').map(Number).filter((id) => Number.isInteger(id) && id >= 0) ?? []; }
 
-  /** L'export PDF porte sur un seul mois et un seul chantier : les deux filtres de la liste sont obligatoires. */
-  protected exportPossible(): boolean { return this.mois() !== null && this.chantierIds().length === 1 && this.chantierIds()[0] > 0; }
+  /** L'export PDF porte sur un seul mois ; le chantier est facultatif (aucun = tous les chantiers du périmètre). */
+  protected exportPossible(): boolean { return this.mois() !== null; }
 
-  /** Ouvre l'étape « mode » : rappelle le mois et le chantier filtrés. */
+  /** Ouvre l'étape « mode » : rappelle le mois et les chantiers filtrés (tous, un seul par son code, ou leur nombre). */
   protected ouvrirExport(): void {
     const mois = this.mois();
-    const chantierId = this.chantierIds()[0];
     if (this.exportEtat.enCours() || !mois || !this.exportPossible()) return;
-    this.libelleExport.set(libellePeriode(this.periodeDe(mois)));
+    const periode = libellePeriode(this.periodeDe(mois));
+    const chantierIds = this.chantierIds();
+    this.libelleExport.set(`${periode} · ${chantierIds.length === 0 ? 'tous les chantiers' : chantierIds.length === 1 ? '1 chantier' : `${chantierIds.length} chantiers`}`);
     this.exportOuvert.set(true);
-    this.chantiers.fetchById(chantierId).subscribe((chantier) => this.libelleExport.set(`${libellePeriode(this.periodeDe(mois))} · ${chantier.code}`));
+    if (chantierIds.length === 1 && chantierIds[0] > 0) {
+      this.chantiers.fetchById(chantierIds[0]).subscribe((chantier) => this.libelleExport.set(`${periode} · ${chantier.code}`));
+    }
   }
 
   private periodeDe(mois: Date): string { return `${mois.getFullYear()}-${String(mois.getMonth() + 1).padStart(2, '0')}`; }
 
-  /** Exporte en PDF le mois et le chantier filtrés ; le tri est celui du tableau s'il a été changé, sinon l'employé de A à Z. */
+  /** Exporte en PDF le mois et les chantiers filtrés (tous si aucun) ; le tri est celui du tableau s'il a été changé, sinon l'employé de A à Z. */
   protected exporterPdf(): void {
     const mois = this.mois();
     if (this.exportEtat.enCours() || !mois || !this.exportPossible()) return;
     const periode = this.periodeDe(mois);
     const criteres: HeuresSuppSearchCriteria = {
-      periode, chantierIds: this.chantierIds(), equipeIds: this.equipeIds().length ? this.equipeIds() : undefined,
+      periode, chantierIds: this.chantierIds().length ? this.chantierIds() : undefined, equipeIds: this.equipeIds().length ? this.equipeIds() : undefined,
       fonctionIds: this.fonctionIds().length ? this.fonctionIds() : undefined, nomPrenom: this.nomPrenom() || undefined, cin: this.cin() || undefined
     };
     const tri = this.exportEtat.tri();

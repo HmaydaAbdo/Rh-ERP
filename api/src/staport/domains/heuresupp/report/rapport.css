@@ -22,6 +22,8 @@ table.heures th:nth-child(8) { width: 52pt; }
 table.heures th:nth-child(9) { width: 60pt; }
 table.heures tr.total td { font-weight: bold; background: #f0f0f0; }
 /* Émargement : cellule vide, assez haute pour signer ; Fonction prend le reste de la largeur. */
+/* Colonne « Chantier » (code), présente seulement quand l'export couvre plusieurs chantiers ou tous. */
+table.heures th.chantier { width: 56pt; }
 table.heures th.emargement.signature { width: 100pt; }
 table.heures th.emargement.signature_empreinte { width: 140pt; }
 table.heures th.emargement { white-space: normal; }
