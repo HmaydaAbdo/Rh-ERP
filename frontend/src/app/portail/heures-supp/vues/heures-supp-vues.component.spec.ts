@@ -75,7 +75,16 @@ describe('HeuresSuppVuesComponent', () => {
     const component = harness.routeDebugElement!.componentInstance as HeuresSuppVuesComponent & Record<string, (...args: unknown[]) => unknown>;
     const exporter = (): HTMLButtonElement => Array.from((harness.routeNativeElement as HTMLElement).querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Exporter')!;
 
-    // Un mois sans chantier : l'export reste inactif et ne s'ouvre pas.
+    // Un mois sans chantier : l'export porte sur tous les chantiers du périmètre.
+    expect(exporter().disabled).toBe(false);
+    exporter().click();
+    expect(component['exportOuvert']()).toBe(true);
+    expect(component['libelleExport']()).toContain('tous les chantiers');
+    component['exporterPdf']();
+    expect(service.exporterPdf).toHaveBeenLastCalledWith({ periode: '2026-10', cin: 'AB1' }, 'montant,desc', 'signature');
+
+    // Sans mois : l'export reste inactif et ne s'ouvre pas.
+    await harness.navigateByUrl('/heures-supp?chantierIds=4', HeuresSuppVuesComponent);
     expect(exporter().disabled).toBe(true);
     component['ouvrirExport']();
     expect(component['exportOuvert']()).toBe(false);
@@ -87,11 +96,15 @@ describe('HeuresSuppVuesComponent', () => {
     expect(component['exportOuvert']()).toBe(true);
     (component['modeExport'] as unknown as { set(valeur: string): void }).set('signature_empreinte');
     component['exporterPdf']();
-    expect(service.exporterPdf).toHaveBeenCalledWith({ periode: '2026-10', chantierIds: [4] }, 'montant,desc', 'signature_empreinte');
+    expect(service.exporterPdf).toHaveBeenLastCalledWith({ periode: '2026-10', chantierIds: [4] }, 'montant,desc', 'signature_empreinte');
     expect(component['exportOuvert']()).toBe(false);
 
-    // Deux chantiers : l'export n'est plus possible.
+    // Deux chantiers : l'export reste possible et couvre les deux.
     await harness.navigateByUrl('/heures-supp?periode=2026-10&chantierIds=4,5', HeuresSuppVuesComponent);
-    expect(exporter().disabled).toBe(true);
+    expect(exporter().disabled).toBe(false);
+    exporter().click();
+    expect(component['libelleExport']()).toContain('2 chantiers');
+    component['exporterPdf']();
+    expect(service.exporterPdf).toHaveBeenLastCalledWith({ periode: '2026-10', chantierIds: [4, 5] }, 'montant,desc', 'signature_empreinte');
   });
 });

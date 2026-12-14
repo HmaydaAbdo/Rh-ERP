@@ -61,10 +61,18 @@ def _cellule_emargement(mode: str) -> str:
     return '<td class="emargement signature"></td>'
 
 
-def trier(tri: str | None) -> tuple[tuple[str, bool], ...]:
-    """Le tri de la vue Tabulaire : « propriété,asc|desc » ; sans tri, l'employé (nom prénom) de A à Z."""
+def un_seul_chantier(requete: HeuresSuppExportRequete) -> bool:
+    """Un chantier filtré figure dans l'en-tête ; sinon (aucun = tous, ou plusieurs) chaque ligne porte son chantier."""
+    return len(set(requete.chantier_ids or [])) == 1
+
+
+def trier(tri: str | None, par_chantier: bool = False) -> tuple[tuple[str, bool], ...]:
+    """Le tri de la vue Tabulaire : « propriété,asc|desc » ; sans tri, l'employé (nom prénom) de A à Z, regroupé par
+    chantier (code croissant) quand l'export couvre plusieurs chantiers."""
     if tri is None or not tri.strip():
-        return (("employee.nomPrenom", True),)
+        return (
+            (("chantier.code", True), ("employee.nomPrenom", True)) if par_chantier else (("employee.nomPrenom", True),)
+        )
     parties = tri.split(",")
     propriete = parties[0].strip()
     sens_valide = len(parties) == 1 or (len(parties) == 2 and parties[1].strip().lower() in {"asc", "desc"})
@@ -98,11 +106,13 @@ def contexte(requete: HeuresSuppExportRequete, lignes: Sequence[HeureSuppReponse
         return "Aucune ligne pour ce périmètre."
     employes = len({ligne.employee_id for ligne in lignes})
     trie = requete.tri is not None and bool(requete.tri.strip())
+    entete = f"{_pluriel(len(lignes), 'ligne', 'lignes')} · {_pluriel(employes, 'employé', 'employés')}"
+    if not trie and not un_seul_chantier(requete):
+        return f"{entete} · classées par chantier puis par employé"
     propriete = requete.tri.split(",")[0].strip() if trie and requete.tri else "employee.nomPrenom"
     decroissant = trie and bool(requete.tri and requete.tri.lower().endswith(",desc"))
     return (
-        f"{_pluriel(len(lignes), 'ligne', 'lignes')} · {_pluriel(employes, 'employé', 'employés')}"
-        f" · classées par {LIBELLES_TRI.get(propriete, 'Employé').lower()}"
+        f"{entete} · classées par {LIBELLES_TRI.get(propriete, 'Employé').lower()}"
         f" {'décroissant' if decroissant else 'croissant'}"
     )
 
@@ -112,7 +122,13 @@ def filtres(requete: HeuresSuppExportRequete, lignes: Sequence[HeureSuppReponse]
     resultat: list[tuple[str, str]] = []
     if lignes:
         resultat.append(("Mois", afficher_periode(lignes[0].periode)))
-        resultat.append(("Chantier", " · ".join(x for x in (lignes[0].code_chantier, lignes[0].chantier) if x)))
+        if un_seul_chantier(requete):
+            resultat.append(("Chantier", " · ".join(x for x in (lignes[0].code_chantier, lignes[0].chantier) if x)))
+        elif requete.chantier_ids:
+            codes = sorted({ligne.code_chantier for ligne in lignes})
+            resultat.append(("Chantiers", _liste(codes, "chantiers")))
+        else:
+            resultat.append(("Chantiers", "Tous"))
     if requete.nom_prenom and requete.nom_prenom.strip():
         resultat.append(("Nom", requete.nom_prenom.strip()))
     if requete.cin and requete.cin.strip():
@@ -128,6 +144,8 @@ def construire_html(requete: HeuresSuppExportRequete, lignes: Sequence[HeureSupp
     css = css_paysage() + (RESSOURCES / "rapport.css").read_text(encoding="utf-8")
     mois = requete.mois_demandes()
     titre = "Heures supplémentaires" + (" — " + ", ".join(mois_en_toutes_lettres(m) for m in mois) if mois else "")
+    par_chantier = not un_seul_chantier(requete)
+    colonne_chantier = '<th class="chantier">Chantier</th>' if par_chantier else ""
     corps = [
         entete_paysage(titre, contexte(requete, lignes), filtres(requete, lignes)),
         pied_edition(maintenant),
@@ -136,6 +154,7 @@ def construire_html(requete: HeuresSuppExportRequete, lignes: Sequence[HeureSupp
             f'<th class="{classe}">{escape(nom)}</th>' if classe else f"<th>{escape(nom)}</th>"
             for nom, classe in COLONNES
         )
+        + colonne_chantier
         + f'<th class="emargement {requete.mode}">{escape(LIBELLE_EMARGEMENT[requete.mode])}</th>',
         "</tr></thead><tbody>",
     ]
@@ -151,6 +170,7 @@ def construire_html(requete: HeuresSuppExportRequete, lignes: Sequence[HeureSupp
             + _td(nombre(ligne.stc_dh), "num")
             + _td(nombre(ligne.forfait_dh), "num")
             + _td(nombre(ligne.net_a_payer_dh), "num")
+            + (_td(ligne.code_chantier) if par_chantier else "")
             + _cellule_emargement(requete.mode)
             + "</tr>"
         )
@@ -168,6 +188,7 @@ def construire_html(requete: HeuresSuppExportRequete, lignes: Sequence[HeureSupp
         + _td(nombre(sum((ligne.stc_dh for ligne in lignes), zero)), "num")
         + _td(nombre(sum((ligne.forfait_dh or zero for ligne in lignes), zero)), "num")
         + _td(nombre(sum((ligne.net_a_payer_dh for ligne in lignes), zero)), "num")
+        + ("<td></td>" if par_chantier else "")
         + "<td></td></tr></tbody></table>"
     )
     return (
@@ -184,11 +205,9 @@ def nom_fichier(requete: HeuresSuppExportRequete) -> str:
 
 class ServiceExportPdfHeuresSupp:
     async def generer(self, s: AsyncSession, requete: HeuresSuppExportRequete) -> bytes:
-        tri = trier(requete.tri)
-        if len(requete.mois_demandes()) != 1 or len(set(requete.chantier_ids or [])) != 1:
-            raise HeuresSuppInvalide(
-                "L'export PDF porte sur un seul mois et un seul chantier : filtrez-les avant d'exporter."
-            )
+        tri = trier(requete.tri, par_chantier=not un_seul_chantier(requete))
+        if len(requete.mois_demandes()) != 1:
+            raise HeuresSuppInvalide("L'export PDF porte sur un seul mois : filtrez-le avant d'exporter.")
         async with s.begin():
             fiches = await repository.toutes(s, requete.criteres(), tri)
         if len(fiches) > LIGNES_MAX:

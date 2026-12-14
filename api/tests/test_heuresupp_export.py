@@ -176,17 +176,54 @@ def test_l_export_refuse_un_perimetre_trop_grand(
     )
 
 
-def test_l_export_exige_un_seul_mois_et_un_seul_chantier(
-    plateforme: Plateforme, entetes: dict[str, str], jeu: Jeu
-) -> None:
-    attendu = "L'export PDF porte sur un seul mois et un seul chantier : filtrez-les avant d'exporter."
-    sans_chantier = plateforme.client.post("/heures-supp/export/pdf", headers=entetes, json={"periode": MOIS})
+def test_l_export_exige_un_seul_mois(plateforme: Plateforme, entetes: dict[str, str], jeu: Jeu) -> None:
+    attendu = "L'export PDF porte sur un seul mois : filtrez-le avant d'exporter."
     sans_mois = plateforme.client.post("/heures-supp/export/pdf", headers=entetes, json={"chantierIds": [jeu.chantier]})
+    deux_mois = plateforme.client.post("/heures-supp/export/pdf", headers=entetes, json={"periodes": [MOIS, "2098-08"]})
+
+    for reponse in (sans_mois, deux_mois):
+        assert (reponse.status_code, reponse.json()["message"]) == (400, attendu)
+
+
+def test_l_export_d_un_mois_sans_chantier_couvre_tous_les_chantiers(
+    plateforme: Plateforme, entetes: dict[str, str], jeu: Jeu, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pages: list[str] = []
+
+    async def faux_rendu(html: str, base: Path) -> bytes:
+        pages.append(html)
+        return b"%PDF-1.7 essai"
+
+    monkeypatch.setattr(export_pdf, "rendre_pdf", faux_rendu)
+    _creer(plateforme, entetes, jeu, 0, heuresSupplementaires="1")
+    _creer(plateforme, entetes, jeu, 1, heuresSupplementaires="5", chantierId=jeu.autre_chantier)
+
+    sans_chantier = plateforme.client.post("/heures-supp/export/pdf", headers=entetes, json={"periode": MOIS})
     deux_chantiers = plateforme.client.post(
         "/heures-supp/export/pdf",
         headers=entetes,
         json={"periode": MOIS, "chantierIds": [jeu.chantier, jeu.autre_chantier]},
     )
 
-    for reponse in (sans_chantier, sans_mois, deux_chantiers):
-        assert (reponse.status_code, reponse.json()["message"]) == (400, attendu)
+    assert sans_chantier.status_code == 200, sans_chantier.text
+    assert deux_chantiers.status_code == 200, deux_chantiers.text
+    tous, deux = pages
+    assert "Total · 2 lignes" in tous
+    assert '<span class="lib">Chantiers</span><span>Tous</span>' in tous
+    assert '<th class="chantier">Chantier</th>' in tous
+    assert "classées par chantier puis par employé" in tous
+    assert '<span class="lib">Chantiers</span><span>Tous</span>' not in deux
+    assert '<th class="chantier">Chantier</th>' in deux
+    assert "Total · 2 lignes" in deux
+
+
+def test_le_tri_par_defaut_regroupe_par_chantier_quand_l_export_en_couvre_plusieurs() -> None:
+    assert export_pdf.trier(None, par_chantier=True) == (("chantier.code", True), ("employee.nomPrenom", True))
+    assert export_pdf.trier("montant,desc", par_chantier=True) == (("montant", False),)
+    requete = HeuresSuppExportRequete.model_validate({"periode": "2026-10"})
+    html = export_pdf.construire_html(
+        requete, [_ligne(), _ligne(employee_id=2, code_chantier="C2", chantier="Oujda")], datetime(2026, 11, 5, 9, 0)
+    )
+    assert '<td>C1</td><td class="emargement signature"></td>' in html
+    assert '<td>C2</td><td class="emargement signature"></td>' in html
+    assert '<td class="num">150</td><td></td><td></td></tr>' in html
