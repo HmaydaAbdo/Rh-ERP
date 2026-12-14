@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="defs" targetNamespace="http://staport/bpmn">
+  <bpmn:process id="retablir_en_poste" isExecutable="false">
+    <bpmn:startEvent id="debut" name="Sortie à rétablir"><bpmn:outgoing>f1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="verif" name="Vérifier : dernière sortie, employé sorti"><bpmn:incoming>f1</bpmn:incoming><bpmn:outgoing>f2</bpmn:outgoing></bpmn:task>
+    <bpmn:task id="chant" name="Reprendre chantier et équipe de la sortie"><bpmn:incoming>f2</bpmn:incoming><bpmn:outgoing>f3</bpmn:outgoing></bpmn:task>
+    <bpmn:task id="paie" name="Retirer le marqueur STC du bulletin"><bpmn:incoming>f3</bpmn:incoming><bpmn:outgoing>f4</bpmn:outgoing></bpmn:task>
+    <bpmn:task id="hs" name="Remettre les heures sup en règle normale"><bpmn:incoming>f4</bpmn:incoming><bpmn:outgoing>f5</bpmn:outgoing></bpmn:task>
+    <bpmn:task id="comptes" name="Réactiver les comptes de connexion"><bpmn:incoming>f5</bpmn:incoming><bpmn:outgoing>f6</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="fin" name="Employé en poste"><bpmn:incoming>f6</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="debut" targetRef="verif"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="verif" targetRef="chant"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="chant" targetRef="paie"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="paie" targetRef="hs"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="hs" targetRef="comptes"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="comptes" targetRef="fin"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="d"><bpmndi:BPMNPlane id="p" bpmnElement="retablir_en_poste">
+    <bpmndi:BPMNShape id="s_debut" bpmnElement="debut"><dc:Bounds x="60" y="102" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="33" y="145" width="90" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_verif" bpmnElement="verif"><dc:Bounds x="141" y="80" width="130" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_chant" bpmnElement="chant"><dc:Bounds x="316" y="80" width="130" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_paie" bpmnElement="paie"><dc:Bounds x="491" y="80" width="130" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_hs" bpmnElement="hs"><dc:Bounds x="666" y="80" width="130" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_comptes" bpmnElement="comptes"><dc:Bounds x="841" y="80" width="130" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_fin" bpmnElement="fin"><dc:Bounds x="1016" y="102" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="989" y="145" width="90" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="e1" bpmnElement="f1"><di:waypoint x="96" y="120"/><di:waypoint x="141" y="120"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e2" bpmnElement="f2"><di:waypoint x="271" y="120"/><di:waypoint x="316" y="120"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e3" bpmnElement="f3"><di:waypoint x="446" y="120"/><di:waypoint x="491" y="120"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e4" bpmnElement="f4"><di:waypoint x="621" y="120"/><di:waypoint x="666" y="120"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e5" bpmnElement="f5"><di:waypoint x="796" y="120"/><di:waypoint x="841" y="120"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e6" bpmnElement="f6"><di:waypoint x="971" y="120"/><di:waypoint x="1016" y="120"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -70,7 +70,7 @@ Règles :
   complète ;
 - Entrants et STC / Sortie : jours travaillés et observation sont rendus à tous ; salaire, montant et masses seulement à
   qui lit la Rémunération (« montants seulement ») ;
-- le statut ne change plus dans « Modifier » (`400`) : il suit les actions Sortie, Annuler la sortie et Réembaucher.
+- le statut ne change plus dans « Modifier » (`400`) : il suit les actions Sortie, Rétablir en poste et Réembaucher.
   Un employé en poste doit avoir un chantier (`400`) ;
 - Sortie : au mois (ni futur, ni avant le mois d'embauche, ni avant le dernier mois payé), motif obligatoire :
   **STC** ou **Abandon** (les deux seuls motifs, décision du 2026-12-09). La fiche passe « Sorti »
@@ -79,12 +79,16 @@ Règles :
 - la paie pose les mêmes deux motifs : « STC » (observation `stc`) ou « Abandon » (observation `sortie`, ou employé
   payé le mois précédent et absent du fichier), confirmés par le responsable paie un par un ou en lot) ; elle n'est jamais bloquée : une sortie déjà
   enregistrée au mois importé reste acquise, la ligne du mois est son dernier salaire (ni retour, ni second départ) ;
-- Annuler la sortie : la dernière sortie disparaît, la fiche redevient « En poste » avec la date d'embauche, le chantier
-  et l'équipe de la période, et les comptes liés désactivés sont réactivés. Refusée après une paie d'un mois postérieur
-  (Réembaucher). Elle retire aussi le marqueur « STC » ou « Abandon » de l'observation du bulletin du mois.
+- Rétablir en poste (ex-« Annuler la sortie », décision du 2026-12-14) : sans réembauche, la dernière sortie disparaît
+  (STC ou Abandon, posée à la main, par l'import des statuts ou par l'import de paie), la fiche redevient « En poste »
+  avec la date d'embauche, le chantier et l'équipe de la **sortie**, et les comptes liés désactivés sont réactivés. Une
+  paie d'un mois postérieur n'est pas un obstacle (l'employé est resté, par exemple après négociation d'un STC). Le
+  marqueur « STC » ou « Abandon » du bulletin du mois est retiré, et la ligne d'heures sup du mois repasse en règle
+  normale. Même permission que la sortie (`EMPLOYEE_SORTIE`), route `POST /employees/{id}/sortie/annulation`, journal
+  `EMPLOYE_SORTIE_ANNULATION`. Seule la dernière sortie peut être rétablie.
 - Réembaucher (KAN-329) : ouvre une nouvelle période d'emploi pour un employé sorti. Fenêtre partagée (fiche, liste,
   formulaire « Créer », écran Paie) : nouvelle date d'embauche (après le mois de sortie et le dernier mois payé, jamais
-  future ; une sortie et un retour dans le même mois se règlent par « Annuler la sortie »), fonction, chantier et équipe
+  future ; une sortie et un retour dans le même mois se règlent par « Rétablir en poste »), fonction, chantier et équipe
   d'avant la sortie préremplis, dernier salaire prérempli (le changer demande `EMPLOYEE_REMUNERATION_WRITE`). Même
   règle d'âge qu'à l'embauche (15 ans, confirmation sous 18 ans), chantier clôturé réactivé sur demande
   (`CHANTIER_WRITE`). L'ancienne sortie reste enregistrée (cycles calculés). Les comptes de connexion liés ne sont
@@ -150,7 +154,7 @@ Les assistants Paie et Heures supplémentaires, et la paie quand elle crée ou e
 | Analytique Employés : masses et tranches de salaire | `PAIE_READ` et `EMPLOYEE_REMUNERATION_READ` ; « Mouvements mois par mois » (décomptes sans montant) : `PAIE_READ` seul |
 | Bouton « Exporter » de la page Employés (menu : Mouvements du mois en PDF, CNSS à redéclarer en Excel) et « Exporter en PDF » | `EMPLOYEE_EXPORT` (CNSS à redéclarer : aussi la lecture CNSS) |
 | Type « Statuts de sortie » de l'assistant « Importer » | `EMPLOYEE_SORTIE` |
-| Bouton « Sortie » (liste, fiche d'un employé en poste) et « Annuler la sortie » (fiche d'un employé sorti) | `EMPLOYEE_SORTIE` |
+| Bouton « Sortie » (liste, fiche d'un employé en poste) et « Rétablir en poste » (fiche d'un employé sorti) | `EMPLOYEE_SORTIE` |
 | Bouton « Supprimer » (liste) | `EMPLOYEE_DELETE` |
 | Lien sidebar « Documents » et route `/documents` (attestation de travail) | `DOCUMENT_ADMIN_EDITER` + `EMPLOYEE_READ` |
 

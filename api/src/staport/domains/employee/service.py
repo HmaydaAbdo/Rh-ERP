@@ -715,9 +715,10 @@ class ServiceEmployee:
         *,
         peut_reactiver_chantier: bool,
     ) -> EmployeeSortieResultat:
-        """Retire la dernière sortie faite par erreur : la fiche redevient « En poste » avec la date d'embauche, le
-        chantier et l'équipe de la période, et ses comptes sont réactivés. Impossible après une paie d'un mois
-        postérieur (réembaucher) ou pour une sortie constatée par un bulletin (corriger le bulletin)."""
+        """Rétablit en poste l'employé de sa dernière sortie (STC ou Abandon, posée à la main, par l'import des
+        statuts ou par l'import de paie), sans réembauche : la fiche reprend la date d'embauche, le chantier et
+        l'équipe de la période, ses comptes sont réactivés, et le bulletin et les heures sup du mois de la sortie
+        repassent en règle normale. Une paie postérieure à la sortie n'est pas un obstacle : l'employé est resté."""
         action = self._auditeur.auditer(s, "EMPLOYE_SORTIE_ANNULATION", TypeOperation.UPDATE, "Employee", i)
         async with s.begin(), action:
             x = await self._obtenir(s, i)
@@ -741,11 +742,6 @@ class ServiceEmployee:
                     .order_by(Paie.periode.desc())
                 )
             ).all()
-            posterieur = await s.execute(
-                select(func.count()).select_from(Paie).where(Paie.employee_id == i, Paie.periode > sortie.periode)
-            )
-            if posterieur.scalar_one() > 0:
-                raise SortieImpossible("Une paie postérieure à la sortie existe : utilisez « Réembaucher ».")
             chantier, equipe = sortie.chantier_id, sortie.equipe_id
             if chantier is None and bulletins:
                 chantier, equipe = bulletins[0].chantier_id, bulletins[0].equipe_id

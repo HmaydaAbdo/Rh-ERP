@@ -528,3 +528,52 @@ def test_sortir_un_employe_en_stc_recalcule_sa_ligne_puis_annuler_la_sortie_la_r
     )
     assert annulation.status_code == 200, annulation.text
     assert (apres["stcOuSortie"], apres["stcDh"], apres["netAPayerDh"]) == (False, 0.0, 50.0)
+
+
+def test_retablir_en_poste_apres_une_paie_posterieure_remet_le_bulletin_et_les_heures_sup_en_regle_normale(
+    plateforme: Plateforme, entetes: dict[str, str], jeu: Jeu
+) -> None:
+    """STC au mois M puis employé resté (négociation) : une paie de M+1 existe, la remise en poste reste permise."""
+    with plateforme.moteur.begin() as c:
+        c.execute(text("UPDATE paie SET periode = 202501 WHERE id = :i"), {"i": jeu.bulletins[0]})
+    ligne = _creer(plateforme, entetes, jeu, 0, periode="2025-01", heuresSupplementaires="2").json()
+    employe = plateforme.client.get(f"/employees/{jeu.employes[0]}", headers=entetes).json()
+    sortie = plateforme.client.post(
+        f"/employees/{jeu.employes[0]}/sortie",
+        headers=entetes,
+        json={"version": employe["version"], "periode": "2025-01", "motif": "STC"},
+    )
+
+    with plateforme.moteur.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO paie (employee_id, periode, fonction_id, chantier_id, equipe_id, "
+                "nombre_jours_travailles, salaire_mensuel, salaire_total) "
+                "VALUES (:e, 202502, :f, :c, NULL, 26, 100, 100)"
+            ),
+            {"e": jeu.employes[0], "f": jeu.fonction, "c": jeu.chantier},
+        )
+
+    def observation() -> str | None:
+        with plateforme.moteur.connect() as c:
+            return c.execute(
+                text("SELECT observation FROM paie WHERE id = :i"), {"i": jeu.bulletins[0]}
+            ).scalar_one_or_none()
+
+    en_stc = (
+        observation(),
+        plateforme.client.get(f"/heures-supp/{ligne['id']}", headers=entetes).json()["stcOuSortie"],
+    )
+    retablie = plateforme.client.post(
+        f"/employees/{jeu.employes[0]}/sortie/annulation",
+        headers=entetes,
+        json={"version": sortie.json()["employe"]["version"]},
+    )
+    apres = plateforme.client.get(f"/heures-supp/{ligne['id']}", headers=entetes).json()
+
+    assert sortie.status_code == 200, sortie.text
+    assert en_stc == ("STC", True)
+    assert retablie.status_code == 200, retablie.text
+    assert retablie.json()["employe"]["statut"] == "ACTIF"
+    assert observation() is None
+    assert (apres["stcOuSortie"], apres["stcDh"]) == (False, 0.0)

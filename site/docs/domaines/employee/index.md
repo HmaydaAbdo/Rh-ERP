@@ -110,7 +110,7 @@ L'assistant RH n'accède aux employés que par des **outils MCP de lecture**, en
 - Une fiche « En poste » (`ACTIF`) a un chantier et peut avoir une équipe. Une fiche « Sorti »
   (`INACTIF`) n’a ni chantier ni équipe courants. La fonction est conservée. Les bulletins gardent
   leurs affectations de période, même après une sortie ou une mutation. Le statut ne change que par les actions
-  « Sortie » et « Annuler la sortie » (règles dans [droits](droits.md)), ou par la paie.
+  « Sortie » et « Rétablir en poste » (règles dans [droits](droits.md)), ou par la paie.
 - Fonction, chantier et équipe sont résolus par les façades des domaines propriétaires. Une
   référence inconnue est refusée. `equipeId: null` signifie sans équipe; le formulaire convertit le
   choix synthétique « Orphelins (sans équipe) » en `null`, jamais en identifiant `0`.
@@ -368,14 +368,22 @@ statuts) :
 
 | Domaine | Ce qui suit | Comment |
 |---|---|---|
-| Paie | `observation` du bulletin du mois de sortie | prend exactement le motif (« STC » ou « Abandon »), en **écrasant** l'ancienne observation ; l'annulation de la sortie retire le marqueur |
+| Paie | `observation` du bulletin du mois de sortie | prend exactement le motif (« STC » ou « Abandon »), en **écrasant** l'ancienne observation ; « Rétablir en poste » retire le marqueur |
 | Heures supplémentaires | indicateur STC/Abandon, STC (DH) et Net à payer de la ligne du mois | recalculés par `heuresupp/ecouteur.py` ; le forfait est conservé |
-| Comptes de connexion | accès de l'employé | désactivés à la sortie (aussi par l'import de paie), réactivés à l'annulation |
+| Comptes de connexion | accès de l'employé | désactivés à la sortie (aussi par l'import de paie), réactivés au rétablissement en poste |
 
 Les autres lectures (effectifs de chantier, CNSS à redéclarer, Cycles d'emploi, Sorties du mois, IA et MCP) partent de
 `employe_sortie` et du statut en direct : rien à synchroniser. Dans l'autre sens, un bulletin marqué « STC » ou
 « Abandon » constate le départ à son mois (`paie/fiche_employe.py`) ; la propagation garantit que modifier ensuite ce
 bulletin ne défait jamais une sortie posée côté Employé (`tests/test_coherence_sorties.py`).
+
+### Rétablir en poste sans réembauche
+
+Quand une sortie (STC ou Abandon) est annulée, par exemple après négociation, l'employé garde sa période d'emploi : pas
+de nouvelle date d'embauche, pas de nouvelle période, même si une paie postérieure existe. Le processus complet, avec son
+BPMN, est dans [Rétablir en poste](../../processus/retablir-en-poste.mdx). Effets sortants, dans la même transaction
+(`employee/propagation.py`) : bulletin du mois de la sortie sans marqueur, heures sup du mois en règle normale, comptes de
+connexion réactivés, chantier et équipe de la sortie. Aucun module n'impose ce rétablissement (pas d'effet entrant).
 
 ## Import des statuts de sortie
 

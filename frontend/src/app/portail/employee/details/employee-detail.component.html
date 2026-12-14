@@ -31,7 +31,7 @@
           @if (employee.statut === 'ACTIF') {
             <button stp-button variant="secondary" icon="log-out" type="button" (click)="sortieOuverte.set(true)">Sortie</button>
           } @else {
-            <button stp-button variant="secondary" icon="history" type="button" [loading]="annulationEnCours()" (click)="annulerSortie(employee)">Annuler la sortie</button>
+            <button stp-button variant="secondary" icon="history" type="button" [loading]="annulationEnCours()" (click)="annulerSortie(employee)">Rétablir en poste</button>
           }
         }
         @if (peutReembaucher() && employee.statut === 'INACTIF') {

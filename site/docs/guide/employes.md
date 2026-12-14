@@ -40,8 +40,11 @@ chantier, Licenciement, Retraite, Décès, STC ou Autre (à préciser).
 
 La fiche passe « Sorti », sans chantier ni équipe, et le compte de connexion lié à cette personne est désactivé.
 
-En cas d'erreur, « Annuler la sortie » rétablit la situation précédente, tant qu'aucune paie d'un mois suivant n'existe.
-Un départ venu d'un bulletin « STC » ou « sortie » se corrige en corrigeant le bulletin.
+Si le départ est annulé (erreur, ou employé resté après négociation d'un STC), le bouton « Rétablir en poste » sur la
+fiche de l'employé sorti le remet « En poste » sans réembauche, même si une paie existe déjà après la sortie. Il retrouve
+son chantier et son équipe d'avant la sortie, son compte de connexion est réactivé, et le bulletin et les heures
+supplémentaires du mois de la sortie repassent en règle normale (plus de STC). Cela vaut aussi pour un départ venu d'un
+bulletin « STC » ou « sortie ».
 
 ## Réembaucher
 

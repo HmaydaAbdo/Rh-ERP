@@ -1,0 +1,37 @@
+---
+title: Rétablir en poste un employé sorti
+---
+
+import BpmnViewer from "@site/src/components/BpmnViewer";
+
+# Rétablir en poste un employé sorti (sans réembauche)
+
+**Acteur** : le gestionnaire de paie (permission `EMPLOYEE_SORTIE`). **Quand** : une sortie STC ou Abandon est annulée,
+par erreur ou après négociation, y compris quand la paie du mois est déjà enregistrée et marquée STC, ou qu'une paie
+postérieure existe. Seule la dernière sortie peut être rétablie.
+
+<BpmnViewer src="bpmn/retablir-en-poste.bpmn" />
+
+## Règles
+
+- L'employé garde sa période d'emploi : pas de nouvelle date d'embauche (la date de la période est reprise de la sortie).
+- Chantier et équipe : ceux de la sortie (à défaut, ceux du dernier bulletin). Un chantier clôturé est réactivé sur demande
+  par qui a `CHANTIER_WRITE`.
+- Le bulletin du mois de la sortie perd son marqueur « STC » ou « Abandon » ; la ligne d'heures supplémentaires du mois
+  repasse en règle normale (STC à zéro, net recalculé, forfait conservé).
+- Les comptes de connexion désactivés à la sortie sont réactivés d'office.
+
+
+**Effets sortants** (tous dans la même transaction, par `employee/propagation.py`) :
+
+| Module touché | Effet |
+|---|---|
+| Paie | le marqueur « STC » ou « Abandon » de l'observation du bulletin du mois de la sortie est retiré ; montants et autres mois inchangés |
+| Heures supplémentaires | la ligne du mois repasse en règle normale : STC (DH) à zéro, net à payer recalculé, forfait conservé |
+| Comptes de connexion | les comptes désactivés à la sortie sont réactivés |
+| Chantier / Équipe | la fiche reprend ceux de la sortie ; un chantier clôturé est réactivé sur demande par qui a `CHANTIER_WRITE` |
+| Cycles d'emploi, effectifs, CNSS, Sorties du mois, IA et MCP | lecture directe de `employe_sortie` et du statut : rien à synchroniser |
+
+**Effets entrants** : aucun module n'impose ce rétablissement. Un nouvel import de paie ou de statuts peut reposer une
+sortie, par le même chemin qu'avant.
+

@@ -126,12 +126,12 @@ export class EmployeeDetailComponent {
     });
   }
 
-  /** Une sortie faite par erreur : la fiche redevient « En poste » avec son chantier, son équipe et son compte. */
+  /** Sortie (STC ou Abandon) annulée par négociation ou par erreur : la fiche redevient « En poste », sans réembauche. */
   protected annulerSortie(employe: Employee): void {
     this.confirmation.confirm({
-      header: 'Annuler la sortie',
-      message: `${employe.nomPrenom} redeviendra « En poste » avec son chantier et son équipe d’avant la sortie, et son compte de connexion sera réactivé.`,
-      acceptLabel: 'Annuler la sortie',
+      header: 'Rétablir en poste',
+      message: `${employe.nomPrenom} redeviendra « En poste » avec son chantier et son équipe d’avant la sortie, sans réembauche. Son compte de connexion sera réactivé, et son bulletin et ses heures supplémentaires du mois de la sortie repasseront en règle normale (plus de STC).`,
+      acceptLabel: 'Rétablir en poste',
       rejectLabel: 'Garder la sortie',
       accept: () => {
         this.annulationEnCours.set(true);
@@ -140,7 +140,7 @@ export class EmployeeDetailComponent {
           .pipe(finalize(() => this.annulationEnCours.set(false)))
           .subscribe((resultat) => {
             this.employee.set(resultat.employe);
-            this.notifications.add({ severity: 'success', summary: 'Sortie annulée', life: 4000 });
+            this.notifications.add({ severity: 'success', summary: 'Employé rétabli en poste', life: 4000 });
           });
       }
     });

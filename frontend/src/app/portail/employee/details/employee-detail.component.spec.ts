@@ -123,11 +123,11 @@ describe('EmployeeDetailComponent', () => {
     expect(page.querySelector('stp-badge')?.textContent?.trim()).toBe('Sorti');
   });
 
-  it('propose « Sortie » à un employé en poste, « Annuler la sortie » à un employé sorti, avec le droit de sortie', () => {
+  it('propose « Sortie » à un employé en poste, « Rétablir en poste » à un employé sorti, avec le droit de sortie', () => {
     const boutons = (page: HTMLElement) => Array.from(page.querySelectorAll('button')).map((b) => b.textContent?.trim());
     expect(boutons(afficher([...LECTURE, 'EMPLOYEE_SORTIE']).page)).toContain('Sortie');
     TestBed.resetTestingModule();
-    expect(boutons(afficher([...LECTURE, 'EMPLOYEE_SORTIE'], { ...EMPLOYE, statut: 'INACTIF' }).page)).toContain('Annuler la sortie');
+    expect(boutons(afficher([...LECTURE, 'EMPLOYEE_SORTIE'], { ...EMPLOYE, statut: 'INACTIF' }).page)).toContain('Rétablir en poste');
     TestBed.resetTestingModule();
     expect(boutons(afficher(LECTURE).page)).not.toContain('Sortie');
   });

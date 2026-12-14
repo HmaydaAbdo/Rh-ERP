@@ -190,7 +190,7 @@ export class EmployeeFormComponent {
       disabled(chemin.fonctionId, () => !this.ecritEmploi());
       disabled(chemin.chantierId, () => !this.ecritEmploi());
       disabled(chemin.equipeId, () => !this.ecritEmploi());
-      disabled(chemin.statut, () => true); // le statut suit les actions Sortie et Annuler la sortie
+      disabled(chemin.statut, () => true); // le statut suit les actions Sortie et Rétablir en poste
       disabled(chemin.dateNaissance, () => !this.ecritPersonnel());
       disabled(chemin.salaire, () => this.salaireVerrouille());
       disabled(chemin.typeSalaire, () => this.salaireVerrouille());
