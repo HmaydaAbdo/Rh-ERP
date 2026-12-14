@@ -13,9 +13,10 @@ import { MenuAction } from '../../../shared/ui/menu/menu-button.component';
 import { SplitButtonComponent } from '../../../shared/ui/menu/split-button.component';
 import { FunctionImportResult } from '../models/function.model';
 import { FunctionService } from '../services/function.service';
+import { telechargerFichier } from '../../../shared/utils/telecharger-fichier';
 
 /**
- * Les actions des fonctions — Importer (avec le modèle Excel dans son menu) et Nouvelle fonction — posées une seule fois dans
+ * Les actions des fonctions — Exporter, Importer (avec le modèle Excel dans son menu) et Nouvelle fonction — posées une seule fois dans
  * l'en-tête de la page (voir `FunctionVuesComponent`). Chaque bouton n'apparaît qu'avec sa permission. Un import réussi prévient
  * la page par `importe`, qui recharge la vue.
  */
@@ -26,7 +27,7 @@ import { FunctionService } from '../services/function.service';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class FunctionActionsComponent {
-  protected readonly colonnesIgnorees: TableColumn[] = [{ field: 'numeroLigne', header: 'Ligne' }, { field: 'libelle', header: 'Libellé' }, { field: 'raison', header: 'Raison' }];
+  protected readonly colonnesIgnorees: TableColumn[] = [{ field: 'numeroLigne', header: 'Ligne' }, { field: 'abreviation', header: 'Abréviation' }, { field: 'raison', header: 'Raison' }];
   /** Des fonctions ont été importées : la vue affichée doit se recharger. */
   readonly importe = output<void>();
 
@@ -43,6 +44,7 @@ export class FunctionActionsComponent {
   protected readonly importResult = signal<FunctionImportResult | null>(null);
   protected readonly showImportResultDialog = signal(false);
   protected readonly downloadingTemplate = signal(false);
+  protected readonly exporting = signal(false);
 
   /** Le modèle Excel se télécharge depuis le menu du bouton « Importer » : c'est le fichier qu'il attend. */
   protected readonly menuImport: MenuAction[] = [
@@ -57,6 +59,15 @@ export class FunctionActionsComponent {
     }
   ];
 
+  /** Toutes les fonctions (Abréviation, Libellé), au format de l'import : on complète les libellés puis on réimporte le fichier. */
+  protected onExport(): void {
+    this.exporting.set(true);
+    this.functionService
+      .exporter()
+      .pipe(finalize(() => this.exporting.set(false)))
+      .subscribe((blob) => telechargerFichier(blob, 'Fonctions.xlsx'));
+  }
+
   protected onTriggerImport(): void {
     this.fileInput().nativeElement.click();
   }
@@ -66,14 +77,7 @@ export class FunctionActionsComponent {
     this.functionService
       .telechargerModele()
       .pipe(finalize(() => this.downloadingTemplate.set(false)))
-      .subscribe((blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const lien = document.createElement('a');
-        lien.href = url;
-        lien.download = 'Modele_Import_Fonctions.xlsx';
-        lien.click();
-        window.URL.revokeObjectURL(url);
-      });
+      .subscribe((blob) => telechargerFichier(blob, 'Modele_Import_Fonctions.xlsx'));
   }
 
   protected onFileSelected(event: Event): void {
@@ -95,7 +99,7 @@ export class FunctionActionsComponent {
           this.messageService.add({
             severity: 'success',
             summary: 'Import terminé',
-            detail: `${result.crees} créée(s) sur ${result.totalLignes} ligne(s)`,
+            detail: `${result.crees} créée(s), ${result.modifies} libellé(s) complété(s) sur ${result.totalLignes} ligne(s)`,
             life: 6000
           });
           this.importe.emit();

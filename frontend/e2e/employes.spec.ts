@@ -16,7 +16,7 @@ const EQUIPES = [
 const FONCTIONS = [{ id: 2, code: null, libelle: 'CH. CAMION', effectif: 1, actifs: 1 }];
 const EMPLOYE = {
   id: 9, version: 0, nomPrenom: 'ALAMI Karim', cin: 'AB1234', dateNaissance: '1988-04-12', dateEmbauche: '2019-03-01',
-  fonction: { id: 2, libelle: 'CH. CAMION' }, chantier: { id: 3, code: 'C168' }, equipe: { id: 5, code: 'OP', libelle: 'Opérateurs' }, salaire: null, typeSalaire: null, statut: 'ACTIF'
+  fonction: { id: 2, abreviation: 'CH. CAMION' }, chantier: { id: 3, code: 'C168' }, equipe: { id: 5, code: 'OP', libelle: 'Opérateurs' }, salaire: null, typeSalaire: null, statut: 'ACTIF'
 };
 
 function routes() {
@@ -45,7 +45,7 @@ function routes() {
     'POST /employees/search': () => pageDe([EMPLOYE]),
     'GET /chantiers/3': () => ({ id: 3, code: 'C168', designation: 'Nador', actif: true }),
     'GET /equipes/5': () => ({ id: 5, code: 'OP', libelle: 'Opérateurs', actif: true }),
-    'GET /functions/2': () => ({ id: 2, libelle: 'CH. CAMION', actif: true }),
+    'GET /functions/2': () => ({ id: 2, abreviation: 'CH. CAMION', actif: true }),
     'POST /chantiers/search': () => pageDe([]),
     'POST /equipes/search': () => pageDe([]),
     'POST /functions/search': () => pageDe([])

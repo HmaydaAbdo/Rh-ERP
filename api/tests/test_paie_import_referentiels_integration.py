@@ -48,10 +48,10 @@ async def _verifier_referentiels(url: str) -> None:
     try:
         async with sessions() as session, session.begin():
             ancienne_fonction = (
-                await session.execute(text("INSERT INTO fonction (libelle) VALUES ('Ancienne') RETURNING id"))
+                await session.execute(text("INSERT INTO fonction (abreviation) VALUES ('Ancienne') RETURNING id"))
             ).scalar_one()
             fonction = (
-                await session.execute(text("INSERT INTO fonction (libelle) VALUES ('Nouvelle') RETURNING id"))
+                await session.execute(text("INSERT INTO fonction (abreviation) VALUES ('Nouvelle') RETURNING id"))
             ).scalar_one()
             ancien_chantier = (
                 await session.execute(text("INSERT INTO chantier (code, actif) VALUES ('ANCIEN', true) RETURNING id"))
@@ -147,7 +147,9 @@ async def _verifier_referentiels(url: str) -> None:
                     {"id": employe},
                 )
             ).scalar_one() == 1
-            fonction_absente = await session.execute(text("SELECT count(*) FROM fonction WHERE libelle = 'ABSENTE'"))
+            fonction_absente = await session.execute(
+                text("SELECT count(*) FROM fonction WHERE abreviation = 'ABSENTE'")
+            )
             chantier_absent = await session.execute(text("SELECT count(*) FROM chantier WHERE code = 'INCONNU'"))
             equipe_absente = await session.execute(text("SELECT count(*) FROM equipe WHERE code = 'XYZ'"))
             assert fonction_absente.scalar_one() == 0
@@ -171,7 +173,7 @@ async def _verifier_automatique(url: str) -> None:
     try:
         async with sessions() as session, session.begin():
             fonction = (
-                await session.execute(text("INSERT INTO fonction (libelle) VALUES ('Ancienne') RETURNING id"))
+                await session.execute(text("INSERT INTO fonction (abreviation) VALUES ('Ancienne') RETURNING id"))
             ).scalar_one()
             chantier = (
                 await session.execute(text("INSERT INTO chantier (code, actif) VALUES ('FERME', false) RETURNING id"))
@@ -202,7 +204,7 @@ async def _verifier_automatique(url: str) -> None:
         async with sessions() as session:
             avec_droits = await service.analyser(session, fichier, 202611, rouvrir_chantiers=True, creer_fonctions=True)
             assert avec_droits.erreurs == []
-            assert [f.libelle for f in avec_droits.fonctions_a_creer] == ["Nouvelle fonction"]
+            assert [f.abreviation for f in avec_droits.fonctions_a_creer] == ["Nouvelle fonction"]
             assert [c.code for c in avec_droits.chantiers_a_rouvrir] == ["FERME"]
             assert not avec_droits.chantiers_clotures
             nombre = (await session.execute(text("SELECT count(*) FROM fonction"))).scalar_one()
@@ -217,7 +219,7 @@ async def _verifier_automatique(url: str) -> None:
         async with sessions() as session:
             assert (await session.execute(text("SELECT actif FROM chantier WHERE code = 'FERME'"))).scalar_one() is True
             creee = (
-                await session.execute(text("SELECT id FROM fonction WHERE libelle = 'Nouvelle fonction'"))
+                await session.execute(text("SELECT id FROM fonction WHERE abreviation = 'Nouvelle fonction'"))
             ).scalar_one()
             assert (
                 await session.execute(text("SELECT fonction_id FROM paie WHERE periode = 202611"))

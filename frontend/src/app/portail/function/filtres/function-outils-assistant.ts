@@ -4,11 +4,11 @@ import { z } from 'zod';
 import { FunctionFiltres } from './function-filtres';
 
 const parametres = z.object({
-  libelle: z
+  recherche: z
     .string()
-    .max(100)
+    .max(255)
     .describe(
-      'Libellé de la fonction à rechercher ; chaîne vide pour retirer le filtre.',
+      'Texte cherché dans l’abréviation ou le libellé de la fonction ; chaîne vide pour retirer le filtre.',
     ),
 });
 
@@ -21,10 +21,10 @@ export function outilFiltresFonctions(
   return {
     name: 'fonctions_regler_filtres',
     description:
-      'Règle le filtre de la page « Fonctions » actuellement ouverte (libellé). À utiliser seulement si l’écran ouvert est la liste des fonctions. Ne change pas de page.',
+      'Règle le filtre de la page « Fonctions » actuellement ouverte (abréviation ou libellé). À utiliser seulement si l’écran ouvert est la liste des fonctions. Ne change pas de page.',
     parameters: parametres,
-    handler: async ({ libelle }) => {
-      appliquer({ libelle });
+    handler: async ({ recherche }) => {
+      appliquer({ recherche });
       return 'Filtre appliqué à la page des fonctions.';
     },
   };

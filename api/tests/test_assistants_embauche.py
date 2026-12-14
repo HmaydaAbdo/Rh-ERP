@@ -90,7 +90,7 @@ def test_la_mise_a_jour_n_exige_que_les_groupes_qui_changent() -> None:
 def test_la_paie_ne_cree_un_mineur_qu_avec_confirmation(plateforme: Plateforme, connecter: Any) -> None:
     entetes = {"Authorization": f"Bearer {connecter(*ADMIN)['accessToken']}"}
     with plateforme.moteur.begin() as c:
-        c.execute(text("INSERT INTO fonction (libelle) VALUES ('Recrue KAN335') ON CONFLICT DO NOTHING"))
+        c.execute(text("INSERT INTO fonction (abreviation) VALUES ('Recrue KAN335') ON CONFLICT DO NOTHING"))
         c.execute(text("INSERT INTO chantier (code) VALUES ('CH-335') ON CONFLICT DO NOTHING"))
     ligne = _ligne("Jeune Recrue", "ZM335")
     ligne[1], ligne[11] = "Recrue KAN335", "CH-335"

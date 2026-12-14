@@ -114,7 +114,7 @@ def construire_analytique(periode: int, lignes: list[Ligne], pas_tranche: Decima
         fonctions.append(
             PaieFonctionMasse(
                 id=fonction.id,
-                libelle=fonction.libelle,
+                libelle=fonction.abreviation,
                 masse=mesure.masse,
                 effectif=mesure.effectif,
                 stc=mesure.stc,

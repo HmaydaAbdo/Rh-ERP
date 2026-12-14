@@ -47,7 +47,7 @@ singulier et en français, sauf `fonction` (le modèle s'appelle `Function`), `e
 
 | Table | Clé métier (unique) | Colonnes | Clés étrangères |
 |---|---|---|---|
-| `fonction` | `libelle` (unique sans casse, forme canonique imposée : espaces internes réduits, `0011`) | `libelle` (100, non nul), `version` | — |
+| `fonction` | `abreviation` (unique sans casse, forme canonique imposée : espaces internes réduits, `0011` puis `0026`) | `abreviation` (100, non nul), `libelle` (255, facultatif, forme canonique s'il est renseigné), `version` | — |
 | `chantier` | `code` (unique sans casse, forme canonique imposée, `0011`) | `code` (100, non nul), `designation` (500), `nom` (255), `nature` (30, nullable avant qualification), `localisation` (2048), `latitude`/`longitude` (`NUMERIC(11,8)`, paire nullable), `afficher_sur_carte` (booléen non nul, faux), `source_erp` (booléen, non nul, faux), `actif` (booléen, non nul, vrai), `version` | — |
 | `equipe` | Voir le [modèle du domaine Équipe](../domaines/equipe/index.md#modèle-de-données) | `code` (50), `libelle` (100), tous deux non nuls, `version` | — |
 | `employe` | `cin` (unique, forme canonique `^[A-Z0-9]+$` imposée, `0011`) | `nom_prenom` (150), `cin` (30), `date_naissance`, `date_embauche`, `statut` (`ACTIF`/`INACTIF`), tous non nuls, `version` ; `salaire` (`NUMERIC(10,0)`, ≥ 0) et `type_salaire` (`MENSUEL`/`JOURNALIER`), nullables — état courant dérivé de la Paie, voir [ADR 0010](../decisions/0010-employe-etat-du-dernier-mois-de-paie.md) |
@@ -105,7 +105,7 @@ Le compte applicatif n'a que `SELECT` et `INSERT` sur ces tables (voir `afterMig
 
 | Donnée | Garantie en base | Garantie en service |
 |---|---|---|
-| Fonction (`libelle`) | `V27` : index unique sur `UPPER(BTRIM(libelle))` ; `0011` : contrainte `ck_fonction_libelle_canonique` (espaces internes réduits) | Espaces réduits, comparaison insensible à la casse, `409` |
+| Fonction (`abreviation`) | `V27` : index unique sur `UPPER(BTRIM(...))` ; `0011` : contrainte canonique (espaces internes réduits) ; `0026` : colonne renommée en `abreviation`, index `uk_fonction_abreviation_normalise` et contrainte `ck_fonction_abreviation_canonique` | Espaces réduits, comparaison insensible à la casse, `409` |
 | Chantier (`code`) | `V27` : index unique sur `UPPER(BTRIM(code))` ; `0011` : contrainte `ck_chantier_code_canonique` | Espaces réduits, comparaison insensible à la casse, `409` |
 | Équipe (`code`, `libelle`) | `V25` : index uniques sur `UPPER(BTRIM(...))` ; `0011` : contraintes `ck_equipe_code_canonique`, `ck_equipe_libelle_canonique` | Espaces réduits, comparaison insensible à la casse, `409` |
 | Employé (`cin`) | `V27` : index unique sur `UPPER(BTRIM(cin))` ; `0011` : contrainte `ck_employe_cin_canonique` (`^[A-Z0-9]+$`) et fusion auditée des doublons | Espaces retirés, majuscules, lettres et chiffres seulement, `409` |

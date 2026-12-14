@@ -80,7 +80,7 @@ class ServiceRapportPaie:
             .outerjoin(Equipe, Equipe.id == Paie.equipe_id)
             .join(Fonction, Fonction.id == Paie.fonction_id)
             .where(*conditions)
-            .order_by(Fonction.libelle, Employee.nom_prenom)
+            .order_by(Fonction.abreviation, Employee.nom_prenom)
         )
         conditions_evolution = _conditions(_periodes_recentes(requete.periode, 13), requete)
         est_stc = func.lower(func.btrim(Paie.observation, " \t\n\r\f\v")).in_(MARQUEURS_SQL)
@@ -394,7 +394,7 @@ class ServiceRapportPaie:
                     paie, employe, _chantier_ligne, equipe, fonction = detail.valeurs
                     valeurs = [
                         employe.nom_prenom,
-                        fonction.libelle,
+                        fonction.abreviation,
                         employe.cin,
                         _quantite(paie.nombre_jours_travailles),
                         _quantite(paie.jours_recuperation_ouvrable),
@@ -682,7 +682,7 @@ def _groupes_fonctions(
 ) -> dict[str, list[tuple[Paie, Employee, Chantier, Equipe | None, Fonction]]]:
     groupes: dict[str, list[tuple[Paie, Employee, Chantier, Equipe | None, Fonction]]] = {}
     for ligne in lignes:
-        groupes.setdefault(ligne[4].libelle, []).append(ligne)
+        groupes.setdefault(ligne[4].abreviation, []).append(ligne)
     return groupes
 
 
@@ -708,7 +708,7 @@ def _tableaux_fonctions(
 ) -> list[tuple[str, float]]:
     par_fonction: dict[str, list[tuple[Paie, Employee, Chantier, Equipe | None, Fonction]]] = {}
     for ligne in lignes:
-        par_fonction.setdefault(ligne[4].libelle, []).append(ligne)
+        par_fonction.setdefault(ligne[4].abreviation, []).append(ligne)
     elements = [_point_repartition(libelle, groupe) for libelle, groupe in par_fonction.items()]
     elements.sort(key=lambda element: (-element.masse, element.libelle.casefold()))
     return _tableaux_repartition(elements, "FONCTION", reserve_premiere=reserve_premiere)
@@ -1074,7 +1074,7 @@ def _filtres_actifs(
     if requete.fonction_id is not None:
         fonction = next((f for _, _, _, _, f in lignes if f.id == requete.fonction_id), None)
         if fonction is not None:
-            filtres.append("Fonction : " + fonction.libelle)
+            filtres.append("Fonction : " + fonction.abreviation)
     if requete.nom_prenom and requete.nom_prenom.strip():
         filtres.append("Nom & prénom contient : " + requete.nom_prenom)
     if requete.cin and requete.cin.strip():

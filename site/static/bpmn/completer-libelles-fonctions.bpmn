@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="defs" targetNamespace="http://staport/bpmn">
+  <bpmn:process id="completer_libelles_fonctions" isExecutable="false">
+    <bpmn:startEvent id="debut" name="Libellés à compléter"><bpmn:outgoing>f1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="exporter" name="Exporter les fonctions (Fonctions.xlsx)"><bpmn:incoming>f1</bpmn:incoming><bpmn:outgoing>f2</bpmn:outgoing></bpmn:task>
+    <bpmn:task id="remplir" name="Remplir la colonne Libellé"><bpmn:incoming>f2</bpmn:incoming><bpmn:incoming>f6</bpmn:incoming><bpmn:outgoing>f3</bpmn:outgoing></bpmn:task>
+    <bpmn:task id="importer" name="Importer le fichier et tout valider"><bpmn:incoming>f3</bpmn:incoming><bpmn:outgoing>f4</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="valide" name="Toutes les lignes valides ?"><bpmn:incoming>f4</bpmn:incoming><bpmn:outgoing>f5</bpmn:outgoing><bpmn:outgoing>f6</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:task id="appliquer" name="Compléter les libellés, créer les abréviations inconnues"><bpmn:incoming>f5</bpmn:incoming><bpmn:outgoing>f7</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="fin" name="Libellés à jour, audités"><bpmn:incoming>f7</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="debut" targetRef="exporter"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="exporter" targetRef="remplir"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="remplir" targetRef="importer"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="importer" targetRef="valide"/>
+    <bpmn:sequenceFlow id="f5" name="oui" sourceRef="valide" targetRef="appliquer"/>
+    <bpmn:sequenceFlow id="f6" name="non : rien n'est écrit, corriger" sourceRef="valide" targetRef="remplir"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="appliquer" targetRef="fin"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="d"><bpmndi:BPMNPlane id="p" bpmnElement="completer_libelles_fonctions">
+    <bpmndi:BPMNShape id="s_debut" bpmnElement="debut"><dc:Bounds x="60" y="102" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="33" y="145" width="90" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_exporter" bpmnElement="exporter"><dc:Bounds x="141" y="80" width="130" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_remplir" bpmnElement="remplir"><dc:Bounds x="316" y="80" width="130" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_importer" bpmnElement="importer"><dc:Bounds x="491" y="80" width="130" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_valide" bpmnElement="valide" isMarkerVisible="true"><dc:Bounds x="666" y="95" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="646" y="55" width="90" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_appliquer" bpmnElement="appliquer"><dc:Bounds x="761" y="80" width="150" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_fin" bpmnElement="fin"><dc:Bounds x="956" y="102" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="929" y="145" width="90" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="e1" bpmnElement="f1"><di:waypoint x="96" y="120"/><di:waypoint x="141" y="120"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e2" bpmnElement="f2"><di:waypoint x="271" y="120"/><di:waypoint x="316" y="120"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e3" bpmnElement="f3"><di:waypoint x="446" y="120"/><di:waypoint x="491" y="120"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e4" bpmnElement="f4"><di:waypoint x="621" y="120"/><di:waypoint x="666" y="120"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e5" bpmnElement="f5"><di:waypoint x="716" y="120"/><di:waypoint x="761" y="120"/><bpmndi:BPMNLabel><dc:Bounds x="728" y="102" width="16" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e6" bpmnElement="f6"><di:waypoint x="691" y="145"/><di:waypoint x="691" y="230"/><di:waypoint x="381" y="230"/><di:waypoint x="381" y="160"/><bpmndi:BPMNLabel><dc:Bounds x="450" y="236" width="170" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e7" bpmnElement="f7"><di:waypoint x="911" y="120"/><di:waypoint x="956" y="120"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>

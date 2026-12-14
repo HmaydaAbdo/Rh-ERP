@@ -32,7 +32,7 @@ const ITEMS = [
 
 const fiche = (id: number): Employee => ({
   id, version: 0, nomPrenom: `Employé ${id}`, cin: `TEST${id}`, dateNaissance: '1990-01-01', dateEmbauche: '2020-01-01',
-  fonction: { id: 7, libelle: 'MACON' }, chantier: { id: 1, code: 'C168' }, equipe: null,
+  fonction: { id: 7, abreviation: 'MACON' }, chantier: { id: 1, code: 'C168' }, equipe: null,
   salaire: null, typeSalaire: null, statut: 'ACTIF', matriculeCnss: null, dateDeclarationCnss: null, civilite: null
 });
 const pageEmployes = (content: Employee[], total = 48) => ({ content, page: { size: 24, number: 0, totalElements: total, totalPages: 2 } });
@@ -318,7 +318,7 @@ describe('CartesPerimetreComponent', () => {
 
   it('montre les fiches des employés au dernier niveau et pagine', async () => {
     employes.search.mockReturnValue(of({
-      content: [{ id: 9, nomPrenom: 'Zahra Idrissi', cin: 'CD456', fonction: { id: 1, libelle: 'MACON' }, chantier: { id: 1, code: 'C168' }, equipe: null, statut: 'ACTIF' }],
+      content: [{ id: 9, nomPrenom: 'Zahra Idrissi', cin: 'CD456', fonction: { id: 1, abreviation: 'MACON' }, chantier: { id: 1, code: 'C168' }, equipe: null, statut: 'ACTIF' }],
       page: { size: 24, number: 0, totalElements: 30, totalPages: 2 }
     }) as never);
     const page = await ouvrir('/chantiers/cartes?chantierIds=1&equipeIds=5&fonctionIds=7');

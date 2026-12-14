@@ -85,7 +85,7 @@ def _referentiel(p: Plateforme) -> Referentiel:
     suffixe = uuid.uuid4().hex[:8].upper()
     with p.moteur.begin() as c:
         fonction = c.execute(
-            text("INSERT INTO fonction (libelle) VALUES (:l) RETURNING id"), {"l": f"Fonction {suffixe}"}
+            text("INSERT INTO fonction (abreviation) VALUES (:l) RETURNING id"), {"l": f"Fonction {suffixe}"}
         ).scalar_one()
         chantier = c.execute(
             text("INSERT INTO chantier (code, designation, nom) VALUES (:c, 'Désignation', :n) RETURNING id"),

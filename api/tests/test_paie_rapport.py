@@ -36,7 +36,7 @@ def test_rapport_sans_paie_pour_le_mois_est_introuvable(plateforme: Plateforme, 
 
 def test_gabarit_pdf_et_regroupement_des_equipes() -> None:
     chantier = SimpleNamespace(id=1, code="CH01", nom="Chantier A")
-    fonction = SimpleNamespace(libelle="Conducteur")
+    fonction = SimpleNamespace(abreviation="Conducteur")
     lignes: list[tuple[Any, Any, Any, Any, Any]] = []
     for equipe_id, (nom, equipe) in enumerate((("Alice", "CH"), ("Bob", "OP"), ("Claire", "Autre")), start=1):
         paie = SimpleNamespace(
@@ -335,7 +335,7 @@ def _lignes_fonctions(nombre: int) -> list[Any]:
             SimpleNamespace(nom_prenom=f"Employé {index}"),
             chantier,
             None,
-            SimpleNamespace(libelle=f"Fonction {index:02}"),
+            SimpleNamespace(abreviation=f"Fonction {index:02}"),
         )
         for index in range(nombre)
     ]
@@ -397,7 +397,7 @@ def test_requete_evolution_agrege_sous_les_filtres_et_omet_les_mois_absents(
     plateforme: Plateforme, monkeypatch: Any
 ) -> None:
     suffixe = uuid4().hex[:10].upper()
-    fonction = Fonction(libelle=f"Rapport {suffixe}")
+    fonction = Fonction(abreviation=f"Rapport {suffixe}")
     chantier = Chantier(code=f"R{suffixe}", nom="Chantier rapport")
     equipe = Equipe(code=f"E{suffixe}", libelle=f"Équipe {suffixe}")
     employe = Employee(

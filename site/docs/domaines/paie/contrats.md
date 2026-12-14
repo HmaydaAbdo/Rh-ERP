@@ -37,7 +37,7 @@ Les références y sont développées :
 | Champ de réponse | Structure | Description |
 |---|---|---|
 | `employee` | `{ id: integer, nomPrenom: string, cin: string }` | Identité de l'employé. |
-| `fonction` | `{ id: integer, libelle: string }` | Fonction du bulletin. |
+| `fonction` | `{ id: integer, abreviation: string }` | Fonction du bulletin (son abréviation). |
 | `chantier` | `{ id: integer, code: string, designation: string|null }` | Chantier du bulletin. |
 | `equipe` | `{ id: integer, code: string, libelle: string }|null` | Équipe du bulletin ou absence d'équipe. |
 
@@ -74,7 +74,7 @@ Les collections de mois et de marchés utilisent les résumés suivants :
 |---|---|---|
 | `Kpi` | `masse:number`, `effectif:integer`, `coutMoyen:number|null`, `nombreChantiers:integer`, `stc:integer`, `stcMontant:number` | Masse et STC en DH; effectifs en personnes; coût moyen absent sans bulletin. |
 | Répartition chantier/équipe | `id:integer|null`, `code:string|null`, `libelle:string|null`, `masse:number`, `effectif:integer`, `stc:integer`, `stcMontant:number` | Tous les groupes du mois; l'équipe absente possède une référence nulle. |
-| Répartition fonction | `id:integer`, `libelle:string`, `masse:number`, `effectif:integer`, `stc:integer`, `stcMontant:number` | Tous les groupes fonction du mois. |
+| Répartition fonction | `id:integer`, `libelle:string` (abréviation de la fonction), `masse:number`, `effectif:integer`, `stc:integer`, `stcMontant:number` | Tous les groupes fonction du mois. |
 | `Tranche` | `min:number`, `max:number|null`, `effectif:integer` | Minimum inclus, maximum exclu; dernière tranche ouverte. |
 | `Evolution` | `periode:string`, `masse:number`, `effectif:integer`, `stc:integer`, `stcMontant:number` | Tous les mois disponibles du périmètre, du plus ancien au plus récent. |
 | `Qualite` | `sansEquipe:integer`, `sansObservation:integer` | Bulletins du mois auxquels manque une information facultative. |
@@ -175,7 +175,7 @@ Le modèle Excel utilisateur respecte l'ordre historique suivant (trois lignes d
 | `PaieImportAnalyseDto` | `periode:string`, `totalLignes:integer`, `erreurs:Erreur[]`, `chantiersClotures:ChantierCloture[]`, `cinInconnus:CinInconnu[]`, `ecarts:Ecart[]`, `departs:Depart[]`, `retours:Retour[]`, `fonctionsACreer:FonctionACreer[]`, `chantiersARouvrir:ChantierCloture[]`, `controlesPeriode:ControlePeriode[]`, `blocagesPeriode:ControlePeriode[]`, `pret:boolean` | Résultat sans écriture; `pret` exige l'absence d'erreur, chantier clôturé, CIN inconnu, écart et contrôle de période non confirmé. `fonctionsACreer` et `chantiersARouvrir` annoncent ce que l'import fera seul pour qui a `FUNCTION_WRITE` / `CHANTIER_WRITE` ; ils ne bloquent pas. |
 | `ControlePeriode` | `code:PERIODE_COURANTE_OU_FUTURE|MOIS_HORS_CYCLE|MOIS_SAUTE|CONTENU_DEJA_IMPORTE|MOIS_DEJA_IMPORTE|MOIS_ANTERIEUR_AU_DERNIER`, `message:string`, `periodeReference:string|null` | Période à confirmer explicitement; `periodeReference` : le mois dont le contenu est repris. |
 | `Erreur` | `numeroLigne:integer`, `cin:string|null`, `nomPrenom:string|null`, `raison:string` | Numéro réel Excel et correction attendue. |
-| `FonctionACreer` | `libelle:string`, `lignes:integer[]` | Fonction du fichier absente du référentiel, créée par l'import (`FUNCTION_WRITE`). |
+| `FonctionACreer` | `abreviation:string`, `lignes:integer[]` | Fonction du fichier absente du référentiel, créée par l'import (`FUNCTION_WRITE`). |
 | `ChantierCloture` | `chantierId:integer`, `code:string`, `designation:string|null`, `lignes:integer[]` | Marché cité à rouvrir ou à corriger dans le fichier. |
 | `CinInconnu` | `numeroLigne:integer`, `cin:string`, `nomPrenom:string|null`, `fonction:string`, `chantier:string`, `equipe:string|null`, `salaire:number` | Données disponibles pour créer une fiche. |
 | `Ecart` | `employeId:integer`, `numeroLigne:integer`, `cin:string`, `nomPrenom:string`, `champs:Champ[]` | Champs à aligner. |

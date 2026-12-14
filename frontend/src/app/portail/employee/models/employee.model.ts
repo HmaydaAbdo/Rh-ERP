@@ -22,7 +22,7 @@ export interface Employee {
   /** Vide pour qui ne voit pas les données personnelles (`EmployeeDroits`). */
   dateNaissance: string | null;
   dateEmbauche: string;
-  fonction: Pick<FunctionReference, 'id' | 'libelle'>;
+  fonction: Pick<FunctionReference, 'id' | 'abreviation'>;
   chantier: Pick<ChantierReference, 'id' | 'code'> | null;
   /** État du dernier mois de paie : vides tant qu'aucune paie ne les a renseignés. Le salaire et son type ne sont envoyés
    * qu'à qui voit la rémunération (null sinon) ; pour lui, un salaire null signifie « à compléter ». */

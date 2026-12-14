@@ -394,7 +394,7 @@ class ServiceImportPaie:
         async with session.begin():
             employees = {x.cin.strip().upper(): x for x in (await session.execute(select(Employee))).scalars()}
             fonctions_lues = list((await session.execute(select(Fonction))).scalars())
-            fonctions = {x.libelle.strip().upper() for x in fonctions_lues}
+            fonctions = {x.abreviation.strip().upper() for x in fonctions_lues}
             chantiers_lus = list((await session.execute(select(Chantier))).scalars())
             chantiers = {x.code.strip().upper(): x for x in chantiers_lus}
             equipes_lues = list((await session.execute(select(Equipe))).scalars())
@@ -525,7 +525,7 @@ class ServiceImportPaie:
                 lignes_existantes += 1  # signalé une seule fois pour le mois (MOIS_DEJA_IMPORTE), pas ligne par ligne
             if fonction and fonction.upper() not in fonctions and creer_fonctions and len(fonction) <= 100:
                 a_creer = fonctions_a_creer.setdefault(
-                    fonction.upper(), PaieImportFonctionACreer(libelle=fonction, lignes=[])
+                    fonction.upper(), PaieImportFonctionACreer(abreviation=fonction, lignes=[])
                 )
                 a_creer.lignes.append(numero)
             elif fonction and fonction.upper() not in fonctions and len(fonction) <= 100:
@@ -838,7 +838,9 @@ class ServiceImportPaie:
         action = self._auditeur.auditer(session, "PAIE_IMPORT", TypeOperation.CREATE, "Paie")
         async with session.begin(), action as audit_import:
             employees = {x.cin.strip().upper(): x for x in (await session.execute(select(Employee))).scalars()}
-            fonctions = {x.libelle.strip().upper(): x.id for x in (await session.execute(select(Fonction))).scalars()}
+            fonctions = {
+                x.abreviation.strip().upper(): x.id for x in (await session.execute(select(Fonction))).scalars()
+            }
             chantiers = {x.code.strip().upper(): x.id for x in (await session.execute(select(Chantier))).scalars()}
             equipes = {x.code.strip().upper(): x.id for x in (await session.execute(select(Equipe))).scalars()}
             await self._preparer_referentiels(
@@ -931,7 +933,7 @@ class ServiceImportPaie:
             audit_import.perimetre["employes_mis_a_jour"] = employes_mis_a_jour
             audit_import.perimetre["departs"] = len(motifs)
             audit_import.perimetre["retours"] = len(analyse.retours)
-            audit_import.perimetre["fonctions_creees"] = [f.libelle for f in analyse.fonctions_a_creer]
+            audit_import.perimetre["fonctions_creees"] = [f.abreviation for f in analyse.fonctions_a_creer]
             audit_import.perimetre["chantiers_rouverts"] = [c.code for c in analyse.chantiers_a_rouvrir]
             await session.flush()
         return PaieImportResult(
@@ -982,10 +984,10 @@ class ServiceImportPaie:
     ) -> None:
         """Crée les fonctions inconnues et rouvre les chantiers clôturés annoncés par l'analyse (même transaction)."""
         for a_creer in fonctions_a_creer:
-            fonction = Fonction(libelle=a_creer.libelle)
+            fonction = Fonction(abreviation=a_creer.abreviation)
             session.add(fonction)
             await session.flush()
-            fonctions[a_creer.libelle.strip().upper()] = fonction.id
+            fonctions[a_creer.abreviation.strip().upper()] = fonction.id
         if chantiers_a_rouvrir:
             ids = [c.chantier_id for c in chantiers_a_rouvrir]
             for chantier in (await session.execute(select(Chantier).where(Chantier.id.in_(ids)))).scalars():
@@ -1030,7 +1032,9 @@ class ServiceImportPaie:
                 raise ErreurImportPaie(f"La ligne Excel {numero} contient des erreurs à corriger avant le wizard.")
         async with session.begin():
             employees = {x.cin.strip().upper(): x for x in (await session.execute(select(Employee))).scalars()}
-            fonctions = {x.libelle.strip().upper(): x.id for x in (await session.execute(select(Fonction))).scalars()}
+            fonctions = {
+                x.abreviation.strip().upper(): x.id for x in (await session.execute(select(Fonction))).scalars()
+            }
             chantiers = {x.code.strip().upper(): x.id for x in (await session.execute(select(Chantier))).scalars()}
             equipes = {x.code.strip().upper(): x.id for x in (await session.execute(select(Equipe))).scalars()}
             citees = lignes_alignees | lignes_creees
@@ -1043,7 +1047,7 @@ class ServiceImportPaie:
                 async with audit_referentiels as journal_referentiels:
                     await self._preparer_referentiels(session, a_creer, a_rouvrir, fonctions)
                     journal_referentiels.nombre_elements = len(a_creer) + len(a_rouvrir)
-                    journal_referentiels.perimetre["fonctions_creees"] = [f.libelle for f in a_creer]
+                    journal_referentiels.perimetre["fonctions_creees"] = [f.abreviation for f in a_creer]
                     journal_referentiels.perimetre["chantiers_rouverts"] = [c.code for c in a_rouvrir]
             par_id = {employe.id: (cin, ligne) for cin, ligne in par_cin.items() if (employe := employees.get(cin))}
             if len(ids) != len(set(ids)) or any(

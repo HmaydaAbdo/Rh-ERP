@@ -40,7 +40,7 @@ export class EmployeeListComponent {
   protected readonly columns = new ColumnState([
     { field: 'nomPrenom', header: 'Nom & prénom', minWidth: 200 },
     { field: 'cin', header: 'CIN' },
-    { field: 'fonction', header: 'Fonction', sortField: 'fonction.libelle' },
+    { field: 'fonction', header: 'Fonction', sortField: 'fonction.abreviation' },
     { field: 'chantier', header: 'Chantier', sortField: 'chantier.code' },
     { field: 'equipe', header: 'Équipe', sortField: 'equipe.libelle' },
     ...(this.droits.voitRemuneration() ? [{ field: 'salaire', header: 'Salaire', align: 'text-end' }] : []),

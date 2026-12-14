@@ -50,7 +50,7 @@ async def employe_existe(s: AsyncSession, employee_id: int) -> bool:
 
 async def bulletins_de(s: AsyncSession, employee_id: int) -> list[Bulletin]:
     q = (
-        select(Paie, Fonction.libelle, Chantier.code, Equipe.code)
+        select(Paie, Fonction.abreviation, Chantier.code, Equipe.code)
         .join(Fonction, Fonction.id == Paie.fonction_id)
         .join(Chantier, Chantier.id == Paie.chantier_id)
         .outerjoin(Equipe, Equipe.id == Paie.equipe_id)

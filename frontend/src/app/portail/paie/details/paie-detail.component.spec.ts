@@ -18,7 +18,7 @@ const BULLETIN: Paie = {
   version: 0,
   employee: { id: 9, nomPrenom: 'Ali Alaoui', cin: 'AB123' },
   periode: '2026-08',
-  fonction: { id: 1, libelle: 'MACON' },
+  fonction: { id: 1, abreviation: 'MACON' },
   chantier: { id: 2, code: 'C196', designation: 'Marrakech' },
   equipe: { id: 3, code: 'CH', libelle: 'Chauffeurs' },
   nombreJoursTravailles: 26,

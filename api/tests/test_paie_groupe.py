@@ -28,7 +28,7 @@ def jeu(plateforme: Plateforme) -> Iterator[Jeu]:
     marque = uuid.uuid4().hex[:8].upper()
     with plateforme.moteur.begin() as c:
         fonction = c.execute(
-            text("INSERT INTO fonction (libelle) VALUES (:l) RETURNING id"), {"l": f"GRP {marque}"}
+            text("INSERT INTO fonction (abreviation) VALUES (:l) RETURNING id"), {"l": f"GRP {marque}"}
         ).scalar_one()
         chantier = c.execute(
             text("INSERT INTO chantier (code, designation) VALUES (:c, 'Groupe') RETURNING id"), {"c": f"G{marque}"}

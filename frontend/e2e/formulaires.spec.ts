@@ -6,8 +6,8 @@ import { mockApi, page as pageDe } from './support/api-mock';
 const DROITS = ['EMPLOYEE_READ', 'EMPLOYEE_CREATE', 'EMPLOYEE_UPDATE', 'EMPLOYEE_IDENTITE_WRITE', 'EMPLOYEE_EMPLOI_WRITE', 'EMPLOYEE_PERSONNEL_READ', 'EMPLOYEE_PERSONNEL_WRITE', 'EMPLOYEE_REMUNERATION_READ', 'EMPLOYEE_REMUNERATION_WRITE', 'EMPLOYEE_CNSS_READ', 'EMPLOYEE_CNSS_WRITE', 'FUNCTION_READ', 'CHANTIER_READ', 'PAIE_READ', 'PAIE_WRITE', 'EQUIPE_READ', 'USER_MANAGE', 'ROLE_MANAGE'];
 
 const FONCTIONS = pageDe([
-  { id: 1, libelle: 'MACON' },
-  { id: 3, libelle: 'CHAUFFEUR' }
+  { id: 1, abreviation: 'MACON' },
+  { id: 3, abreviation: 'CHAUFFEUR' }
 ]);
 const CHANTIERS = pageDe([
   { id: 2, code: 'C196', designation: 'Marrakech', actif: true },
@@ -27,7 +27,7 @@ test.describe('Formulaires (Signal Forms)', () => {
       'POST /functions/search': () => FONCTIONS,
       'POST /chantiers/search': () => CHANTIERS,
       'POST /equipes/search': () => pageDe([]),
-      'GET /functions/*': () => ({ id: 3, libelle: 'CHAUFFEUR' }),
+      'GET /functions/*': () => ({ id: 3, abreviation: 'CHAUFFEUR' }),
       'GET /chantiers/*': () => ({ id: 4, code: 'C168', designation: 'Nador', actif: true })
     };
 
@@ -48,7 +48,7 @@ test.describe('Formulaires (Signal Forms)', () => {
       const mock = await mockApi(page, { username: 'rh', permissions: DROITS }, {
         ...routes,
         'POST /employees': () => ({ id: 15 }),
-        'GET /employees/15': () => ({ id: 15, nomPrenom: 'Zahra Idrissi', cin: 'CD456', dateNaissance: '1985-01-31', dateEmbauche: '2018-05-14', fonction: { id: 3, libelle: 'CHAUFFEUR' }, chantier: { id: 4, code: 'C168' }, equipe: null, salaire: null, typeSalaire: null, statut: 'ACTIF' })
+        'GET /employees/15': () => ({ id: 15, nomPrenom: 'Zahra Idrissi', cin: 'CD456', dateNaissance: '1985-01-31', dateEmbauche: '2018-05-14', fonction: { id: 3, abreviation: 'CHAUFFEUR' }, chantier: { id: 4, code: 'C168' }, equipe: null, salaire: null, typeSalaire: null, statut: 'ACTIF' })
       });
       await page.goto('/employees/new');
 
@@ -91,7 +91,7 @@ test.describe('Formulaires (Signal Forms)', () => {
       'POST /chantiers/search': () => CHANTIERS,
       'POST /equipes/search': () => pageDe([]),
       'GET /employees/*': () => ({ id: 9, nomPrenom: 'Ali Alaoui', cin: 'AB123' }),
-      'GET /functions/*': () => ({ id: 1, libelle: 'MACON' }),
+      'GET /functions/*': () => ({ id: 1, abreviation: 'MACON' }),
       'GET /chantiers/*': () => ({ id: 2, code: 'C196', designation: 'Marrakech', actif: true })
     };
 
@@ -99,7 +99,7 @@ test.describe('Formulaires (Signal Forms)', () => {
       const mock = await mockApi(page, { username: 'rh', permissions: DROITS }, {
         ...routes,
         'POST /paie': () => ({ id: 40 }),
-        'GET /paie/40': () => ({ id: 40, employee: { id: 9, nomPrenom: 'Ali Alaoui', cin: 'AB123' }, periode: '2026-08', fonction: { id: 1, libelle: 'MACON' }, chantier: { id: 2, code: 'C196', designation: 'Marrakech' }, equipe: null, nombreJoursTravailles: 26, joursRecuperationOuvrable: null, joursRecuperationDimanche: null, salaireMensuel: 4000.5, primeRoulageOrdinaire: null, primeRoulageDimanche: null, salaireTotal: 4000.5, observation: null })
+        'GET /paie/40': () => ({ id: 40, employee: { id: 9, nomPrenom: 'Ali Alaoui', cin: 'AB123' }, periode: '2026-08', fonction: { id: 1, abreviation: 'MACON' }, chantier: { id: 2, code: 'C196', designation: 'Marrakech' }, equipe: null, nombreJoursTravailles: 26, joursRecuperationOuvrable: null, joursRecuperationDimanche: null, salaireMensuel: 4000.5, primeRoulageOrdinaire: null, primeRoulageDimanche: null, salaireTotal: 4000.5, observation: null })
       });
       await page.goto('/paie/new');
 

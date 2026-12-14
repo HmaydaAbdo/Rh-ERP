@@ -149,7 +149,7 @@ async def test_analyse_signale_un_bulletin_deja_present_avant_import(
                         statut=EmployeeStatut.ACTIF,
                     )
                 ],
-                [Ligne(id=1, libelle="Conducteur")],
+                [Ligne(id=1, abreviation="Conducteur")],
                 [Ligne(id=2, code="C168", designation="Chantier", actif=chantier_actif)],
                 [],
                 [7],
@@ -226,7 +226,7 @@ async def test_import_met_a_jour_les_affectations_sans_supprimer_une_equipe_abse
         def __init__(self) -> None:
             resultats: list[list[object]] = [
                 [alice, bob],
-                [Ligne(id=2, libelle="Conducteur")],
+                [Ligne(id=2, abreviation="Conducteur")],
                 [Ligne(id=3, code="C168")],
                 [Ligne(id=4, code="OP")],
             ]

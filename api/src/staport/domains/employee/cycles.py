@@ -140,7 +140,7 @@ async def cycles(s: AsyncSession, employee_id: int | None = None) -> list[Employ
         bulletins[employe][periode] = Affectation(chantier, equipe, fonction)
     chantiers = dict((await s.execute(select(Chantier.id, Chantier.code))).all())
     equipes = dict((await s.execute(select(Equipe.id, Equipe.libelle))).all())
-    fonctions = dict((await s.execute(select(Fonction.id, Fonction.libelle))).all())
+    fonctions = dict((await s.execute(select(Fonction.id, Fonction.abreviation))).all())
 
     ce_mois = mois(date.today())
     lignes: list[EmployeeCycleReponse] = []

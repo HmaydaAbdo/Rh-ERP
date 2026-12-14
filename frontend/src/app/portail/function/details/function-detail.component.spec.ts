@@ -10,7 +10,7 @@ describe('FunctionDetailComponent', () => {
   const service = { getById: vi.fn() };
 
   function afficher(permissions: string[]) {
-    service.getById.mockReset().mockReturnValue(of({ id: 4, libelle: 'MACON' }));
+    service.getById.mockReset().mockReturnValue(of({ id: 4, abreviation: 'MACON', libelle: null }));
     TestBed.configureTestingModule({
       providers: [provideRouter([]), fournirRoute({ id: '4' }), fournirPermissions(permissions).providers, { provide: FunctionService, useValue: service }]
     });
@@ -24,7 +24,7 @@ describe('FunctionDetailComponent', () => {
 
     expect(service.getById).toHaveBeenCalledWith(4);
     expect(page.querySelector('h1')?.textContent).toBe('MACON');
-    expect(page.querySelector('dd')?.textContent).toBe('MACON');
+    expect([...page.querySelectorAll('dd')].map((x) => x.textContent)).toEqual(['MACON', 'Non renseigné']);
     expect(page.querySelector('.app-back')?.getAttribute('href')).toBe('/functions');
   });
 

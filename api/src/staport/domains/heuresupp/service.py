@@ -56,7 +56,7 @@ def rep(fiche: Fiche) -> HeureSuppReponse:
         nom_prenom=employe.nom_prenom,
         cin=employe.cin,
         fonction_id=fonction.id,
-        fonction=fonction.libelle,
+        fonction=fonction.abreviation,
         chantier_id=chantier.id,
         code_chantier=chantier.code,
         chantier=chantier.nom,
@@ -118,7 +118,7 @@ def _groupes(lignes: list[FicheEquipe], cle: str) -> list[Groupe]:
         if cle == "chantier":
             identifiant, code, libelle = chantier.id, chantier.code, chantier.nom or chantier.designation
         elif cle == "fonction":
-            identifiant, code, libelle = fonction.id, fonction.libelle, fonction.libelle
+            identifiant, code, libelle = fonction.id, fonction.abreviation, fonction.abreviation
         elif cle == "periode":
             identifiant = ligne.periode
             code = afficher_periode(identifiant)

@@ -40,7 +40,7 @@ _TRIS: dict[str, tuple[Any, str | None]] = {
     "observation": (Paie.observation, None),
     "employee.nomPrenom": (_EMPLOYEE.nom_prenom, "employee"),
     "employee.cin": (_EMPLOYEE.cin, "employee"),
-    "fonction.libelle": (_FONCTION.libelle, "fonction"),
+    "fonction.abreviation": (_FONCTION.abreviation, "fonction"),
     "chantier.code": (_CHANTIER.code, "chantier"),
     "chantier.nom": (_CHANTIER.nom, "chantier"),
     "chantier.designation": (_CHANTIER.designation, "chantier"),

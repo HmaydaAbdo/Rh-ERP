@@ -225,7 +225,9 @@ def test_un_cin_ecrit_autrement_retrouve_sa_fiche_et_un_cin_abime_est_refuse(
     from sqlalchemy import text
 
     with plateforme.moteur.begin() as c:
-        fonction = c.execute(text("INSERT INTO fonction (libelle) VALUES ('Canon KAN319') RETURNING id")).scalar_one()
+        fonction = c.execute(
+            text("INSERT INTO fonction (abreviation) VALUES ('Canon KAN319') RETURNING id")
+        ).scalar_one()
         chantier = c.execute(text("INSERT INTO chantier (code) VALUES ('CANON-319') RETURNING id")).scalar_one()
         c.execute(
             text(

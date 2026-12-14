@@ -116,7 +116,7 @@ Les vues Cartes et Analytique de **tous** les domaines (Chantier, Équipe, Fonct
 
 - **Mois de référence.** Les vues et l'assistant prennent par défaut le **dernier mois de paie importé**.
 - **Comparaison.** Elle porte sur le mois calendaire précédent ; sans bulletin ce mois-là elle est « indisponible », jamais zéro.
-- **Comparaison de deux mois (`paie_comparer`).** La façade analytique de la Paie renvoie les montants et effectifs des deux périodes, leurs écarts, les coûts moyens, les hausses et baisses parmi les groupes rendus et sur tout le périmètre. « Lequel a le plus augmenté parmi les trois premiers » utilise l'extrême des groupes rendus ; un groupe nouveau ou disparu n'a pas de variation. Une fonction dominante est celle qui a le plus d'employés payés ; à égalité, le libellé alphabétique vient en premier.
+- **Comparaison de deux mois (`paie_comparer`).** La façade analytique de la Paie renvoie les montants et effectifs des deux périodes, leurs écarts, les coûts moyens, les hausses et baisses parmi les groupes rendus et sur tout le périmètre. « Lequel a le plus augmenté parmi les trois premiers » utilise l'extrême des groupes rendus ; un groupe nouveau ou disparu n'a pas de variation. Une fonction dominante est celle qui a le plus d'employés payés ; à égalité, l'abréviation alphabétique vient en premier.
 - **Orphelins.** Les bulletins sans équipe sont comptés (`qualite.sansEquipe`) et filtrables par `equipeIds = 0`.
 
 ### Couche IA
@@ -267,7 +267,7 @@ Les types, contraintes et descriptions des requêtes et réponses sont centralis
 [les contrats du domaine](contrats.md).
 
 `PaieResponseDto` : `id`, `version`, `employee` (`id`, `nomPrenom`, `cin`), `periode` (`"aaaa-MM"`),
-`fonction` (`id`, `libelle`), `chantier` (`id`, `code`, `designation`), `equipe` (`id`, `code`, `libelle`, ou `null`),
+`fonction` (`id`, `abreviation`), `chantier` (`id`, `code`, `designation`), `equipe` (`id`, `code`, `libelle`, ou `null`),
 `nombreJoursTravailles`, `joursRecuperationOuvrable`, `joursRecuperationDimanche`,
 `salaireMensuel`, `primeRoulageOrdinaire`, `primeRoulageDimanche`, `salaireTotal`, `observation`.
 
@@ -322,7 +322,7 @@ date d'embauche (période close) ne changent plus la fiche. Le salaire de la fic
 Le **type de salaire** (mensuel ou journalier) n'est ni dans le fichier ni choisi : il se déduit du salaire (≤ 500 DH journalier, sinon mensuel). Seule la fiche Employé permet de le modifier à la main ; un type saisi à tort contredisait le montant (5 500 DH « journalier » donnait un S/H de 550 DH au lieu de 21).
 Un **chantier** ou une **équipe** absents du référentiel sont signalés et bloquent l'import (les chantiers viennent de
 l'ERP, les équipes ont leur propre domaine). Une **fonction** inconnue est **créée par l'import** pour qui a `FUNCTION_WRITE`
-(`fonctionsACreer` dans l'analyse, qui n'écrit rien ; libellé tel que dans le fichier, 100 caractères au plus) ; de même, un
+(`fonctionsACreer` dans l'analyse, qui n'écrit rien ; abréviation telle que dans le fichier, 100 caractères au plus, sans libellé) ; de même, un
 chantier clôturé est **rouvert par l'import** pour qui a `CHANTIER_WRITE` (`chantiersARouvrir`). Les deux opérations ont lieu
 dans la transaction de l'import, sont tracées dans le journal d'audit (`fonctions_creees`, `chantiers_rouverts`) et comptées
 dans le bilan. Sans le droit, le comportement est le blocage décrit ci-dessus.
@@ -362,7 +362,7 @@ que la saisie API; une récupération ou une prime facultative ne peut pas dépa
 | Colonne | Contenu | Statut dans l'import |
 |---|---|---|
 | A | Nom & prénom (comparé à la fiche) | Facultatif pour un employé connu ; requis pour créer un CIN inconnu |
-| B | Fonction (libellé) | Requis |
+| B | Fonction (abréviation) | Requis |
 | C | CIN (clé de l'employé) | Requis |
 | D | Nombre de jours travaillés | Requis |
 | E | Jours récupération ouvrable | Facultatif |

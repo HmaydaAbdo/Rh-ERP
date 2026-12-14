@@ -34,8 +34,8 @@ export function moduleFunction(functionService: FunctionService): ModulePerimetr
       filtreActif: (params) => filtreFunctionActif(lireFiltresFunction(params)),
       charger: (params) => {
         const criteres = versCriteresFunction(lireFiltresFunction(params));
-        return chargerToutLeReferentiel((page, taille) => functionService.search(criteres, { page, size: taille, sort: 'libelle,asc' })).pipe(
-          map((fonctions) => fonctions.map((fonction) => ({ id: fonction.id, code: null, libelle: fonction.libelle, detail: null, statut: null })))
+        return chargerToutLeReferentiel((page, taille) => functionService.search(criteres, { page, size: taille, sort: 'abreviation,asc' })).pipe(
+          map((fonctions) => fonctions.map((fonction) => ({ id: fonction.id, code: null, libelle: fonction.abreviation, detail: fonction.libelle, statut: null })))
         );
       },
       lien: (id) => ['/functions', id]

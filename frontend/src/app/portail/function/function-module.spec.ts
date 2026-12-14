@@ -11,7 +11,7 @@ describe('moduleFunction', () => {
 
   beforeEach(() => {
     recherche.mockReset();
-    recherche.mockReturnValue(of({ content: [{ id: 7, version: 0, libelle: 'MACON' }], page: { size: 200, number: 0, totalElements: 1, totalPages: 1 } }));
+    recherche.mockReturnValue(of({ content: [{ id: 7, version: 0, abreviation: 'MACON', libelle: 'Maçon' }], page: { size: 200, number: 0, totalElements: 1, totalPages: 1 } }));
   });
 
   it('décrit le module : référentiel de fonctions, descente fonction → chantier → équipe', () => {
@@ -26,17 +26,17 @@ describe('moduleFunction', () => {
     expect(module.ordre).toEqual(['FONCTION', 'CHANTIER', 'EQUIPE']);
   });
 
-  it('charge le référentiel filtré par libellé ; une fonction n’a pas de code', () => {
+  it('charge le référentiel filtré par abréviation ou libellé ; l’abréviation s’affiche, le libellé la précise', () => {
     let items: unknown;
-    module.catalogue!.charger(params({ libelle: 'mac' })).subscribe((valeur) => (items = valeur));
+    module.catalogue!.charger(params({ recherche: 'mac' })).subscribe((valeur) => (items = valeur));
 
-    expect(recherche).toHaveBeenCalledWith({ libelle: 'mac' }, { page: 0, size: 200, sort: 'libelle,asc' });
-    expect(items).toEqual([{ id: 7, code: null, libelle: 'MACON', detail: null, statut: null }]);
+    expect(recherche).toHaveBeenCalledWith({ recherche: 'mac' }, { page: 0, size: 200, sort: 'abreviation,asc' });
+    expect(items).toEqual([{ id: 7, code: null, libelle: 'MACON', detail: 'Maçon', statut: null }]);
   });
 
   it('sait si un filtre restreint le référentiel et où mène la fiche', () => {
     expect(module.catalogue!.filtreActif(params({}))).toBe(false);
-    expect(module.catalogue!.filtreActif(params({ libelle: 'mac' }))).toBe(true);
+    expect(module.catalogue!.filtreActif(params({ recherche: 'mac' }))).toBe(true);
     expect(module.catalogue!.lien(7)).toEqual(['/functions', 7]);
   });
 

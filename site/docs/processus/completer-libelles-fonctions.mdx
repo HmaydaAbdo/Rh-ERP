@@ -1,0 +1,43 @@
+---
+title: Compléter les libellés des fonctions
+---
+
+import BpmnViewer from "@site/src/components/BpmnViewer";
+
+# Compléter les libellés des fonctions
+
+**Acteur** : le gestionnaire du référentiel Fonction (permissions `FUNCTION_READ` pour exporter, `FUNCTION_IMPORT` pour
+réimporter). **Quand** : des fonctions n'ont que leur abréviation (celle des bulletins de paie) et on veut leur donner un
+libellé complet, en une fois, dans Excel.
+
+<BpmnViewer src="bpmn/completer-libelles-fonctions.bpmn" />
+
+## Étapes
+
+1. Écran **Fonctions**, bouton **Exporter** : `GET /functions/export` télécharge `Fonctions.xlsx`, avec toutes les
+   fonctions triées par abréviation (colonne A) et leur libellé actuel (colonne B, vide s'il n'est pas renseigné).
+2. Remplir la colonne **Libellé** dans Excel. Ne pas modifier la colonne Abréviation : elle sert de clé.
+3. Bouton **Importer** : `POST /functions/import` valide tout le fichier avant d'écrire.
+4. Si une ligne est invalide, rien n'est écrit ; la boîte de dialogue liste les lignes en cause, on corrige le fichier et
+   on réimporte.
+5. Sinon, dans une seule transaction : chaque abréviation connue reçoit son libellé, une abréviation inconnue est créée.
+   Le message final dit « X fonction(s) créée(s), Y libellé(s) complété(s) sur N ligne(s) ».
+
+## Règles
+
+- La correspondance se fait par abréviation, sans tenir compte de la casse ni des espaces en trop.
+- Un libellé vide ne change rien (il n'efface pas un libellé existant) ; un libellé identique non plus.
+- Une abréviation répétée dans le fichier, une abréviation manquante, une abréviation de plus de 100 caractères ou un
+  libellé de plus de 255 caractères rejettent tout le fichier.
+- Le même fichier peut être réimporté autant de fois que nécessaire : le résultat ne change pas.
+
+**Effets sortants** (même transaction) :
+
+| Module touché | Effet |
+|---|---|
+| Fonction | `fonction.libelle` renseigné ; une ligne d'historique `fonction_aud` par fonction modifiée ou créée ; une entrée d'audit d'import (`nombre_elements` = créations + mises à jour) |
+| Employé, Paie, Heures supplémentaires, Documents, Cartes et Analytique | Aucun : ils affichent l'abréviation, qui ne change pas |
+| IA (MCP) | `fonction_rechercher` et `fonction_fiche` rendent le nouveau libellé, et la recherche le trouve |
+
+**Effets entrants** : l'import de la paie et l'import Employé peuvent créer de nouvelles abréviations sans libellé ; elles
+apparaissent au prochain export, prêtes à être complétées.

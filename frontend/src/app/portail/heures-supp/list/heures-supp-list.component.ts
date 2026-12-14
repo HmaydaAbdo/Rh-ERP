@@ -30,7 +30,7 @@ export class HeuresSuppListComponent {
   protected readonly columns = new ColumnState([
     { field: 'periode', header: 'Mois', sortField: 'periode' }, { field: 'chantier', header: 'Chantier', sortField: 'chantier.code' },
     { field: 'employe', header: 'Employé', sortField: 'employee.nomPrenom' },
-    { field: 'cin', header: 'CIN', sortField: 'employee.cin' }, { field: 'fonction', header: 'Fonction', sortField: 'fonction.libelle' },
+    { field: 'cin', header: 'CIN', sortField: 'employee.cin' }, { field: 'fonction', header: 'Fonction', sortField: 'fonction.abreviation' },
     { field: 'salaireReferenceDh', header: 'Salaire référence', sortField: 'salaireReference' },
     { field: 'salaireHoraireDh', header: 'S/H', sortField: 'salaireHoraire' },
     { field: 'heuresSupplementaires', header: 'P/H', sortField: 'heures' }, { field: 'montantDh', header: 'Montant', sortField: 'montant' },

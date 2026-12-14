@@ -41,8 +41,8 @@
         <div class="app-controle__bloc">
           <strong>{{ (analyse.fonctionsACreer ?? []).length }} fonction(s) inconnue(s) seront créées</strong>
           <ul class="app-controle__puces">
-            @for (fonction of analyse.fonctionsACreer ?? []; track fonction.libelle) {
-              <li><span>{{ fonction.libelle }}</span><small>ligne(s) {{ fonction.lignes.join(', ') }}</small></li>
+            @for (fonction of analyse.fonctionsACreer ?? []; track fonction.abreviation) {
+              <li><span>{{ fonction.abreviation }}</span><small>ligne(s) {{ fonction.lignes.join(', ') }}</small></li>
             }
           </ul>
         </div>

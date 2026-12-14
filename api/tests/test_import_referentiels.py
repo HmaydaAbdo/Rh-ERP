@@ -22,7 +22,7 @@ def marque(plateforme: Plateforme) -> Iterator[str]:
     m = uuid.uuid4().hex[:6].upper()
     yield m
     with plateforme.moteur.begin() as c:
-        c.execute(text("DELETE FROM fonction WHERE libelle LIKE :m"), {"m": f"%{m}%"})
+        c.execute(text("DELETE FROM fonction WHERE abreviation LIKE :m"), {"m": f"%{m}%"})
         c.execute(text("DELETE FROM equipe WHERE code LIKE :m"), {"m": f"%{m}%"})
 
 
@@ -74,13 +74,22 @@ def _dernier_journal(plateforme: Plateforme, action: str) -> Any:
 def test_import_fonctions_cree_les_lignes_et_audite_le_fichier(
     plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], marque: str
 ) -> None:
-    contenu = _classeur([["Fonction"], [f"Maçon {marque}"], [None], [f"  Grutier {marque} "]])
+    contenu = _classeur(
+        [["Abréviation", "Libellé"], [f"Maçon {marque}", None], [None], [f"  Grutier {marque} ", " Grutier  à tour "]]
+    )
 
     reponse = _poster(plateforme, "/functions/import", _entetes(connecter), contenu)
 
     assert reponse.status_code == 200, reponse.text
-    assert reponse.json() == {"totalLignes": 2, "crees": 2, "ignores": 0, "lignesIgnorees": []}
-    assert _compter(plateforme, "fonction", "libelle", marque) == 2
+    assert reponse.json() == {"totalLignes": 2, "crees": 2, "modifies": 0, "ignores": 0, "lignesIgnorees": []}
+    assert _compter(plateforme, "fonction", "abreviation", marque) == 2
+    with plateforme.moteur.connect() as c:
+        libelles = dict(
+            c.execute(
+                text("SELECT abreviation, libelle FROM fonction WHERE abreviation LIKE :m"), {"m": f"%{marque}%"}
+            ).all()
+        )
+    assert libelles == {f"Maçon {marque}": None, f"Grutier {marque}": "Grutier à tour"}
     journal = _dernier_journal(plateforme, "FONCTION_IMPORT")
     assert (journal["resultat"], journal["nombre_elements"]) == ("SUCCES", 2)
     assert journal["perimetre"]["totalLignes"] == 2
@@ -89,19 +98,70 @@ def test_import_fonctions_cree_les_lignes_et_audite_le_fichier(
     assert len(journal["perimetre"]["fichierSha256"]) == 64
 
 
+def test_import_fonctions_accepte_l_ancien_fichier_a_une_colonne(
+    plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], marque: str
+) -> None:
+    reponse = _poster(plateforme, "/functions/import", _entetes(connecter), _classeur([["Fonction"], [f"U {marque}"]]))
+
+    assert reponse.status_code == 200, reponse.text
+    assert (reponse.json()["crees"], reponse.json()["modifies"]) == (1, 0)
+
+
+def test_l_export_rempli_puis_reimporte_complete_les_libelles_sans_rien_creer(
+    plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], marque: str
+) -> None:
+    """Décision du propriétaire (2026-12-14) : on exporte, on remplit le libellé, on réimporte le même fichier."""
+    with plateforme.moteur.begin() as c:
+        for abreviation in (f"CHEF {marque}", f"OUV {marque}", f"MAC {marque}"):
+            c.execute(text("INSERT INTO fonction (abreviation) VALUES (:a)"), {"a": abreviation})
+        c.execute(text("UPDATE fonction SET libelle = 'Maçon' WHERE abreviation = :a"), {"a": f"MAC {marque}"})
+    entetes = _entetes(connecter)
+
+    export = plateforme.client.get("/functions/export", headers=entetes)
+
+    assert export.status_code == 200, export.text
+    assert "Fonctions.xlsx" in export.headers["content-disposition"]
+    classeur = load_workbook(BytesIO(export.content))
+    feuille = classeur.worksheets[0]
+    lignes = [[c.value for c in ligne] for ligne in feuille.iter_rows()]
+    assert lignes[0] == ["Abréviation", "Libellé"]
+    assert [f"CHEF {marque}", None] in lignes and [f"MAC {marque}", "Maçon"] in lignes
+    for ligne in feuille.iter_rows(min_row=2):
+        if ligne[0].value == f"CHEF {marque}":
+            ligne[1].value = "  Chef   de chantier "
+        if ligne[0].value == f"MAC {marque}":
+            ligne[1].value = "Maçon"  # inchangé : ne compte pas
+    rempli = BytesIO()
+    classeur.save(rempli)
+
+    reponse = _poster(plateforme, "/functions/import", entetes, rempli.getvalue())
+
+    assert reponse.status_code == 200, reponse.text
+    assert (reponse.json()["crees"], reponse.json()["modifies"]) == (0, 1)
+    with plateforme.moteur.connect() as c:
+        libelles = dict(
+            c.execute(
+                text("SELECT abreviation, libelle FROM fonction WHERE abreviation LIKE :m"), {"m": f"%{marque}%"}
+            ).all()
+        )
+    assert libelles == {f"CHEF {marque}": "Chef de chantier", f"OUV {marque}": None, f"MAC {marque}": "Maçon"}
+
+
 def test_import_fonctions_rejette_tout_le_fichier_si_une_ligne_est_invalide(
     plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], marque: str
 ) -> None:
     existante = f"Existante {marque}"
     with plateforme.moteur.begin() as c:
-        c.execute(text("INSERT INTO fonction (libelle) VALUES (:l)"), {"l": existante})
+        c.execute(text("INSERT INTO fonction (abreviation) VALUES (:l)"), {"l": existante})
     contenu = _classeur(
         [
-            ["Fonction"],
-            [f"Valide {marque}"],
-            [existante.upper()],
-            [f"Valide {marque}".lower()],
-            ["x" * 101],
+            ["Abréviation", "Libellé"],
+            [f"Valide {marque}", None],
+            [existante.upper(), "Libellé rempli"],
+            [f"Valide {marque}".lower(), None],
+            ["x" * 101, None],
+            [None, "Sans abréviation"],
+            [f"Long {marque}", "y" * 256],
         ]
     )
 
@@ -109,16 +169,22 @@ def test_import_fonctions_rejette_tout_le_fichier_si_une_ligne_est_invalide(
 
     assert reponse.status_code == 400, reponse.text
     corps = reponse.json()
-    assert (corps["totalLignes"], corps["crees"], corps["ignores"]) == (4, 0, 3)
+    assert (corps["totalLignes"], corps["crees"], corps["modifies"], corps["ignores"]) == (6, 0, 0, 4)
     assert [(x["numeroLigne"], x["raison"]) for x in corps["lignesIgnorees"]] == [
-        (3, "Fonction déjà existante"),
-        (4, "Fonction déjà existante"),
-        (5, "Libellé trop long (max 100 caractères)"),
+        (4, "Abréviation en double dans le fichier"),
+        (5, "Abréviation trop longue (max 100 caractères)"),
+        (6, "Abréviation manquante"),
+        (7, "Libellé trop long (max 255 caractères)"),
     ]
-    assert _compter(plateforme, "fonction", "libelle", marque) == 1, "seule la fonction préexistante"
+    assert _compter(plateforme, "fonction", "abreviation", marque) == 1, "seule la fonction préexistante"
+    with plateforme.moteur.connect() as c:
+        assert (
+            c.execute(text("SELECT libelle FROM fonction WHERE abreviation = :a"), {"a": existante}).scalar_one()
+            is None
+        )
     journal = _dernier_journal(plateforme, "FONCTION_IMPORT")
     assert (journal["resultat"], journal["nombre_elements"]) == ("ECHEC", 0)
-    assert journal["motif"] == "3 ligne(s) rejetée(s) sur 4"
+    assert journal["motif"] == "4 ligne(s) rejetée(s) sur 6"
 
 
 def test_import_fonctions_refuse_un_fichier_illisible(
@@ -138,7 +204,7 @@ def test_modele_fonctions_est_un_classeur_vierge(
     assert reponse.status_code == 200
     assert "Modele_Import_Fonctions.xlsx" in reponse.headers["content-disposition"]
     feuille = load_workbook(BytesIO(reponse.content)).worksheets[0]
-    assert [[c.value for c in ligne] for ligne in feuille.iter_rows()] == [["Fonction"]]
+    assert [[c.value for c in ligne] for ligne in feuille.iter_rows()] == [["Abréviation", "Libellé"]]
 
 
 def test_import_fonctions_exige_la_permission_dediee(
@@ -155,7 +221,7 @@ def test_import_fonctions_exige_la_permission_dediee(
     modele = plateforme.client.get("/functions/import/modele", headers=entetes)
 
     assert (envoi.status_code, modele.status_code) == (403, 403)
-    assert _compter(plateforme, "fonction", "libelle", marque) == 0
+    assert _compter(plateforme, "fonction", "abreviation", marque) == 0
 
 
 # --- équipes --------------------------------------------------------------------------------------------------

@@ -61,7 +61,7 @@ async def derniers_bulletins(s: AsyncSession, employes: list[int], periode: int)
             select(
                 Paie.employee_id,
                 Paie.periode,
-                Fonction.libelle,
+                Fonction.abreviation,
                 Chantier.code,
                 Chantier.designation,
                 Equipe.libelle,
@@ -129,7 +129,7 @@ async def entrants_mois(
         paie_avant = aliased(Paie)
         lignes = (
             await s.execute(
-                select(Paie, Employee, Fonction.libelle, Chantier.code, Chantier.designation, Equipe.libelle)
+                select(Paie, Employee, Fonction.abreviation, Chantier.code, Chantier.designation, Equipe.libelle)
                 .join(Employee, Employee.id == Paie.employee_id)
                 .join(Fonction, Fonction.id == Paie.fonction_id)
                 .join(Chantier, Chantier.id == Paie.chantier_id)

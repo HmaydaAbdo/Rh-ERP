@@ -53,6 +53,11 @@ export class FunctionService {
     return this.http.post<FunctionImportResult>(`${this.baseUrl}/import`, formData);
   }
 
+  /** Toutes les fonctions, au format de l'import (Abréviation, Libellé) : à compléter puis réimporter. */
+  exporter(): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/export`, { responseType: 'blob' });
+  }
+
   telechargerModele(): Observable<Blob> {
     return this.http.get(`${this.baseUrl}/import/modele`, { responseType: 'blob' });
   }

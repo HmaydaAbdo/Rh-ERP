@@ -35,37 +35,37 @@ describe('FunctionVuesComponent', () => {
   });
 
   it('présente les trois vues dans le même sélecteur et conserve le filtre de l’URL', async () => {
-    await harness.navigateByUrl('/functions/cartes?libelle=CHEF', FunctionVuesComponent);
+    await harness.navigateByUrl('/functions/cartes?recherche=CHEF', FunctionVuesComponent);
     const page = harness.routeNativeElement as HTMLElement;
 
     expect(page.querySelector('.app-vues__header h1')?.textContent).toBe('Fonctions');
     expect(Array.from(page.querySelectorAll('nav[aria-label="Vues des fonctions"] a')).map((lien) => lien.getAttribute('href'))).toEqual([
-      '/functions?libelle=CHEF',
-      '/functions/cartes?libelle=CHEF',
-      '/functions/analytique?libelle=CHEF'
+      '/functions?recherche=CHEF',
+      '/functions/cartes?recherche=CHEF',
+      '/functions/analytique?recherche=CHEF'
     ]);
     expect(page.querySelector('app-function-filtres')).not.toBeNull();
     expect(page.querySelector('app-collection-shell router-outlet')).not.toBeNull();
   });
 
   it('affiche la création aux personnes autorisées et applique le filtre à la vue courante', async () => {
-    const composant = await harness.navigateByUrl('/functions?libelle=CHEF', FunctionVuesComponent);
+    const composant = await harness.navigateByUrl('/functions?recherche=CHEF', FunctionVuesComponent);
     const page = harness.routeNativeElement as HTMLElement;
 
     expect(page.querySelector('a[href="/functions/new"]')?.textContent).toContain('Nouvelle fonction');
-    composant['appliquer']({ libelle: 'OP' });
+    composant['appliquer']({ recherche: 'OP' });
     await harness.fixture.whenStable();
 
-    expect(TestBed.inject(Router).url).toBe('/functions?libelle=OP');
+    expect(TestBed.inject(Router).url).toBe('/functions?recherche=OP');
   });
 
   it('garde le périmètre et le mois des Cartes quand le filtre de la barre change', async () => {
     const composant = await harness.navigateByUrl('/functions/cartes?fonctionIds=7&periode=2026-08', FunctionVuesComponent);
 
-    composant['appliquer']({ libelle: 'OP' });
+    composant['appliquer']({ recherche: 'OP' });
     await harness.fixture.whenStable();
 
-    expect(TestBed.inject(Router).url).toBe('/functions/cartes?fonctionIds=7&periode=2026-08&libelle=OP');
+    expect(TestBed.inject(Router).url).toBe('/functions/cartes?fonctionIds=7&periode=2026-08&recherche=OP');
   });
 
   it('ne montre pas la création sans FUNCTION_WRITE', async () => {

@@ -17,7 +17,7 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 def _jeu(plateforme: Plateforme, connecter: Any) -> tuple[dict[str, str], dict[str, Any], dict[str, Any], str]:
     entetes = {"Authorization": f"Bearer {connecter(*ADMIN)['accessToken']}"}
     marque = uuid4().hex[:6].upper()
-    fonction = plateforme.client.post("/functions", headers=entetes, json={"libelle": f"Cycle {marque}"}).json()
+    fonction = plateforme.client.post("/functions", headers=entetes, json={"abreviation": f"Cycle {marque}"}).json()
     chantier = plateforme.client.post(
         "/chantiers",
         headers=entetes,
@@ -466,7 +466,7 @@ def test_l_import_reactive_le_chantier_et_demande_la_confirmation_des_mineurs(
     feuille = classeur.active
     assert feuille is not None
     feuille.append([*ENTETES_IMPORT])
-    commun = [fonction["libelle"], chantier["code"]]
+    commun = [fonction["abreviation"], chantier["code"]]
     feuille.append([date(2024, 1, 2), "Majeur", f"IA{marque}", *commun, date(1990, 1, 2), 120, None])
     feuille.append([date(2024, 1, 2), "Mineur", f"IB{marque}", *commun, date(2008, 1, 2), 4000, "Mensuel"])
     flux = BytesIO()
@@ -522,7 +522,7 @@ def test_l_import_reembauche_l_ancien_met_a_jour_l_employe_en_poste_et_cree_le_c
             date(2024, 1, 2),
             "Cycle Essai",
             f"CY{marque}",
-            fonction["libelle"],
+            fonction["abreviation"],
             nouveau_site,
             date(1990, 1, 2),
             5000,
@@ -534,7 +534,7 @@ def test_l_import_reembauche_l_ancien_met_a_jour_l_employe_en_poste_et_cree_le_c
             date(2024, 6, 1),
             "Cycle Essai",
             f"AN{marque}",
-            fonction["libelle"],
+            fonction["abreviation"],
             chantier["code"],
             date(1990, 1, 2),
             None,
@@ -546,7 +546,7 @@ def test_l_import_reembauche_l_ancien_met_a_jour_l_employe_en_poste_et_cree_le_c
             date(2024, 8, 1),
             "Cycle Essai",
             f"AN{marque}",
-            fonction["libelle"],
+            fonction["abreviation"],
             chantier["code"],
             date(1990, 1, 2),
             None,
@@ -605,10 +605,10 @@ def test_le_modele_rempli_s_importe_et_s_inscrit_au_journal(plateforme: Platefor
     modele = plateforme.client.get("/employees/import/modele", headers=entetes)
     classeur = load_workbook(BytesIO(modele.content))
     listes = classeur["Listes"]
-    assert fonction["libelle"] in [c.value for c in listes["A"]]
+    assert fonction["abreviation"] in [c.value for c in listes["A"]]
     assert chantier["code"] in [c.value for c in listes["B"]]
     classeur.active = 1  # la feuille affichée à l'enregistrement ne change pas celle qui est lue
-    ligne = [date(2024, 1, 2), "Modele", f"MD{marque}", fonction["libelle"], chantier["code"], date(1990, 1, 2)]
+    ligne = [date(2024, 1, 2), "Modele", f"MD{marque}", fonction["abreviation"], chantier["code"], date(1990, 1, 2)]
     classeur["Employés"].append([*ligne, 4500.6, None])
 
     reponse = _importer(plateforme, entetes, classeur)
@@ -666,7 +666,7 @@ def test_l_import_distingue_l_ancien_employe_de_celui_en_poste(plateforme: Plate
     assert feuille is not None
     feuille.append([*ENTETES_IMPORT])
     for prefixe in ("PO", "SO"):
-        ligne = [date(2024, 1, 2), "Connu", f"{prefixe}{marque}", fonction["libelle"], chantier["code"]]
+        ligne = [date(2024, 1, 2), "Connu", f"{prefixe}{marque}", fonction["abreviation"], chantier["code"]]
         feuille.append([*ligne, date(1990, 1, 2), 4000, None])
 
     reponse = _importer(plateforme, entetes, classeur)
@@ -847,7 +847,7 @@ def test_un_fichier_sans_colonnes_de_salaire_s_importe_et_garde_les_salaires(
     feuille = classeur.active
     assert feuille is not None
     feuille.append([*ENTETES_IMPORT[:6]])
-    commun = [fonction["libelle"], chantier["code"], date(1990, 1, 2)]
+    commun = [fonction["abreviation"], chantier["code"], date(1990, 1, 2)]
     feuille.append([date(2024, 1, 2), "Renomme", corps["cin"], *commun])
     feuille.append([date(2024, 1, 2), "Sans Salaire", f"SS{marque}", *commun, 9999])  # sans en-tête : non lu
 

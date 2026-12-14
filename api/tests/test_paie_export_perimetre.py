@@ -42,7 +42,7 @@ def bulletin(nom: str, code_equipe: str, libelle_equipe: str, periode: int, tota
         Ligne(nom_prenom=nom, cin=nom),
         Ligne(code="C168", nom="Chantier A"),
         Ligne(code=code_equipe, libelle=libelle_equipe),
-        Ligne(libelle="Conducteur"),
+        Ligne(abreviation="Conducteur"),
     )
 
 

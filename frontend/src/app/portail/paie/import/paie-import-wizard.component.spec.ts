@@ -133,7 +133,7 @@ describe('PaieImportWizardComponent', () => {
         cinInconnus: [],
         ecarts: [],
         pret: true,
-        fonctionsACreer: [{ libelle: 'TOPOGRAPHE', lignes: [4, 9] }],
+        fonctionsACreer: [{ abreviation: 'TOPOGRAPHE', lignes: [4, 9] }],
         chantiersARouvrir: [{ chantierId: 3, code: 'C168', designation: 'Nador', lignes: [5] }]
       })
     );

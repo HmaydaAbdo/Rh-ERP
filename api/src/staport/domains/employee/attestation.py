@@ -247,7 +247,7 @@ class ServiceAttestation:
             raisons = manques(x, (await repository.dernieres_sorties(s, [i])).get(i))
             if raisons or x.matricule_cnss is None or x.date_declaration_cnss is None:
                 raise AttestationImpossible(raisons)
-            fonction = (await s.execute(select(Fonction.libelle).where(Fonction.id == x.fonction_id))).scalar_one()
+            fonction = (await s.execute(select(Fonction.abreviation).where(Fonction.id == x.fonction_id))).scalar_one()
             attestation = Attestation(
                 civilite=civilite,
                 nom_prenom=x.nom_prenom,

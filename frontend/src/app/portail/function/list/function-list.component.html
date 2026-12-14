@@ -11,16 +11,19 @@
 
     <ng-template stpCell let-fonction let-col="col">
       @switch (col.field) {
+        @case ('abreviation') {
+          {{ fonction.abreviation }}
+        }
         @case ('libelle') {
-          {{ fonction.libelle }}
+          {{ fonction.libelle ?? '-' }}
         }
       }
     </ng-template>
 
     <ng-template stpRowActions let-fonction>
-      <button stp-button variant="text" iconOnly icon="eye" type="button" [attr.aria-label]="'Voir la fonction ' + fonction.libelle" (click)="onView(fonction)"></button>
+      <button stp-button variant="text" iconOnly icon="eye" type="button" [attr.aria-label]="'Voir la fonction ' + fonction.abreviation" (click)="onView(fonction)"></button>
       @if (canWrite()) {
-        <button stp-button variant="text" iconOnly icon="pencil" type="button" [attr.aria-label]="'Modifier la fonction ' + fonction.libelle" (click)="onEdit(fonction)"></button>
+        <button stp-button variant="text" iconOnly icon="pencil" type="button" [attr.aria-label]="'Modifier la fonction ' + fonction.abreviation" (click)="onEdit(fonction)"></button>
       }
       @if (canDelete()) {
         <button
@@ -30,7 +33,7 @@
           icon="trash-2"
           type="button"
           [loading]="deletingId() === fonction.id"
-          [attr.aria-label]="'Supprimer la fonction ' + fonction.libelle"
+          [attr.aria-label]="'Supprimer la fonction ' + fonction.abreviation"
           (click)="onDelete(fonction)"
         ></button>
       }

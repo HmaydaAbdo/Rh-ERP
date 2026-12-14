@@ -52,7 +52,7 @@ def scenario(plateforme: Plateforme) -> Iterator[Scenario]:
             for code in codes
         ]
         fonctions = [
-            c.execute(text("INSERT INTO fonction (libelle) VALUES (:l) RETURNING id"), {"l": libelle}).scalar_one()
+            c.execute(text("INSERT INTO fonction (abreviation) VALUES (:l) RETURNING id"), {"l": libelle}).scalar_one()
             for libelle in libelles
         ]
         code_equipe = f"Q{marque}"

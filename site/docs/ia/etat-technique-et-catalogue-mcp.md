@@ -28,8 +28,8 @@ Chaque outil exige `IA_UTILISER` (route) et la permission de son domaine (revér
 | | `chantier_fiche` | `CHANTIER_READ` | `id` | Fiche du chantier | `chantiers` / `fiche` |
 | Équipe | `equipe_rechercher` | `EQUIPE_READ` | `recherche`, `limite` ≤ 20 | Identifiant, code, libellé | `equipes` / `tabulaire` |
 | | `equipe_fiche` | `EQUIPE_READ` | `id` | Fiche de l'équipe | `equipes` / `fiche` |
-| Fonction | `fonction_rechercher` | `FUNCTION_READ` | `recherche`, `limite` ≤ 20 | Identifiant, libellé | `functions` / `tabulaire` |
-| | `fonction_fiche` | `FUNCTION_READ` | `id` | Fiche de la fonction | `functions` / `fiche` |
+| Fonction | `fonction_rechercher` | `FUNCTION_READ` | `recherche` (abréviation ou libellé), `limite` ≤ 20 | Identifiant, abréviation, libellé | `functions` / `tabulaire` |
+| | `fonction_fiche` | `FUNCTION_READ` | `id` | Fiche de la fonction (abréviation, libellé) | `functions` / `fiche` |
 | Employé | `employes_rechercher` | `EMPLOYEE_READ` | `nom`, `cin`, périmètre, `statut` (`EN_POSTE`/`SORTI`), pages de 20 | Fiches filtrées par groupe de champs (naissance : `EMPLOYEE_PERSONNEL_READ`, salaire : `EMPLOYEE_REMUNERATION_READ`, CNSS : `EMPLOYEE_CNSS_READ` ; tri refusé sur un groupe non lisible) ; toutes les pages accessibles | `employees` / `tabulaire` |
 | | `employe_fiche` | `EMPLOYEE_READ` | `id` | Fiche, départs et périodes d'emploi, groupes non lisibles omis | `employees` / `fiche` |
 | | `employes_compter` | `EMPLOYEE_READ` | périmètre, `statut` | Effectif, en poste, sortis, âge et ancienneté moyens, embauches 12 mois, tranches | `employees` / `analytique` |

@@ -26,7 +26,7 @@ TRIS_ANGULAR: dict[str, list[str]] = {
     "/employees/search": [
         "nomPrenom",
         "cin",
-        "fonction.libelle",
+        "fonction.abreviation",
         "chantier.code",
         "equipe.libelle",
         "salaire",
@@ -35,7 +35,7 @@ TRIS_ANGULAR: dict[str, list[str]] = {
     ],
     "/paie/search": [
         "employee.nomPrenom",
-        "fonction.libelle",
+        "fonction.abreviation",
         "employee.cin",
         "nombreJoursTravailles",
         "joursRecuperationOuvrable",
@@ -101,7 +101,7 @@ def jeu(plateforme: Plateforme) -> Iterator[Jeu]:
             "statut": "ACTIF",
             "salaire": Decimal("3000"),
             "typeSalaire": "MENSUEL",
-            "fonction.libelle": f"Fb{m}",
+            "fonction.abreviation": f"Fb{m}",
             "chantier.code": f"Cc{m}",
             "chantier.designation": f"Da{m}",
             "equipe.libelle": f"Qa{m}",
@@ -122,7 +122,7 @@ def jeu(plateforme: Plateforme) -> Iterator[Jeu]:
             "statut": "INACTIF",
             "salaire": Decimal("1000"),
             "typeSalaire": "JOURNALIER",
-            "fonction.libelle": f"Fc{m}",
+            "fonction.abreviation": f"Fc{m}",
             "chantier.code": f"Ca{m}",
             "chantier.designation": f"Dc{m}",
             "equipe.libelle": None,
@@ -143,7 +143,7 @@ def jeu(plateforme: Plateforme) -> Iterator[Jeu]:
             "statut": "ACTIF",
             "salaire": Decimal("2000"),
             "typeSalaire": "MENSUEL",
-            "fonction.libelle": f"Fa{m}",
+            "fonction.abreviation": f"Fa{m}",
             "chantier.code": f"Cb{m}",
             "chantier.designation": f"Db{m}",
             "equipe.libelle": f"Qc{m}",
@@ -170,7 +170,8 @@ def jeu(plateforme: Plateforme) -> Iterator[Jeu]:
             # Un employé inactif n'a ni chantier ni équipe (`ck_employe_affectations_statut`) ; son bulletin, si.
             ligne["employe.chantier.code"] = ligne["chantier.code"] if ligne["statut"] == "ACTIF" else None
             fonction = c.execute(
-                text("INSERT INTO fonction (libelle) VALUES (:l) RETURNING id"), {"l": ligne["fonction.libelle"]}
+                text("INSERT INTO fonction (abreviation) VALUES (:l) RETURNING id"),
+                {"l": ligne["fonction.abreviation"]},
             ).scalar_one()
             chantier = c.execute(
                 text("INSERT INTO chantier (code, designation) VALUES (:c, :d) RETURNING id"),

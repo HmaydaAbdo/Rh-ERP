@@ -4,8 +4,8 @@ import { expect, test } from '@playwright/test';
 import { mockApi, page as pageDe } from './support/api-mock';
 
 const FONCTIONS = pageDe([
-  { id: 1, libelle: 'MACON' },
-  { id: 2, libelle: 'CH. CAMION' }
+  { id: 1, abreviation: 'MACON' },
+  { id: 2, abreviation: 'CH. CAMION' }
 ]);
 
 test.describe('Permissions', () => {

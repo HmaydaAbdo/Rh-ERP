@@ -37,7 +37,7 @@ _TRIS: dict[str, tuple[Any, str | None]] = {
     "statut": (Employee.statut, None),
     "salaire": (Employee.salaire, None),
     "typeSalaire": (Employee.type_salaire, None),
-    "fonction.libelle": (_FONCTION.libelle, "fonction"),
+    "fonction.abreviation": (_FONCTION.abreviation, "fonction"),
     "chantier.code": (_CHANTIER.code, "chantier"),
     "equipe.libelle": (_EQUIPE.libelle, "equipe"),
 }
@@ -172,7 +172,7 @@ async def regrouper(
             .outerjoin(Equipe, Equipe.id == Employee.equipe_id)
         )
     else:
-        colonnes = (Fonction.id, Fonction.libelle, Fonction.libelle)
+        colonnes = (Fonction.id, Fonction.abreviation, Fonction.abreviation)
         q = (
             select(*colonnes, effectif, en_poste)
             .select_from(Employee)

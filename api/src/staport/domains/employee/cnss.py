@@ -54,7 +54,7 @@ def classeur(employes: Sequence[EmployeeReponse]) -> BytesIO:
                 x.matricule_cnss,
                 x.date_declaration_cnss,
                 x.date_embauche,
-                x.fonction.libelle,
+                x.fonction.abreviation,
                 None if x.chantier is None else x.chantier.code,
             ]
         )

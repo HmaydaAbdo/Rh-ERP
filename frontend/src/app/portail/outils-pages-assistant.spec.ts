@@ -44,11 +44,11 @@ describe('outils de filtres des pages pour l’agent (KAN-270)', () => {
     const appliquer = vi.fn();
 
     await outilFiltresFonctions(appliquer).handler?.(
-      { libelle: 'chef' },
+      { recherche: 'chef' },
       {} as never,
     );
 
-    expect(appliquer).toHaveBeenCalledWith({ libelle: 'chef' });
+    expect(appliquer).toHaveBeenCalledWith({ recherche: 'chef' });
   });
 
   it('paie : la vue analytique garde son mois (on ne peut ni le retirer ni le perdre en réinitialisant)', () => {

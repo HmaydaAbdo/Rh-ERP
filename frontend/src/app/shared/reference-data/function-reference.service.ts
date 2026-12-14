@@ -14,8 +14,8 @@ export class FunctionReferenceService implements LazySelectSource<FunctionRefere
   private readonly baseUrl = 'functions';
 
   fetchPage(page: number, size: number, search: string): Observable<LazySelectPage<FunctionReference>> {
-    const params = new HttpParams().set('page', page).set('size', size).set('sort', 'libelle,asc');
-    const criteria = { libelle: search || undefined };
+    const params = new HttpParams().set('page', page).set('size', size).set('sort', 'abreviation,asc');
+    const criteria = { recherche: search || undefined };
 
     return this.http
       .post<Page<FunctionReference>>(`${this.baseUrl}/search`, criteria, { params })

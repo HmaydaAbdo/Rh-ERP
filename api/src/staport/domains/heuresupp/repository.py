@@ -33,7 +33,7 @@ TRIS: dict[str, Any] = {
     "employee.nomPrenom": Employee.nom_prenom,
     "employee.cin": Employee.cin,
     "chantier.code": Chantier.code,
-    "fonction.libelle": Fonction.libelle,
+    "fonction.abreviation": Fonction.abreviation,
 }
 
 

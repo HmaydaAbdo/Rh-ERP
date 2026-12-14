@@ -17,7 +17,7 @@ describe('sources des sélecteurs (référentiels)', () => {
   afterEach(() => http.verify());
 
   describe('FunctionReferenceService', () => {
-    it('cherche les fonctions par libellé, triées par libellé, et rend page et total pour le sélecteur', () => {
+    it('cherche les fonctions par abréviation ou libellé, triées par abréviation, et rend page et total pour le sélecteur', () => {
       let rendu: unknown;
 
       TestBed.inject(FunctionReferenceService)
@@ -25,13 +25,13 @@ describe('sources des sélecteurs (référentiels)', () => {
         .subscribe((r) => (rendu = r));
 
       const r = requete(http, 'POST', 'functions/search');
-      r.flush(page([{ id: 1, libelle: 'MACON' }], 61));
-      expect(r.request.body).toEqual({ libelle: 'mac' });
-      expect(r.request.params.toString()).toBe('page=1&size=30&sort=libelle,asc');
-      expect(rendu).toEqual({ items: [{ id: 1, libelle: 'MACON' }], totalRecords: 61 });
+      r.flush(page([{ id: 1, abreviation: 'MACON', libelle: null }], 61));
+      expect(r.request.body).toEqual({ recherche: 'mac' });
+      expect(r.request.params.toString()).toBe('page=1&size=30&sort=abreviation,asc');
+      expect(rendu).toEqual({ items: [{ id: 1, abreviation: 'MACON', libelle: null }], totalRecords: 61 });
     });
 
-    it('n’envoie pas de critère de libellé pour une recherche vide, et résout un identifiant', () => {
+    it('n’envoie pas de critère de recherche pour une recherche vide, et résout un identifiant', () => {
       const service = TestBed.inject(FunctionReferenceService);
 
       service.fetchPage(0, 30, '').subscribe();
@@ -40,7 +40,7 @@ describe('sources des sélecteurs (référentiels)', () => {
       expect(JSON.stringify(recherche.request.body)).toBe('{}');
 
       service.fetchById('4').subscribe();
-      requete(http, 'GET', 'functions/4').flush({ id: 4, libelle: 'MACON' });
+      requete(http, 'GET', 'functions/4').flush({ id: 4, abreviation: 'MACON', libelle: null });
     });
   });
 

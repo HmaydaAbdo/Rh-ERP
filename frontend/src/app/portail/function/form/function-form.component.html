@@ -6,9 +6,16 @@
 
   <form [formRoot]="form" class="app-form__grid">
     <div class="field">
-      <label for="libelle">Libellé <span class="field__req" aria-hidden="true">*</span></label>
+      <label for="abreviation">Abréviation <span class="field__req" aria-hidden="true">*</span></label>
+      <input class="stp-input" autocomplete="off" id="abreviation" type="text" aria-describedby="abreviation-aide" [formField]="form.abreviation" />
+      <small id="abreviation-aide">Obligatoire · 100 caractères maximum · les espaces autour sont retirés. C’est elle qui s’affiche partout (fiches, bulletins, heures sup, exports) ; chaque abréviation doit être unique, sans distinguer majuscules et minuscules.</small>
+      <stp-field-error [field]="form.abreviation" />
+    </div>
+
+    <div class="field">
+      <label for="libelle">Libellé</label>
       <input class="stp-input" autocomplete="off" id="libelle" type="text" aria-describedby="libelle-aide" [formField]="form.libelle" />
-      <small id="libelle-aide">Obligatoire · 100 caractères maximum · les espaces autour sont retirés. Chaque libellé doit être unique, sans distinguer majuscules et minuscules.</small>
+      <small id="libelle-aide">Facultatif · 255 caractères maximum · le nom complet de la fonction.</small>
       <stp-field-error [field]="form.libelle" />
     </div>
 

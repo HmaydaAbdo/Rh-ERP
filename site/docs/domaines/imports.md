@@ -28,7 +28,7 @@ encore**. Toute modification d'une donnée existante se fait depuis l'interface.
 | Import | Clé d'identification | Si elle existe déjà |
 |---|---|---|
 | Équipes | Code et libellé | Ligne rejetée si le code ou le libellé existe (équipe modifiable depuis l'écran Équipes) |
-| Fonctions | Libellé | Ligne rejetée (« Fonction déjà existante ») |
+| Fonctions | Abréviation | **Exception (décision du 2026-12-14)** : le libellé de la colonne B complète ou remplace celui de la fonction ; un libellé vide ne change rien ; une abréviation répétée dans le fichier rejette tout le fichier ([détail](function/index.md#import-excel)) |
 | Employés | CIN | **Exception (KAN-331)** : en poste, fiche mise à jour ; sorti, réembauché, après vérification dans l'assistant ([détail](employee/index.md)) |
 | Paie | Employé (CIN) + période | Mois bloqué en entier (`MOIS_DEJA_IMPORTE`, à modifier depuis l'écran Paie) |
 
@@ -106,9 +106,9 @@ dans la boucle (`conventions/performance.md`).
 | | Équipes | Fonctions | Employés | Paie |
 |---|---|---|---|---|
 | Lignes d'en-tête | 1 | 1 | 1 | **3** |
-| Colonnes | 2 | 1 | 6, ou 8 avec le salaire | 13 |
-| En-têtes | `Code`, `Libellé` | `Fonction` | Voir [Employés](employee/index.md) | Voir [Paie](paie/index.md) |
-| Fonction | — | — (c'est la donnée importée) | Créée si absente (droit requis) | Doit **exister** ; absence signalée dans l'analyse |
+| Colonnes | 2 | 2 (Abréviation, Libellé) ; 1 accepté | 6, ou 8 avec le salaire | 13 |
+| En-têtes | `Code`, `Libellé` | `Abréviation`, `Libellé` | Voir [Employés](employee/index.md) | Voir [Paie](paie/index.md) |
+| Fonction | — | — (c'est la donnée importée) | Retrouvée par abréviation ; créée si absente (droit requis) | Retrouvée par abréviation ; créée si absente avec `FUNCTION_WRITE`, sinon absence signalée dans l'analyse |
 | Chantier | — | — | Créé si absent, réactivé si clôturé | Doit exister **et être actif** |
 | Employé | — | — | Créé, mis à jour ou réembauché (`ACTIF`) | Doit **exister** (par CIN) |
 | Équipe | Créée (code et libellé uniques) | — | — | Doit exister si renseignée ; jamais créée |

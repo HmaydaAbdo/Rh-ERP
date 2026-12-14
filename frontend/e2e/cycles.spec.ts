@@ -5,7 +5,7 @@ import { mockApi } from './support/api-mock';
 
 const EMPLOYE = {
   id: 9, version: 2, nomPrenom: 'ALAMI Karim', cin: 'AB1234', dateNaissance: '1988-04-12', dateEmbauche: '2026-03-01',
-  fonction: { id: 2, libelle: 'CH. CAMION' }, chantier: { id: 3, code: 'C168' }, equipe: null, salaire: null, typeSalaire: null, statut: 'ACTIF'
+  fonction: { id: 2, abreviation: 'CH. CAMION' }, chantier: { id: 3, code: 'C168' }, equipe: null, salaire: null, typeSalaire: null, statut: 'ACTIF'
 };
 const PERIODES = [
   { numero: 1, dateEmbauche: '2024-01-02', sortie: '2025-06', motif: 'STC', enCours: false, dureeMois: 17, chantier: 'C57' },

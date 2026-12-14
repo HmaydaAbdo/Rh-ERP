@@ -32,7 +32,7 @@ class ServiceFonction:
         self, session: AsyncSession, criteres: FonctionRecherche | None, page: Pagination
     ) -> Page[FonctionReponse]:
         async with session.begin():
-            lignes, total = await repository.rechercher(session, (criteres or FonctionRecherche()).libelle, page)
+            lignes, total = await repository.rechercher(session, (criteres or FonctionRecherche()).recherche, page)
             contenu = [_reponse(ligne) for ligne in lignes]
         return creer_page(contenu, page.taille, page.page, total)
 
@@ -44,10 +44,9 @@ class ServiceFonction:
     async def creer(self, session: AsyncSession, requete: FonctionCreationRequete) -> FonctionReponse:
         action = self._auditeur.auditer(session, "FONCTION_CREATION", TypeOperation.CREATE, "Function")
         async with session.begin(), action as cible:
-            libelle = requete.libelle.strip()
-            if await repository.existe_par_libelle(session, libelle):
-                raise FonctionDejaExistante(libelle)
-            ligne = Fonction(libelle=libelle)
+            if await repository.existe_par_abreviation(session, requete.abreviation):
+                raise FonctionDejaExistante(requete.abreviation)
+            ligne = Fonction(abreviation=requete.abreviation, libelle=requete.libelle)
             session.add(ligne)
             await session.flush()
             cible.identifiant = ligne.id
@@ -60,10 +59,10 @@ class ServiceFonction:
         async with session.begin(), action:
             ligne = await self._obtenir(session, identifiant)
             verifier_version(requete.version, ligne.version)
-            libelle = requete.libelle.strip()
-            if await repository.existe_par_libelle(session, libelle, identifiant):
-                raise FonctionDejaExistante(libelle)
-            ligne.libelle = libelle
+            if await repository.existe_par_abreviation(session, requete.abreviation, identifiant):
+                raise FonctionDejaExistante(requete.abreviation)
+            ligne.abreviation = requete.abreviation
+            ligne.libelle = requete.libelle
             await session.flush()
             return _reponse(ligne)
 
@@ -90,3 +89,8 @@ class ServiceFonction:
     @staticmethod
     def modele_import() -> BytesIO:
         return import_fichier.generer_modele()
+
+    async def exporter(self, session: AsyncSession) -> BytesIO:
+        """Toutes les fonctions, au format de l'import : on remplit les libellés, puis on réimporte le fichier."""
+        async with session.begin():
+            return import_fichier.generer_export(await repository.toutes(session))

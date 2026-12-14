@@ -115,7 +115,7 @@ def _bulletin(b: PaieReponse) -> dict[str, Any]:
         "id": b.id,
         "periode": afficher_periode(b.periode),
         "employe": {"id": b.employee.id, "nomPrenom": b.employee.nom_prenom, "cin": b.employee.cin},
-        "fonction": b.fonction.libelle,
+        "fonction": b.fonction.abreviation,
         "chantier": b.chantier.code,
         "equipe": None if b.equipe is None else b.equipe.code,
         "joursTravailles": _nombre(b.nombre_jours_travailles),

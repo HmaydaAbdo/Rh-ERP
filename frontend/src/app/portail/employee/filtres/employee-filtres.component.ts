@@ -32,7 +32,7 @@ const DEBOUNCE_RECHERCHE_MS = 300;
         [multiple]="true"
         [bulkFilterActions]="true"
         [source]="functionReferenceService"
-        optionLabel="libelle"
+        optionLabel="abreviation"
         ariaLabel="Fonction"
         placeholder="Fonction"
       ></app-lazy-select>

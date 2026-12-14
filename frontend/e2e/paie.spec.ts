@@ -8,7 +8,7 @@ const DROITS = ['PAIE_READ', 'PAIE_WRITE', 'PAIE_DELETE', 'PAIE_IMPORT', 'PAIE_E
 const BULLETIN = {
   id: 11,
   employee: { id: 4, nomPrenom: 'ALAMI Karim', cin: 'AB1234' },
-  fonction: { id: 2, libelle: 'CH. CAMION' },
+  fonction: { id: 2, abreviation: 'CH. CAMION' },
   chantier: { id: 3, code: 'C168', designation: 'Nador' },
   equipe: { id: 5, code: 'CH', libelle: 'Chauffeurs' },
   periode: '2026-08',

@@ -5,7 +5,7 @@ import { mockApi, page as pageDe } from './support/api-mock';
 const DROITS = ['DOCUMENT_ADMIN_EDITER', 'EMPLOYEE_READ'];
 const EMPLOYE = {
   id: 9, version: 0, nomPrenom: 'ALAMI YOUSSEF', cin: 'AB123456', dateNaissance: '1990-03-07', dateEmbauche: '2024-06-01',
-  fonction: { id: 1, libelle: 'CHAUFFEUR CAMION' }, chantier: { id: 2, code: 'C196' }, equipe: null, salaire: null,
+  fonction: { id: 1, abreviation: 'CHAUFFEUR CAMION' }, chantier: { id: 2, code: 'C196' }, equipe: null, salaire: null,
   typeSalaire: null, statut: 'ACTIF', matriculeCnss: '123456789', dateDeclarationCnss: '2024-06-01', civilite: null
 };
 

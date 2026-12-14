@@ -52,7 +52,7 @@ def _bulletin(plateforme: Plateforme, jeu: Jeu, nom: str, periode: int, chantier
 @pytest.fixture
 def jeu(plateforme: Plateforme) -> Iterator[Jeu]:
     marque = uuid.uuid4().hex[:6].upper()
-    fonction = _inserer(plateforme, "INSERT INTO fonction (libelle) VALUES (:l) RETURNING id", l=f"MV{marque}")
+    fonction = _inserer(plateforme, "INSERT INTO fonction (abreviation) VALUES (:l) RETURNING id", l=f"MV{marque}")
     chantiers = tuple(
         _inserer(
             plateforme,

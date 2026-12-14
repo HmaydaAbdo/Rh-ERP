@@ -18,7 +18,7 @@
           {{ paie.employee?.nomPrenom || '-' }}
         }
         @case ('fonction') {
-          {{ paie.fonction?.libelle || '-' }}
+          {{ paie.fonction?.abreviation || '-' }}
         }
         @case ('cin') {
           {{ paie.employee?.cin || '-' }}

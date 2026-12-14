@@ -55,7 +55,7 @@ def test_la_base_construit_le_schema_et_les_donnees_de_reference(creer_base: Cal
     moteur = create_engine(url)
     with moteur.connect() as c:
         version = c.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert version == "0025_affectation_des_sorties"
+        assert version == "0026_fonction_abreviation"
         retiree = text("SELECT count(*) FROM pg_constraint WHERE conname = 'ck_heures_supp_forfait_stc'")
         assert c.execute(retiree).scalar_one() == 0
         tables = set(c.execute(text("SELECT tablename FROM pg_tables WHERE schemaname='public'")).scalars())
@@ -119,7 +119,7 @@ def test_deploiement_sur_base_neuve_et_relance_sont_idempotents(
     with moteur.connect() as connexion:
         assert (
             connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0025_affectation_des_sorties"
+            == "0026_fonction_abreviation"
         )
         assert connexion.execute(text("SELECT count(*) FROM role")).scalar_one() > 0
         assert connexion.execute(
@@ -203,7 +203,7 @@ def test_une_base_de_production_restauree_monte_a_la_derniere_revision_et_perd_l
     with moteur.connect() as connexion:
         assert (
             connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0025_affectation_des_sorties"
+            == "0026_fonction_abreviation"
         )
         assert connexion.execute(text("SELECT to_regclass('public.flyway_schema_history')")).scalar_one() is None
         # Les rôles existants sont conservés ; seul CHARGE_RH (révision 0010) s'ajoute.
@@ -521,7 +521,7 @@ def test_la_revision_0011_fusionne_les_doublons_et_pose_les_identifiants_canoniq
         paies = c.execute(text("SELECT employee_id, periode FROM paie ORDER BY 1, 2")).all()
         assert sorted(paies) == sorted([(nouveau, 202609), (nouveau, 202610), (abime, 202610)])
         assert c.execute(text("SELECT count(*) FROM employe_sortie")).scalar_one() == 0  # faux départ retiré
-        assert c.execute(text("SELECT id, libelle FROM fonction")).all() == [(f_ok, "OP. COMPACTEUR")]
+        assert c.execute(text("SELECT id, abreviation FROM fonction")).all() == [(f_ok, "OP. COMPACTEUR")]
         assert c.execute(text("SELECT fonction_id FROM employe WHERE id = :i"), {"i": nouveau}).scalar_one() == f_ok
         assert c.execute(text("SELECT code FROM chantier")).scalar_one() == "service mines"
         actions = dict(
@@ -546,7 +546,8 @@ def test_la_revision_0011_fusionne_les_doublons_et_pose_les_identifiants_canoniq
         assert valides == dict.fromkeys(
             (
                 "ck_employe_cin_canonique",
-                "ck_fonction_libelle_canonique",
+                "ck_fonction_abreviation_canonique",  # renommée par 0026
+                "ck_fonction_libelle_canonique",  # libellé complet ajouté par 0026
                 "ck_equipe_code_canonique",
                 "ck_equipe_libelle_canonique",
                 "ck_chantier_code_canonique",
@@ -555,8 +556,8 @@ def test_la_revision_0011_fusionne_les_doublons_et_pose_les_identifiants_canoniq
         )
     with pytest.raises(Exception, match="ck_employe_cin_canonique"), moteur.begin() as c:
         c.execute(text("UPDATE employe SET cin = 'XY 100200' WHERE id = :i"), {"i": nouveau})
-    with pytest.raises(Exception, match="ck_fonction_libelle_canonique"), moteur.begin() as c:
-        c.execute(text("INSERT INTO fonction (libelle) VALUES ('OP.  NOUVEAU')"))
+    with pytest.raises(Exception, match="ck_fonction_abreviation_canonique"), moteur.begin() as c:
+        c.execute(text("INSERT INTO fonction (abreviation) VALUES ('OP.  NOUVEAU')"))
     moteur.dispose()
 
 
@@ -589,7 +590,7 @@ def test_la_revision_0012_ajoute_la_declaration_cnss_et_la_permission_des_docume
         ).one()
         assert tuple(journal) == ("PERMISSION_CREATION", 3)
     with moteur.begin() as c:
-        fonction = c.execute(text("INSERT INTO fonction (libelle) VALUES ('CHAUFFEUR') RETURNING id")).scalar_one()
+        fonction = c.execute(text("INSERT INTO fonction (abreviation) VALUES ('CHAUFFEUR') RETURNING id")).scalar_one()
         c.execute(
             text(
                 "INSERT INTO employe (nom_prenom, cin, date_naissance, date_embauche, fonction_id, statut, "
@@ -679,7 +680,7 @@ def test_la_revision_0015_fusionne_les_fonctions_mal_orthographiees_et_valide_le
     command.upgrade(_config(url), "head")
 
     with moteur.connect() as c:
-        assert dict(c.execute(text("SELECT id, libelle FROM fonction")).all()) == {
+        assert dict(c.execute(text("SELECT id, abreviation FROM fonction")).all()) == {
             bonne: "OP. AUTOBETONNIERE",
             seule: "TECHNICIEN DE QUALITE",
         }
@@ -1022,3 +1023,38 @@ def test_la_revision_0025_reprend_l_affectation_des_sorties_du_bulletin(creer_ba
         ).one()
         assert tuple(journal) == ("EMPLOYE_SORTIE", 2)
     moteur.dispose()
+
+
+def test_la_revision_0026_renomme_le_libelle_en_abreviation_sans_perte_et_ajoute_un_libelle_facultatif(
+    creer_base: Callable[[str], str],
+) -> None:
+    url = creer_base("fonction_abreviation")
+    command.upgrade(_config(url), "0025_affectation_des_sorties")
+    moteur = create_engine(url)
+    with moteur.begin() as c:
+        fonction = c.execute(text("INSERT INTO fonction (libelle) VALUES ('CHEF EQ') RETURNING id")).scalar_one()
+        rev = c.execute(
+            text(
+                "INSERT INTO audit_revision (horodatage, utilisateur_nom, origine) "
+                "VALUES (now(), 'x', 'API') RETURNING id"
+            )
+        ).scalar_one()
+        c.execute(
+            text("INSERT INTO fonction_aud (id, rev, revtype, libelle) VALUES (:f, :r, 0, 'CHEF EQ')"),
+            {"f": fonction, "r": rev},
+        )
+
+    command.upgrade(_config(url), "head")
+
+    with moteur.begin() as c:
+        assert c.execute(text("SELECT abreviation, libelle, version FROM fonction")).one() == ("CHEF EQ", None, 0)
+        assert c.execute(text("SELECT libelle, libelle_complet FROM fonction_aud")).one() == ("CHEF EQ", None)
+        c.execute(text("UPDATE fonction SET libelle = 'Chef d''équipe' WHERE id = :f"), {"f": fonction})
+        with pytest.raises(Exception, match="uk_fonction_abreviation_normalise"), c.begin_nested():
+            c.execute(text("INSERT INTO fonction (abreviation) VALUES ('chef eq')"))
+        with pytest.raises(Exception, match="ck_fonction_libelle_canonique"), c.begin_nested():
+            c.execute(text("UPDATE fonction SET libelle = ' Chef ' WHERE id = :f"), {"f": fonction})
+
+    command.downgrade(_config(url), "0025_affectation_des_sorties")
+    with moteur.connect() as c:
+        assert c.execute(text("SELECT libelle FROM fonction")).scalar_one() == "CHEF EQ"

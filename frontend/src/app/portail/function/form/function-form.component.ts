@@ -26,12 +26,13 @@ export class FunctionFormComponent {
   private readonly version = signal<number | null>(null);
   protected readonly isEditMode = computed(() => this.functionId() !== null);
 
-  private readonly modele = signal({ libelle: '' });
+  private readonly modele = signal({ abreviation: '', libelle: '' });
   protected readonly form = form(
     this.modele,
     (chemin) => {
-      required(chemin.libelle, { message: 'Le libellé est obligatoire.' });
-      maxLength(chemin.libelle, 100, { message: 'Le libellé ne dépasse pas 100 caractères.' });
+      required(chemin.abreviation, { message: 'L’abréviation est obligatoire.' });
+      maxLength(chemin.abreviation, 100, { message: 'L’abréviation ne dépasse pas 100 caractères.' });
+      maxLength(chemin.libelle, 255, { message: 'Le libellé ne dépasse pas 255 caractères.' });
     },
     { submission: { action: () => this.enregistrer(), onInvalid: (formulaire) => focaliserPremiereErreur(formulaire) } }
   );
@@ -43,13 +44,14 @@ export class FunctionFormComponent {
       this.functionId.set(id);
       this.functionService.getById(id).subscribe((fonction) => {
         this.version.set(fonction.version);
-        this.modele.set({ libelle: fonction.libelle });
+        this.modele.set({ abreviation: fonction.abreviation, libelle: fonction.libelle ?? '' });
       });
     }
   }
 
   private async enregistrer(): Promise<void> {
-    const dto = { libelle: this.modele().libelle };
+    const { abreviation, libelle } = this.modele();
+    const dto = { abreviation, libelle: libelle.trim() || null };
     const id = this.functionId();
 
     const fonction = await attendreEnregistrement(id !== null ? this.functionService.update(id, { ...dto, version: this.version()! }) : this.functionService.create(dto));

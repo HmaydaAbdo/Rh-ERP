@@ -26,7 +26,7 @@ def _xlsx(rows: list[list[Any]]) -> bytes:
 
 def test_import_employee_xlsx_enregistre_les_lignes_valides(plateforme: Plateforme, connecter: Any) -> None:
     headers = _auth(connecter)
-    fonction = plateforme.client.post("/functions", headers=headers, json={"libelle": "Conducteur import"}).json()
+    fonction = plateforme.client.post("/functions", headers=headers, json={"abreviation": "Conducteur import"}).json()
     chantier = plateforme.client.post(
         "/chantiers",
         headers=headers,
@@ -117,7 +117,7 @@ def test_modele_import_employes_a_ses_entetes(plateforme: Plateforme, connecter:
 def test_la_reponse_imbrique_fonction_chantier_et_equipe(plateforme: Plateforme, connecter: Any) -> None:
     """Angular lit `employee.fonction.id` : la réponse plate `fonctionId` casserait l'édition d'un employé."""
     entetes = _auth(connecter)
-    fonction = plateforme.client.post("/functions", headers=entetes, json={"libelle": "Imbrique fonction"}).json()
+    fonction = plateforme.client.post("/functions", headers=entetes, json={"abreviation": "Imbrique fonction"}).json()
     chantier = plateforme.client.post(
         "/chantiers",
         headers=entetes,
@@ -137,7 +137,7 @@ def test_la_reponse_imbrique_fonction_chantier_et_equipe(plateforme: Plateforme,
     cree = plateforme.client.post("/employees", headers=entetes, json=corps)
     assert cree.status_code == 201, cree.text
     attendu = {
-        "fonction": {"id": fonction["id"], "libelle": "Imbrique fonction"},
+        "fonction": {"id": fonction["id"], "abreviation": "Imbrique fonction"},
         "chantier": {"id": chantier["id"], "code": "IMB-1", "designation": "Chantier imbriqué"},
         "equipe": None,
     }
@@ -182,7 +182,7 @@ def test_sorties_du_mois_nomment_l_employe_et_comptent_les_motifs(plateforme: Pl
     from sqlalchemy import text
 
     entetes = _auth(connecter)
-    fonction = plateforme.client.post("/functions", headers=entetes, json={"libelle": "Sortie fonction"}).json()
+    fonction = plateforme.client.post("/functions", headers=entetes, json={"abreviation": "Sortie fonction"}).json()
     chantier = plateforme.client.post(
         "/chantiers",
         headers=entetes,

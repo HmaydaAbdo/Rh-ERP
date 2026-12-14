@@ -10,7 +10,7 @@ import { ColumnState } from '../../../shared/table/table-columns';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
 import { TableCellDirective, TableLazyLoadEvent, TableRowActionsDirective } from '../../../shared/ui/table/table.component';
 import { Function } from '../models/function.model';
-import { FunctionFiltres, lireFiltresFunction, memesFiltresFunction } from '../filtres/function-filtres';
+import { FunctionFiltres, lireFiltresFunction, memesFiltresFunction, versCriteresFunction } from '../filtres/function-filtres';
 import { FunctionService } from '../services/function.service';
 
 const CONFIGURATION_TABLE_FUNCTION: CollectionTableConfig = {
@@ -28,7 +28,10 @@ const CONFIGURATION_TABLE_FUNCTION: CollectionTableConfig = {
 })
 export class FunctionListComponent {
   protected readonly tableConfiguration = CONFIGURATION_TABLE_FUNCTION;
-  readonly columns = new ColumnState([{ field: 'libelle', header: 'Libellé' }]);
+  readonly columns = new ColumnState([
+    { field: 'abreviation', header: 'Abréviation' },
+    { field: 'libelle', header: 'Libellé' }
+  ]);
 
   private readonly functionService = inject(FunctionService);
   private readonly confirmationService = inject(ConfirmDialogService);
@@ -51,7 +54,7 @@ export class FunctionListComponent {
 
   private lastPage = 0;
   private lastSize = 10;
-  private lastSort = 'libelle,asc';
+  private lastSort = 'abreviation,asc';
 
 
   constructor() {
@@ -89,7 +92,7 @@ export class FunctionListComponent {
   protected onDelete(fonction: Function): void {
     this.confirmationService.confirm({
       header: 'Supprimer cette fonction',
-      message: `Confirmez-vous la suppression de ${fonction.libelle} ?`,
+      message: `Confirmez-vous la suppression de ${fonction.abreviation} ?`,
       acceptLabel: 'Supprimer',
       rejectLabel: 'Annuler',
       accept: () => this.deleteFunction(fonction)
@@ -111,7 +114,7 @@ export class FunctionListComponent {
     this.loading.set(true);
 
     this.functionService
-      .search({ libelle: this.filtres.libelle || undefined }, { page: this.lastPage, size: this.lastSize, sort: this.lastSort })
+      .search(versCriteresFunction(this.filtres), { page: this.lastPage, size: this.lastSize, sort: this.lastSort })
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe((result) => {
         this.functions.set(result.content);

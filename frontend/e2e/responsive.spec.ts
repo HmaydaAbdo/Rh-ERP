@@ -5,7 +5,7 @@ import { mockApi, page as pageDe } from './support/api-mock';
 /** Projet « mobile » (Pixel 7) : le menu se replie, aucun défilement horizontal de la page, cibles tactiles suffisantes. */
 test.describe('Téléphone', () => {
   test.beforeEach(async ({ page }) => {
-    await mockApi(page, { username: 'rh', permissions: ['FUNCTION_READ', 'FUNCTION_WRITE'] }, { 'POST /functions/search': () => pageDe([{ id: 1, libelle: 'MACON' }]) });
+    await mockApi(page, { username: 'rh', permissions: ['FUNCTION_READ', 'FUNCTION_WRITE'] }, { 'POST /functions/search': () => pageDe([{ id: 1, abreviation: 'MACON' }]) });
   });
 
   test('la page ne défile pas horizontalement', async ({ page }) => {

@@ -7,7 +7,7 @@ export interface PaieEmployeeSummary {
 
 export interface PaieFunctionSummary {
   id: number;
-  libelle: string;
+  abreviation: string;
 }
 
 export interface PaieChantierSummary {
@@ -316,7 +316,7 @@ export interface PaieImportAnalyse {
 }
 
 export interface PaieImportFonctionACreer {
-  libelle: string;
+  abreviation: string;
   lignes: number[];
 }
 

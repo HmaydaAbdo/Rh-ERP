@@ -26,7 +26,7 @@ const PERSONNES: [string, string, string, string, number, number, number][] = [
 const BULLETINS = PERSONNES.map(([nom, cin, fonction, equipe, jours, salaire, prime], i) => ({
   id: 10 + i,
   employee: { id: 100 + i, nomPrenom: nom, cin },
-  fonction: { id: 2 + (i % 4), libelle: fonction },
+  fonction: { id: 2 + (i % 4), abreviation: fonction },
   chantier: { id: 3 + (i % 2), code: i % 2 ? 'C196' : 'C168', designation: i % 2 ? 'Autoroute Rabat–Fès' : 'Route de Nador' },
   equipe: { id: 5 + (i % 5), code: equipe.slice(0, 2).toUpperCase(), libelle: equipe },
   periode: '2026-08',

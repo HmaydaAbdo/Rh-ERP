@@ -54,7 +54,18 @@ COLONNES_TRIABLES = {
     "revisionId": "revision_id",
 }
 
-LIBELLES = ("nom", "nom_prenom", "libelle", "designation", "intitule", "reference", "numero", "code", "username")
+LIBELLES = (
+    "nom",
+    "nom_prenom",
+    "abreviation",
+    "libelle",
+    "designation",
+    "intitule",
+    "reference",
+    "numero",
+    "code",
+    "username",
+)
 """Colonnes qui donnent le libellé d'une cible, dans un ordre fixe."""
 
 _journal = cast(Any, EntreeJournal.__table__)

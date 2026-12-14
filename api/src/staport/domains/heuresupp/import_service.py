@@ -113,7 +113,7 @@ async def _charger(s: AsyncSession, d: _Dossier, periode: int, chantier_id: int)
         return
     d.employe = employe
     fonction = await s.get(Fonction, employe.fonction_id)
-    d.fonction_libelle = None if fonction is None else fonction.libelle
+    d.fonction_libelle = None if fonction is None else fonction.abreviation
     bulletin = await repository.paie_du_mois(s, employe.id, periode)
     if bulletin is None:
         d.erreurs.append("aucun bulletin de paie pour cet employé ce mois-là : importez d'abord sa paie du mois.")

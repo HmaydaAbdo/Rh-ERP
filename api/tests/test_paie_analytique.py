@@ -22,7 +22,7 @@ def _ligne(
                 observation=observation,
             ),
             SimpleNamespace(id=1, nom_prenom="Amal", cin="AB123"),
-            SimpleNamespace(id=2, libelle="Conductrice"),
+            SimpleNamespace(id=2, abreviation="Conductrice"),
             SimpleNamespace(id=chantier, code=f"C{chantier}", nom=None, designation="Nador"),
             SimpleNamespace(id=1, code="CH", libelle="Chauffeurs") if equipe else None,
         ),
@@ -77,7 +77,7 @@ def test_route_analytique_accepte_le_corps_du_frontend(plateforme: Plateforme, c
 def test_route_analytique_agrege_les_bulletins_du_mois(plateforme: Plateforme, connecter: Any) -> None:
     with plateforme.moteur.begin() as connexion:
         fonction = connexion.execute(
-            text("INSERT INTO fonction (libelle) VALUES ('TEST ANALYTIQUE') RETURNING id")
+            text("INSERT INTO fonction (abreviation) VALUES ('TEST ANALYTIQUE') RETURNING id")
         ).scalar_one()
         chantier = connexion.execute(
             text("INSERT INTO chantier (code, designation) VALUES ('TEST-ANA', 'Essai') RETURNING id")

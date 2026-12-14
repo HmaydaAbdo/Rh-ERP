@@ -46,4 +46,4 @@ def test_l_api_enregistre_la_forme_canonique_et_refuse_un_cin_abime() -> None:
     assert EmployeeCreationRequete.model_validate({**base, "cin": " xy 100200"}).cin == "XY100200"
     with pytest.raises(ValidationError, match="lettres et des chiffres"):
         EmployeeCreationRequete.model_validate({**base, "cin": "9.00000E+11"})
-    assert FonctionCreationRequete(libelle=" OP.  COMPACTEUR ").libelle == "OP. COMPACTEUR"
+    assert FonctionCreationRequete(abreviation=" OP.  COMPACTEUR ").abreviation == "OP. COMPACTEUR"

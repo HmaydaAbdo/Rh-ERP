@@ -19,7 +19,7 @@
           {{ employee.cin }}
         }
         @case ('fonction') {
-          {{ employee.fonction.libelle }}
+          {{ employee.fonction.abreviation }}
         }
         @case ('chantier') {
           {{ employee.chantier?.code ?? 'Sans chantier' }}

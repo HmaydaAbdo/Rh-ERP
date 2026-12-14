@@ -13,8 +13,8 @@ class FonctionIntrouvable(ErreurMetier):
 class FonctionDejaExistante(ErreurMetier):
     statut = HTTPStatus.CONFLICT
 
-    def __init__(self, libelle: str) -> None:
-        super().__init__(f"Une fonction existe déjà avec le libellé : {libelle}")
+    def __init__(self, abreviation: str) -> None:
+        super().__init__(f"Une fonction existe déjà avec l'abréviation : {abreviation}")
 
 
 class FonctionUtilisee(ErreurMetier):

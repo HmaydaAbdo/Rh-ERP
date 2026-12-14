@@ -29,7 +29,7 @@ def test_reponse_bulletin_respecte_le_contrat_de_la_page_paie() -> None:
         ),
     )
     employe = cast(Employee, SimpleNamespace(id=7, nom_prenom="Amal", cin="AB123"))
-    fonction = cast(Fonction, SimpleNamespace(id=8, libelle="Conductrice"))
+    fonction = cast(Fonction, SimpleNamespace(id=8, abreviation="Conductrice"))
     chantier = cast(Chantier, SimpleNamespace(id=9, code="C01", designation="Nador"))
     equipe = cast(Equipe, SimpleNamespace(id=10, code="CH", libelle="Chauffeurs"))
 
@@ -37,7 +37,7 @@ def test_reponse_bulletin_respecte_le_contrat_de_la_page_paie() -> None:
 
     assert reponse["periode"] == "2026-11"
     assert reponse["employee"] == {"id": 7, "nomPrenom": "Amal", "cin": "AB123"}
-    assert reponse["fonction"] == {"id": 8, "libelle": "Conductrice"}
+    assert reponse["fonction"] == {"id": 8, "abreviation": "Conductrice"}
     assert reponse["chantier"] == {"id": 9, "code": "C01", "designation": "Nador"}
     assert reponse["equipe"] == {"id": 10, "code": "CH", "libelle": "Chauffeurs"}
     assert "employeeId" not in reponse

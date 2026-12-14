@@ -16,7 +16,7 @@ def test_le_chantier_annonce_ses_employes_en_poste(
     marque = uuid.uuid4().hex[:6].upper()
     with plateforme.moteur.begin() as c:
         fonction = c.execute(
-            text("INSERT INTO fonction (libelle) VALUES (:l) RETURNING id"), {"l": f"AF{marque}"}
+            text("INSERT INTO fonction (abreviation) VALUES (:l) RETURNING id"), {"l": f"AF{marque}"}
         ).scalar_one()
         chantier = c.execute(
             text("INSERT INTO chantier (code) VALUES (:c) RETURNING id"), {"c": f"AF{marque}"}

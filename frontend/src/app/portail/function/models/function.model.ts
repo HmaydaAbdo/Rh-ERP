@@ -1,11 +1,14 @@
+/** Une fonction : l'abréviation (forme courte, unique, affichée partout) et le libellé complet, facultatif. */
 export interface Function {
   id: number;
-  libelle: string;
+  abreviation: string;
+  libelle: string | null;
   version: number;
 }
 
 export interface FunctionCreateRequest {
-  libelle: string;
+  abreviation: string;
+  libelle: string | null;
 }
 
 export interface FunctionUpdateRequest extends FunctionCreateRequest {
@@ -13,18 +16,21 @@ export interface FunctionUpdateRequest extends FunctionCreateRequest {
 }
 
 export interface FunctionSearchCriteria {
-  libelle?: string;
+  /** Texte cherché dans l'abréviation ou le libellé. */
+  recherche?: string;
 }
 
 export interface FunctionImportLigneIgnoree {
   numeroLigne: number;
-  libelle: string;
+  abreviation: string;
   raison: string;
 }
 
 export interface FunctionImportResult {
   totalLignes: number;
   crees: number;
+  /** Fonctions existantes dont le libellé a été rempli ou changé par le fichier. */
+  modifies: number;
   ignores: number;
   lignesIgnorees: FunctionImportLigneIgnoree[];
 }

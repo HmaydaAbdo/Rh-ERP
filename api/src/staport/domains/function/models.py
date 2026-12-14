@@ -12,4 +12,7 @@ class Fonction(Base):
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     version: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
     __mapper_args__ = {"version_id_col": version, "version_id_generator": version_suivante}  # noqa: RUF012
-    libelle: Mapped[str] = mapped_column(String(100), nullable=False)
+    abreviation: Mapped[str] = mapped_column(String(100), nullable=False)
+    """Forme courte, unique, affichée partout dans l'application (ancien « libellé », révision 0026)."""
+    libelle: Mapped[str | None] = mapped_column(String(255))
+    """Libellé complet, facultatif."""

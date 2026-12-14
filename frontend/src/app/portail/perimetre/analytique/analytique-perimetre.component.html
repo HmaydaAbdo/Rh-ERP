@@ -74,7 +74,7 @@
             <div class="app-filter-row" role="group" [attr.aria-label]="'Filtres de la répartition par ' + libelleDimensionVue()">
               @if (module().dimension === 'CHANTIER') {
                 @if (sourcesFiltresFonctions.length > 0) { @for (source of sourcesFiltresFonctions; track source) {
-                    <label class="app-select-row">Fonction <app-lazy-select ariaLabel="Fonctions de la répartition" placeholder="Toutes les fonctions" optionLabel="libelle" dataKey="id" [multiple]="true" [bulkFilterActions]="true" summaryLabel="{0} fonctions" [source]="source" [value]="filtresFonctionIds()" (valueChange)="choisirFiltresFonctions($event)" /></label>
+                    <label class="app-select-row">Fonction <app-lazy-select ariaLabel="Fonctions de la répartition" placeholder="Toutes les fonctions" optionLabel="abreviation" dataKey="id" [multiple]="true" [bulkFilterActions]="true" summaryLabel="{0} fonctions" [source]="source" [value]="filtresFonctionIds()" (valueChange)="choisirFiltresFonctions($event)" /></label>
                   } }
                 @if (sourcesFiltresEquipes.length > 0) { @for (source of sourcesFiltresEquipes; track source) {
                     <label class="app-select-row">Équipe <app-lazy-select ariaLabel="Équipes de la répartition" placeholder="Toutes les équipes" optionLabel="libelle" dataKey="id" [multiple]="true" [bulkFilterActions]="true" summaryLabel="{0} équipes" [source]="source" [value]="filtresEquipeIds()" (valueChange)="choisirFiltresEquipes($event)" /></label>
@@ -112,7 +112,7 @@
             <div class="app-filter-row" role="group" [attr.aria-label]="'Filtres de l’évolution mensuelle par ' + libelleDimensionVue()">
               @if (module().dimension === 'CHANTIER') {
                 @if (sourcesFiltresFonctions.length > 0) { @for (source of sourcesFiltresFonctions; track source) {
-                    <label class="app-select-row">Fonction <app-lazy-select ariaLabel="Fonctions de l’évolution" placeholder="Toutes les fonctions" optionLabel="libelle" dataKey="id" [multiple]="true" [bulkFilterActions]="true" summaryLabel="{0} fonctions" [source]="source" [value]="filtresFonctionIds()" (valueChange)="choisirFiltresFonctions($event)" /></label>
+                    <label class="app-select-row">Fonction <app-lazy-select ariaLabel="Fonctions de l’évolution" placeholder="Toutes les fonctions" optionLabel="abreviation" dataKey="id" [multiple]="true" [bulkFilterActions]="true" summaryLabel="{0} fonctions" [source]="source" [value]="filtresFonctionIds()" (valueChange)="choisirFiltresFonctions($event)" /></label>
                   } }
                 @if (sourcesFiltresEquipes.length > 0) { @for (source of sourcesFiltresEquipes; track source) {
                     <label class="app-select-row">Équipe <app-lazy-select ariaLabel="Équipes de l’évolution" placeholder="Toutes les équipes" optionLabel="libelle" dataKey="id" [multiple]="true" [bulkFilterActions]="true" summaryLabel="{0} équipes" [source]="source" [value]="filtresEquipeIds()" (valueChange)="choisirFiltresEquipes($event)" /></label>
@@ -178,7 +178,7 @@
               <label class="app-select-row">Chantier <app-lazy-select ariaLabel="Chantier du graphique de qualité" placeholder="Tous les chantiers" optionLabel="code" dataKey="id" [multiple]="true" [bulkFilterActions]="true" summaryLabel="{0} chantiers" [source]="source" [value]="qualiteChantierIds()" (valueChange)="choisirFiltresQualiteChantier($event)" /></label>
             } }
           @if (sourcesQualiteFonctions.length > 0) { @for (source of sourcesQualiteFonctions; track source) {
-              <label class="app-select-row">Fonction <app-lazy-select ariaLabel="Fonction du graphique de qualité" placeholder="Toutes les fonctions" optionLabel="libelle" dataKey="id" [multiple]="true" [bulkFilterActions]="true" summaryLabel="{0} fonctions" [source]="source" [value]="qualiteFonctionIds()" (valueChange)="choisirFiltresQualiteFonction($event)" /></label>
+              <label class="app-select-row">Fonction <app-lazy-select ariaLabel="Fonction du graphique de qualité" placeholder="Toutes les fonctions" optionLabel="abreviation" dataKey="id" [multiple]="true" [bulkFilterActions]="true" summaryLabel="{0} fonctions" [source]="source" [value]="qualiteFonctionIds()" (valueChange)="choisirFiltresQualiteFonction($event)" /></label>
             } }
         </div>
         @if (qualitePaie(); as analyseQualite) {

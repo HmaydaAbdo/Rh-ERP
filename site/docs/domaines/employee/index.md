@@ -224,7 +224,7 @@ La recherche renvoie une page (`content`, `page.number`, `page.size`, `page.tota
 | DTO | Champs, types et signification |
 |---|---|
 | `EmployeeResponseDto` | `id`, `version` (`entier`); `nomPrenom`, `cin` (`texte`); `dateNaissance`, `dateEmbauche` (`date`); `fonction` (`FunctionSummaryDto`); `chantier` (`ChantierSummaryDto` ou `null`); `equipe` (`EquipeSummaryDto` ou `null`); `salaire` (`décimal` ou `null`); `typeSalaire` (`TypeSalaire` ou `null`); `statut` (`EmployeeStatut`). Salaire et type sont `null` sans `PAIE_READ` ou s’ils ne sont pas renseignés. |
-| `FunctionSummaryDto` | `id` (`entier`), `libelle` (`texte`) de la fonction |
+| `FunctionSummaryDto` | `id` (`entier`), `abreviation` (`texte`) de la fonction |
 | `ChantierSummaryDto` | `id` (`entier`), `code` (`texte`), `designation` (`texte` ou `null`) du chantier |
 | `EquipeSummaryDto` | `id` (`entier`), `code`, `libelle` (`texte`) de l’équipe |
 | `EmployeeRegroupementDto` | `id` (`entier`, `0` sans chantier/équipe), `code` et `libelle` (`texte`, code `null` pour le groupe sans rattachement), `effectif` et `actifs` (`entier`). Groupes triés par effectif décroissant, puis code. Aucun salaire. |
@@ -314,7 +314,7 @@ celle de la période qu'il clôt. L'attestation de travail garde la date de déc
 ## Import Excel
 
 Le modèle téléchargeable comporte huit colonnes (six pour qui ne modifie pas la rémunération : sans les deux dernières), dans cet ordre : date d’embauche, nom et prénom,
-CIN, fonction (libellé existant), chantier (code existant), date de naissance, salaire (facultatif), type
+CIN, fonction (abréviation existante), chantier (code existant), date de naissance, salaire (facultatif), type
 de salaire (« Mensuel » ou « Journalier » ; vide, déduit du montant). Les en-têtes doivent être ceux du
 modèle téléchargé. Les dates
 sont des cellules de date Excel, pas du texte. La taille maximale du fichier est 20 Mo. Un salaire à décimales est
@@ -414,7 +414,7 @@ Rubrique **Documents** du portail (`/documents`, permission `DOCUMENT_ADMIN_EDIT
 et à l’administrateur, KAN-320). L’employé se cherche par nom ou CIN ; la page montre ce qui sera imprimé
 (nom, CIN, fonction, matricule CNSS, date de déclaration, statut) et la civilité proposée depuis la fiche.
 L’**attestation de travail** reprend le modèle de la Direction (STE STAPORT S.A., Marrakech) : « depuis le »
-est la date de déclaration CNSS, la fonction est le libellé actuel (décisions du propriétaire,
+est la date de déclaration CNSS, la fonction est l'abréviation actuelle (décisions du propriétaire,
 2026-11-25). Le document est un **Word** à retoucher puis imprimer (le PDF a été retiré, 2026-11-27) ; il
 reproduit le modèle retouché par le propriétaire : Bahnschrift Light 14 pt, « MARRAKECH LE » en gras, titre en
 gras 16 pt, corps en interligne 1,5 où la raison sociale, la civilité abrégée (Mr., Mme) avec le nom, la CIN, le

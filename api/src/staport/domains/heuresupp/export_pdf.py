@@ -32,7 +32,7 @@ LIBELLES_TRI = {
     "chantier.code": "Chantier",
     "employee.nomPrenom": "Employé",
     "employee.cin": "CIN",
-    "fonction.libelle": "Fonction",
+    "fonction.abreviation": "Fonction",
     "salaireReference": "Salaire référence",
     "salaireHoraire": "S/H",
     "heures": "Nombre d'heures",

@@ -10,8 +10,8 @@ import { FunctionService } from '../services/function.service';
 import { FunctionListComponent } from './function-list.component';
 
 const FONCTIONS: Function[] = [
-  { id: 1, version: 0, libelle: 'MACON' },
-  { id: 2, version: 0, libelle: 'PLOMBIER' }
+  { id: 1, version: 0, abreviation: 'MACON', libelle: 'Maçon' },
+  { id: 2, version: 0, abreviation: 'PLOMBIER', libelle: null }
 ];
 
 const page = (content: Function[], total = content.length) => ({
@@ -49,8 +49,8 @@ describe('FunctionListComponent', () => {
       await afficher();
 
       expect(service.search).toHaveBeenCalledTimes(1);
-      expect(criteres()).toEqual({ libelle: undefined });
-      expect(pagination()).toEqual({ page: 0, size: 10, sort: 'libelle,asc' });
+      expect(criteres()).toEqual({ recherche: undefined });
+      expect(pagination()).toEqual({ page: 0, size: 10, sort: 'abreviation,asc' });
     });
 
     it('affiche les fonctions reçues et leur nombre', async () => {
@@ -108,9 +108,9 @@ describe('FunctionListComponent', () => {
       await afficher();
       service.search.mockClear();
 
-      fixture.componentInstance['onLazyLoad']({ first: 20, rows: 10, sortField: 'libelle', sortOrder: -1 });
+      fixture.componentInstance['onLazyLoad']({ first: 20, rows: 10, sortField: 'abreviation', sortOrder: -1 });
 
-      expect(pagination()).toEqual({ page: 2, size: 10, sort: 'libelle,desc' });
+      expect(pagination()).toEqual({ page: 2, size: 10, sort: 'abreviation,desc' });
     });
   });
 

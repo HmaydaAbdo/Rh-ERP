@@ -2,7 +2,7 @@
   <div class="function-detail app-page app-page--narrow">
     <a routerLink="/functions" class="app-back"><stp-icon name="arrow-left" /> Fonctions</a>
     <div class="app-page__header">
-      <h1>{{ fonction.libelle }}</h1>
+      <h1>{{ fonction.abreviation }}</h1>
       <div class="app-page__actions">
         @if (canWrite()) {
           <a stp-button [routerLink]="['/functions', fonction.id, 'edit']">Modifier</a>
@@ -12,8 +12,12 @@
 
     <dl class="app-detail">
       <div>
+        <dt>Abréviation</dt>
+        <dd>{{ fonction.abreviation }}</dd>
+      </div>
+      <div>
         <dt>Libellé</dt>
-        <dd>{{ fonction.libelle }}</dd>
+        <dd>{{ fonction.libelle || 'Non renseigné' }}</dd>
       </div>
     </dl>
   </div>

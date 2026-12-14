@@ -20,7 +20,7 @@ def _ligne(mois: int, total: str, equipe: bool) -> Ligne:
                 observation=None,
             ),
             SimpleNamespace(id=1, nom_prenom="Amal", cin="AB123"),
-            SimpleNamespace(id=2, libelle="Conductrice"),
+            SimpleNamespace(id=2, abreviation="Conductrice"),
             SimpleNamespace(id=1, code="C168", nom=None, designation="Nador"),
             SimpleNamespace(id=1, code="CH", libelle="Chauffeurs") if equipe else None,
         ),

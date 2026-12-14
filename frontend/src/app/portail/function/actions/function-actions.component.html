@@ -1,4 +1,5 @@
 <div class="app-page__actions app-page__actions--liste">
+  <button stp-button variant="secondary" icon="download" type="button" [loading]="exporting()" (click)="onExport()">Exporter</button>
   @if (canImport()) {
     <stp-split-button label="Importer" icon="upload" moreLabel="Autres actions d’import" [items]="menuImport" [disabled]="importing()" (clicked)="onTriggerImport()"></stp-split-button>
   }
@@ -14,6 +15,7 @@
     <p>
       <strong>{{ result.totalLignes }}</strong> ligne(s) traitée(s) —
       <strong>{{ result.crees }}</strong> créée(s),
+      <strong>{{ result.modifies }}</strong> libellé(s) complété(s),
       <strong>{{ result.ignores }}</strong> ignorée(s).
     </p>
 

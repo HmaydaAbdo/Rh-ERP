@@ -30,7 +30,7 @@ def _inserer(plateforme: Plateforme, requete: str, **valeurs: Any) -> int:
 def jeu(plateforme: Plateforme) -> Iterator[Jeu]:
     marque = uuid.uuid4().hex[:6].upper()
     fonctions = tuple(
-        _inserer(plateforme, "INSERT INTO fonction (libelle) VALUES (:l) RETURNING id", l=f"FI{marque}{i}")
+        _inserer(plateforme, "INSERT INTO fonction (abreviation) VALUES (:l) RETURNING id", l=f"FI{marque}{i}")
         for i in range(2)
     )
     chantiers = tuple(
@@ -214,7 +214,7 @@ def test_sorties_du_mois_detaillent_le_dernier_bulletin_et_taisent_la_paie_sans_
         code = c.execute(text("SELECT code FROM chantier WHERE id = :c"), {"c": jeu.chantiers[1]}).scalar_one()
         libelle_equipe = c.execute(text("SELECT libelle FROM equipe WHERE id = :e"), {"e": jeu.equipes[1]}).scalar_one()
         libelle_fonction = c.execute(
-            text("SELECT libelle FROM fonction WHERE id = :f"), {"f": jeu.fonctions[1]}
+            text("SELECT abreviation FROM fonction WHERE id = :f"), {"f": jeu.fonctions[1]}
         ).scalar_one()
 
     reponse = plateforme.client.post("/employees/sorties-mois", headers=entetes, json={"periode": "2088-02"})

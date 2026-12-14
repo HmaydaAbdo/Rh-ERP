@@ -181,13 +181,13 @@ def _ecrire(
             cellule.fill = fond
             cellule.font = police
             cellule.alignment = Alignment(horizontal="center", vertical="center")
-    ordonnees = sorted(lignes, key=lambda x: (x[4].libelle.casefold(), x[1].nom_prenom.casefold()))
+    ordonnees = sorted(lignes, key=lambda x: (x[4].abreviation.casefold(), x[1].nom_prenom.casefold()))
     for paie, employe, chantier, equipe, fonction in ordonnees:
         code_equipe = equipe.code if equipe else ""
         feuille.append(
             [
                 employe.nom_prenom,
-                fonction.libelle,
+                fonction.abreviation,
                 employe.cin,
                 float(paie.nombre_jours_travailles or 0),
                 float(paie.jours_recuperation_ouvrable or 0),
@@ -247,9 +247,9 @@ def _ecrire(
         cellule.alignment = Alignment(horizontal="center", vertical="center")
     fonctions: dict[str, tuple[int, int]] = {}
     for paie, _, _, _, fonction in lignes:
-        compte, stc = fonctions.get(fonction.libelle, (0, 0))
+        compte, stc = fonctions.get(fonction.abreviation, (0, 0))
         sortie = est_sortie(paie.observation)
-        fonctions[fonction.libelle] = (compte + 1, stc + int(sortie))
+        fonctions[fonction.abreviation] = (compte + 1, stc + int(sortie))
     fonctions_triees = sorted(fonctions.items(), key=lambda item: item[0].casefold())
     for index, (fonction, (compte, stc)) in enumerate(fonctions_triees, start=depart_recap + 1):
         for colonne, valeur in enumerate((fonction, compte, stc), start=1):

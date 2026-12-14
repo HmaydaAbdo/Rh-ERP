@@ -181,7 +181,7 @@ def jeu(plateforme: Plateforme) -> Iterator[Jeu]:
     periodes = [_periode(i) for i in range(PERIODES)]
     with plateforme.moteur.begin() as c:
         fonction = c.execute(
-            text("INSERT INTO fonction (libelle) VALUES (:l) RETURNING id"), {"l": f"{prefixe}-OUVRIER"}
+            text("INSERT INTO fonction (abreviation) VALUES (:l) RETURNING id"), {"l": f"{prefixe}-OUVRIER"}
         ).scalar_one()
         chantier = c.execute(
             text(

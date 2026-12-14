@@ -9,8 +9,8 @@ test.describe('Fonctions', () => {
   test('crée une fonction et ouvre sa fiche', async ({ page }) => {
     const mock = await mockApi(page, { username: 'rh', permissions: DROITS }, {
       'POST /functions/search': () => pageDe([]),
-      'POST /functions': () => ({ id: 7, libelle: 'GRUTIER' }),
-      'GET /functions/7': () => ({ id: 7, libelle: 'GRUTIER' })
+      'POST /functions': () => ({ id: 7, abreviation: 'GRUTIER' }),
+      'GET /functions/7': () => ({ id: 7, abreviation: 'GRUTIER' })
     });
     await page.goto('/functions');
 
@@ -20,12 +20,13 @@ test.describe('Fonctions', () => {
     const accessibilite = await new AxeBuilder({ page }).analyze();
     expect(accessibilite.violations.map((v) => v.id)).toEqual([]);
 
-    await page.getByLabel('Libellé').fill('GRUTIER');
+    await page.getByLabel('Abréviation').fill('GRUTIER');
+    await page.getByLabel('Libellé').fill('Grutier à tour');
     await page.getByRole('button', { name: 'Créer' }).click();
 
     await expect(page).toHaveURL(/\/functions\/7$/);
     await expect(page.getByRole('heading', { name: 'GRUTIER' })).toBeVisible();
-    expect(mock.bodies['POST /functions']).toEqual([{ libelle: 'GRUTIER' }]);
+    expect(mock.bodies['POST /functions']).toEqual([{ abreviation: 'GRUTIER', libelle: 'Grutier à tour' }]);
   });
 
   test('signale un libellé obligatoire sans appeler l’API', async ({ page }) => {
@@ -41,7 +42,7 @@ test.describe('Fonctions', () => {
   test('supprime une fonction après confirmation', async ({ page }) => {
     let supprimee = false;
     const mock = await mockApi(page, { username: 'rh', permissions: DROITS }, {
-      'POST /functions/search': () => pageDe(supprimee ? [] : [{ id: 1, libelle: 'MACON' }]),
+      'POST /functions/search': () => pageDe(supprimee ? [] : [{ id: 1, abreviation: 'MACON' }]),
       'DELETE /functions/1': () => {
         supprimee = true;
         return undefined;
@@ -59,7 +60,7 @@ test.describe('Fonctions', () => {
   });
 
   test('annule une suppression avec Échap', async ({ page }) => {
-    const mock = await mockApi(page, { username: 'rh', permissions: DROITS }, { 'POST /functions/search': () => pageDe([{ id: 1, libelle: 'MACON' }]) });
+    const mock = await mockApi(page, { username: 'rh', permissions: DROITS }, { 'POST /functions/search': () => pageDe([{ id: 1, abreviation: 'MACON' }]) });
     await page.goto('/functions');
 
     await page.getByRole('button', { name: 'Supprimer la fonction MACON' }).click();
@@ -71,12 +72,12 @@ test.describe('Fonctions', () => {
   });
 
   test('recherche en temps réel et trie par colonne', async ({ page }) => {
-    const mock = await mockApi(page, { username: 'rh', permissions: DROITS }, { 'POST /functions/search': () => pageDe([{ id: 1, libelle: 'MACON' }]) });
+    const mock = await mockApi(page, { username: 'rh', permissions: DROITS }, { 'POST /functions/search': () => pageDe([{ id: 1, abreviation: 'MACON' }]) });
     await page.goto('/functions');
     await expect(page.getByRole('gridcell', { name: 'MACON', exact: true })).toBeVisible();
 
-    await page.getByRole('searchbox', { name: 'Libellé' }).fill('mac');
-    await expect.poll(() => (mock.bodies['POST /functions/search'] ?? []).at(-1)).toEqual({ libelle: 'mac' });
+    await page.getByRole('searchbox', { name: 'Abréviation ou libellé de la fonction' }).fill('mac');
+    await expect.poll(() => (mock.bodies['POST /functions/search'] ?? []).at(-1)).toEqual({ recherche: 'mac' });
 
     // Le titre est ajusté à son contenu, donc proche du menu : on écarte la souris pour que le menu survolé ne se déplie pas par-dessus.
     await page.mouse.move(1000, 500);
@@ -94,8 +95,8 @@ test.describe('Fonctions', () => {
       evolution: [{ periode: '2026-08', masse: 4500, effectif: 1, stc: 0, stcMontant: 0 }]
     };
     const mock = await mockApi(page, { username: 'rh', permissions: [...DROITS, 'EMPLOYEE_READ', 'PAIE_READ'] }, {
-      'POST /functions/search': () => pageDe([{ id: 1, libelle: 'MACON' }, { id: 2, libelle: 'PLOMBIER' }]),
-      'GET /functions/1': () => ({ id: 1, version: 0, libelle: 'MACON' }),
+      'POST /functions/search': () => pageDe([{ id: 1, abreviation: 'MACON' }, { id: 2, abreviation: 'PLOMBIER' }]),
+      'GET /functions/1': () => ({ id: 1, version: 0, abreviation: 'MACON' }),
       'POST /employees/regroupements': () => [{ id: 1, code: 'MACON', libelle: 'MACON', effectif: 3, actifs: 3 }],
       'GET /paie/periodes': () => periodes,
       'POST /paie/analytique': () => analyse,
@@ -106,10 +107,10 @@ test.describe('Fonctions', () => {
         parAnciennete: [{ min: 0, max: 1, effectif: 1 }, { min: 1, max: null, effectif: 2 }]
       })
     });
-    await page.goto('/functions?libelle=mac');
+    await page.goto('/functions?recherche=mac');
 
     await page.getByRole('navigation', { name: 'Vues des fonctions' }).getByRole('link', { name: 'Cartes' }).click();
-    await expect(page).toHaveURL(/\/functions\/cartes\?libelle=mac$/);
+    await expect(page).toHaveURL(/\/functions\/cartes\?recherche=mac$/);
     const carte = page.locator('.app-entity').filter({ hasText: 'MACON' });
     await expect(carte).not.toContainText('Employés sur les fiches récentes');
     await expect(carte).toContainText('Paie · août 2026');
@@ -117,14 +118,14 @@ test.describe('Fonctions', () => {
 
     // Le filtre libellé suit dans l'Analytique et borne le périmètre analysé (mêmes fonctions que les deux autres vues).
     await page.getByRole('navigation', { name: 'Vues des fonctions' }).getByRole('link', { name: 'Analytique' }).click();
-    await expect(page).toHaveURL(/\/functions\/analytique\?libelle=mac$/);
+    await expect(page).toHaveURL(/\/functions\/analytique\?recherche=mac$/);
     await expect(page.getByRole('heading', { name: 'Répartition de la paie par fonction · août 2026' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Évolution mensuelle par fonction' })).toBeVisible();
     expect(mock.bodies['POST /paie/analytique'].at(-1)).toEqual({ periode: '2026-08', fonctionIds: [1, 2] });
     await page.getByRole('navigation', { name: 'Vues des fonctions' }).getByRole('link', { name: 'Cartes' }).click();
 
     await carte.getByRole('link', { name: 'Voir l’historique Paie' }).click();
-    await expect(page).toHaveURL(/\/functions\/analytique\?libelle=mac&fonctionIds=1/);
+    await expect(page).toHaveURL(/\/functions\/analytique\?recherche=mac&fonctionIds=1/);
     await expect(page.getByRole('heading', { name: 'Évolution mensuelle' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Situation des fiches Employé' })).toHaveCount(0);
     expect(mock.bodies['POST /paie/analytique'].at(-1)).toEqual({ periode: '2026-08', fonctionIds: [1] });
@@ -133,7 +134,7 @@ test.describe('Fonctions', () => {
 
   test('masque Employé et Paie dans les vues sans les droits correspondants', async ({ page }) => {
     const mock = await mockApi(page, { username: 'lecteur', permissions: ['FUNCTION_READ'] }, {
-      'POST /functions/search': () => pageDe([{ id: 1, libelle: 'MACON' }])
+      'POST /functions/search': () => pageDe([{ id: 1, abreviation: 'MACON' }])
     });
     await page.goto('/functions/cartes');
 
@@ -150,7 +151,7 @@ test.describe('Fonctions', () => {
     await mockApi(page, { username: 'rh', permissions: DROITS }, { 'POST /functions/search': () => pageDe([]) });
     await page.goto('/functions/new');
 
-    await page.getByLabel('Libellé').fill('BROUILLON');
+    await page.getByLabel('Abréviation').fill('BROUILLON');
     await page.getByRole('link', { name: 'Fonctions' }).first().click();
 
     await expect(page.getByRole('alertdialog')).toBeVisible();

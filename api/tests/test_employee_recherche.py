@@ -18,7 +18,7 @@ def jeu(plateforme: Plateforme, connecter: Any) -> dict[str, Any]:
     entetes = _auth(connecter)
     client = plateforme.client
     suffixe = uuid.uuid4().hex[:6].upper()
-    fonction = client.post("/functions", headers=entetes, json={"libelle": f"Recherche fonction {suffixe}"}).json()
+    fonction = client.post("/functions", headers=entetes, json={"abreviation": f"Recherche fonction {suffixe}"}).json()
     chantier = client.post(
         "/chantiers",
         headers=entetes,

@@ -15,8 +15,8 @@ import { EmployeeService } from '../services/employee.service';
 import { EmployeeFormComponent } from './employee-form.component';
 
 const FONCTIONS = [
-  { id: 1, libelle: 'MACON' },
-  { id: 3, libelle: 'CHAUFFEUR' }
+  { id: 1, abreviation: 'MACON', libelle: null },
+  { id: 3, abreviation: 'CHAUFFEUR', libelle: null }
 ];
 const CHANTIERS = [
   { id: 2, code: 'C196', designation: 'Marrakech', actif: true },
@@ -34,7 +34,7 @@ const EMPLOYE: Employee = {
   cin: 'AB123',
   dateNaissance: '1990-03-07',
   dateEmbauche: '2020-11-02',
-  fonction: { id: 1, libelle: 'MACON' },
+  fonction: { id: 1, abreviation: 'MACON' },
   chantier: { id: 2, code: 'C196' },
   equipe: null,
   salaire: null,

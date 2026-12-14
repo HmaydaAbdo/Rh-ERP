@@ -9,7 +9,7 @@ import { EmployeeCnssRedeclarationComponent } from './employee-cnss-redeclaratio
 
 const REVENU: Employee = {
   id: 9, version: 3, nomPrenom: 'ALAMI YOUSSEF', cin: 'AB123456', dateNaissance: '1990-03-07', dateEmbauche: '2024-09-01',
-  fonction: { id: 1, libelle: 'CHAUFFEUR CAMION' }, chantier: null, equipe: null, salaire: null, typeSalaire: null,
+  fonction: { id: 1, abreviation: 'CHAUFFEUR CAMION' }, chantier: null, equipe: null, salaire: null, typeSalaire: null,
   statut: 'ACTIF', matriculeCnss: '123456789', dateDeclarationCnss: '2024-01-05', cnssARedeclarer: true, civilite: null
 };
 

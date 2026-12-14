@@ -70,7 +70,7 @@ test('parcourt les domaines et vérifie les indicateurs Équipe avec et sans acc
     code: `S${suffixe}`,
     libelle: `Équipe Heures supp e2e ${suffixe}`
   });
-  const fonction = await api<{ id: number }>(page, adminToken, 'POST', '/functions', { libelle: `Fonction e2e ${suffixe}` });
+  const fonction = await api<{ id: number }>(page, adminToken, 'POST', '/functions', { abreviation: `Fonction e2e ${suffixe}` });
   const chantier = await api<{ id: number }>(page, adminToken, 'POST', '/chantiers', {
     code: `T${suffixe}`,
     designation: `Chantier e2e ${suffixe}`,
@@ -105,7 +105,7 @@ test('parcourt les domaines et vérifie les indicateurs Équipe avec et sans acc
   // Heures supplémentaires : la paie du mois est créée avant le wizard, puis le vrai classeur traverse l'API et les vues.
   const cinHs = `HS${suffixe}`;
   const fonctionLibelleHs = `Conductrice HS ${suffixe}`;
-  const fonctionHs = await api<{ id: number }>(page, adminToken, 'POST', '/functions', { libelle: fonctionLibelleHs });
+  const fonctionHs = await api<{ id: number }>(page, adminToken, 'POST', '/functions', { abreviation: fonctionLibelleHs });
   const employeHs = await api<{ id: number }>(page, adminToken, 'POST', '/employees', {
     nomPrenom: 'Alaoui Salma', cin: cinHs, dateNaissance: '1990-01-01', dateEmbauche: '2020-01-01',
     fonctionId: fonctionHs.id, chantierId: chantierHeuresSupp.id, equipeId: equipeHeuresSupp.id, salaire: 4000, typeSalaire: 'MENSUEL'
@@ -253,7 +253,7 @@ test('parcourt les domaines et vérifie les indicateurs Équipe avec et sans acc
   await expect(page.getByRole('heading', { name: 'Évolution mensuelle par équipe' })).toBeVisible();
 
   // Fonctions : les deux vues de synthèse lisent la fonction portée par les bulletins du dernier mois.
-  const filtreFonction = `libelle=${encodeURIComponent(`Fonction e2e ${suffixe}`)}`;
+  const filtreFonction = `recherche=${encodeURIComponent(`Fonction e2e ${suffixe}`)}`;
   await page.goto(`/functions/cartes?${filtreFonction}`);
   const carteFonction = page.locator('.app-entity').filter({ hasText: `Fonction e2e ${suffixe}` });
   await expect(carteFonction).not.toContainText('Employés sur les fiches récentes');

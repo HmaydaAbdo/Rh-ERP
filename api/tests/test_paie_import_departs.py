@@ -58,7 +58,7 @@ def jeu(plateforme: Plateforme) -> Iterator[Jeu]:
         libelle = f"IMP {marque}"
         code = f"I{marque}"
         fonction = c.execute(
-            text("INSERT INTO fonction (libelle) VALUES (:l) RETURNING id"), {"l": libelle}
+            text("INSERT INTO fonction (abreviation) VALUES (:l) RETURNING id"), {"l": libelle}
         ).scalar_one()
         chantier = c.execute(
             text("INSERT INTO chantier (code, designation) VALUES (:c, 'Import') RETURNING id"), {"c": code}

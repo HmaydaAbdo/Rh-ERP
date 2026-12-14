@@ -23,7 +23,7 @@ test.describe('Connexion', () => {
   test('connecte l’utilisateur et ouvre le premier écran qu’il peut lire', async ({ page }) => {
     await mockApi(page, null, {
       'POST /auth/login': () => ({ accessToken: 'jeton-test', utilisateur: utilisateur({ username: 'rh', permissions: ['FUNCTION_READ'] }) }),
-      'POST /functions/search': () => pageDe([{ id: 1, libelle: 'MACON' }])
+      'POST /functions/search': () => pageDe([{ id: 1, abreviation: 'MACON' }])
     });
     await page.goto('/login');
 

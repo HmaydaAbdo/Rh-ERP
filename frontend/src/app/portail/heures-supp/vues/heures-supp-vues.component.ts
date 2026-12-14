@@ -51,7 +51,7 @@ const CONFIG: CollectionShellConfig = {
         @if (peutLireChantier()) { <app-lazy-select ariaLabel="Chantiers" [source]="chantiers" [multiple]="true" [bulkFilterActions]="true" optionLabel="code" placeholder="Chantiers" summaryLabel="{0} chantiers" [value]="chantierIds()" (valueChange)="choisirIds('chantierIds', $event)" /> }
         @if (peutLireChantier()) { <stp-select class="app-toolbar__compact" ariaLabel="Chantier sur la carte" placeholder="Carte" [options]="optionsSurCarte" [value]="surCarte()" (valueChange)="choisirSurCarte($event)" /> }
         @if (peutLireEquipe()) { <app-lazy-select ariaLabel="Équipes" [source]="equipes" [multiple]="true" [bulkFilterActions]="true" optionLabel="libelle" placeholder="Équipes" summaryLabel="{0} équipes" [value]="equipeIds()" (valueChange)="choisirIds('equipeIds', $event)" /> }
-        @if (peutLireFonction()) { <app-lazy-select ariaLabel="Fonctions" [source]="fonctions" [multiple]="true" [bulkFilterActions]="true" optionLabel="libelle" placeholder="Fonctions" summaryLabel="{0} fonctions" [value]="fonctionIds()" (valueChange)="choisirIds('fonctionIds', $event)" /> }
+        @if (peutLireFonction()) { <app-lazy-select ariaLabel="Fonctions" [source]="fonctions" [multiple]="true" [bulkFilterActions]="true" optionLabel="abreviation" placeholder="Fonctions" summaryLabel="{0} fonctions" [value]="fonctionIds()" (valueChange)="choisirIds('fonctionIds', $event)" /> }
         <button stp-button variant="text" icon="x" iconOnly class="app-toolbar__clear" type="button" aria-label="Effacer les filtres" title="Effacer les filtres" [disabled]="!aDesFiltres()" (click)="effacerFiltres()"></button>
       </form>
     </app-collection-shell>

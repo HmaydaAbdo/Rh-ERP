@@ -63,7 +63,7 @@ function ageALEmbauche(naissance: Date, embauche: Date): number {
           </div>
           <div class="field">
             <label for="reembaucheFonction">Fonction <span class="field__req" aria-hidden="true">*</span></label>
-            <app-lazy-select ariaLabel="Fonction" inputId="reembaucheFonction" [(value)]="fonctionId" [source]="fonctions" optionLabel="libelle" placeholder="Sélectionner une fonction" />
+            <app-lazy-select ariaLabel="Fonction" inputId="reembaucheFonction" [(value)]="fonctionId" [source]="fonctions" optionLabel="abreviation" placeholder="Sélectionner une fonction" />
           </div>
           <div class="field">
             <label for="reembaucheChantier">Chantier <span class="field__req" aria-hidden="true">*</span></label>

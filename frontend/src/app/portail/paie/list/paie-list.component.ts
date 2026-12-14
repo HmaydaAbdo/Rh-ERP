@@ -41,7 +41,7 @@ export class PaieListComponent {
   readonly modifier = output<number>();
   protected readonly columns = new ColumnState([
     { field: 'nomPrenom', header: 'Nom & prénom', sortField: 'employee.nomPrenom', cellClass: 'font-semibold', minWidth: 200 },
-    { field: 'fonction', header: 'Fonction', sortField: 'fonction.libelle', minWidth: 170 },
+    { field: 'fonction', header: 'Fonction', sortField: 'fonction.abreviation', minWidth: 170 },
     { field: 'cin', header: 'CIN', sortField: 'employee.cin' },
     { field: 'nombreJoursTravailles', header: 'Nombre de jours travaillés', shortHeader: 'Jours trav.', align: 'text-center', minWidth: 112 },
     { field: 'joursRecuperationOuvrable', header: 'Jours de récupération ouvrables', shortHeader: 'J.R.O', align: 'text-center' },

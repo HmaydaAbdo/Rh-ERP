@@ -9,7 +9,7 @@ import { AUCUN_FILTRE_FUNCTION, FunctionFiltres, memesFiltresFunction } from './
   imports: [FormField, FormRoot, ButtonComponent],
   template: `
     <form [formRoot]="formulaire" class="app-toolbar">
-      <input class="stp-input" type="search" [formField]="formulaire.libelle" aria-label="Libellé de la fonction" autocomplete="off" placeholder="Libellé" />
+      <input class="stp-input" type="search" [formField]="formulaire.recherche" aria-label="Abréviation ou libellé de la fonction" autocomplete="off" placeholder="Abréviation ou libellé" />
       <button stp-button variant="text" icon="x" class="app-toolbar__clear" type="button" (click)="reinitialiser()">Réinitialiser</button>
     </form>
   `,
@@ -21,7 +21,7 @@ export class FunctionFiltresComponent {
 
   private readonly courant = linkedSignal(() => this.value());
   protected readonly formulaire = form(this.courant, (chemin) => {
-    debounce(chemin.libelle, 300);
+    debounce(chemin.recherche, 300);
   });
 
   constructor() {

@@ -117,7 +117,7 @@ C_PARAMETRES = (
     Colonne("description", "Description"),
 )
 C_ROLES = (Colonne("nom", "Nom"), Colonne("description", "Description"), Colonne("protege", "Protégé"))
-C_FONCTIONS = (Colonne("libelle", "Libellé"),)
+C_FONCTIONS = (Colonne("abreviation", "Abréviation"), Colonne("libelle", "Libellé"))
 C_EQUIPES = (Colonne("code", "Code"), Colonne("libelle", "Libellé"))
 C_CHANTIERS = (
     Colonne("code", "Code"),
@@ -267,10 +267,11 @@ def enregistrer(
         title="Rechercher des fonctions",
         annotations=LECTURE_SEULE,
         description=(
-            "Trouve des fonctions (métiers : maçon, électricien, chef de chantier…) par libellé. À utiliser quand la "
-            "question cite un métier : l'identifiant rendu sert de filtre `fonctionIds` aux outils Paie et Employé. "
-            "Rend id et libellé, plus le nombre total ; 20 résultats au plus par page (`page`). Parcourir toutes les "
-            "pages jusqu'au total pour une réponse complète ; triés par libellé (`sens` ASC ou DESC). "
+            "Trouve des fonctions (métiers : maçon, électricien, chef de chantier…) par abréviation ou libellé. "
+            "À utiliser quand la question cite un métier : l'identifiant rendu sert de filtre `fonctionIds` aux "
+            "outils Paie et Employé. Rend id, abréviation (forme courte affichée partout) et libellé complet (absent "
+            "tant qu'il n'est pas saisi), plus le nombre total ; 20 résultats au plus par page (`page`). Parcourir "
+            "toutes les pages jusqu'au total pour une réponse complète ; triés par abréviation (`sens` ASC ou DESC). "
             "Pour la fiche d'une fonction connue par son identifiant, `fonction_fiche` ; pour l'effectif par "
             "fonction, `employes_regrouper`."
         ),
@@ -279,7 +280,10 @@ def enregistrer(
     async def fonction_rechercher(
         recherche: Annotated[
             str | None,
-            Field(max_length=100, description="Texte partiel du libellé du métier. Absent = toutes les fonctions."),
+            Field(
+                max_length=100,
+                description="Texte partiel de l'abréviation ou du libellé du métier. Absent = toutes les fonctions.",
+            ),
         ] = None,
         limite: Annotated[
             int, Field(ge=1, le=LIGNES, description="Nombre de fonctions rendues par page, de 1 à 20, 10 par défaut.")
@@ -290,17 +294,17 @@ def enregistrer(
         async with fabrique()() as session:
             resultat = await contexte().fonctions.rechercher(
                 session,
-                FonctionRecherche(libelle=texte(recherche)),
-                Pagination(page, limite, (("libelle", ascendant(sens, SensTri.ASC)),)),
+                FonctionRecherche(recherche=texte(recherche)),
+                Pagination(page, limite, (("abreviation", ascendant(sens, SensTri.ASC)),)),
             )
         lignes, total = resultat.content, resultat.page.total_elements
-        parametres = {"libelle": cherche} if (cherche := texte(recherche)) else {}
+        parametres = {"recherche": cherche} if (cherche := texte(recherche)) else {}
         return avec_surface(
             {
                 "total": total,
                 "rendus": len(lignes),
                 "page": page,
-                "fonctions": [{"id": f.id, "libelle": f.libelle} for f in lignes],
+                "fonctions": [{"id": f.id, "abreviation": f.abreviation, "libelle": f.libelle} for f in lignes],
                 "vue": vue("functions", "tabulaire", parametres),
             },
             "fonction_rechercher",
@@ -331,7 +335,7 @@ def enregistrer(
         except FonctionIntrouvable as cause:
             raise ToolError(f"Fonction introuvable avec l'id : {id}") from cause
         return {
-            "fonction": {"id": fonction.id, "libelle": fonction.libelle},
+            "fonction": {"id": fonction.id, "abreviation": fonction.abreviation, "libelle": fonction.libelle},
             "vue": vue("functions", "fiche", {"id": str(fonction.id)}),
         }
 

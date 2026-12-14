@@ -56,7 +56,7 @@ def donnees(plateforme: Plateforme) -> Iterator[Donnees]:
     with plateforme.moteur.begin() as c:
         libelles = [f"Fonction {marque} {rang}" for rang in (1, 2)]
         fonctions = [
-            c.execute(text("INSERT INTO fonction (libelle) VALUES (:l) RETURNING id"), {"l": libelle}).scalar_one()
+            c.execute(text("INSERT INTO fonction (abreviation) VALUES (:l) RETURNING id"), {"l": libelle}).scalar_one()
             for libelle in libelles
         ]
         codes = [f"K{marque}{rang}" for rang in (1, 2, 3)]
@@ -242,7 +242,7 @@ def test_la_recherche_d_employes_rend_les_champs_de_l_ecran_et_le_salaire_avec_l
     assert fiche["id"] == donnees.employes["A"] and fiche["statut"] == "EN_POSTE"
     assert fiche["cin"] == f"CIN{donnees.marque}A" and fiche["dateNaissance"] == "1990-01-01"
     assert fiche["dateEmbauche"] == "2020-01-01"
-    assert fiche["fonction"] == {"id": donnees.fonctions[0], "libelle": donnees.libelles[0]}
+    assert fiche["fonction"] == {"id": donnees.fonctions[0], "abreviation": donnees.libelles[0]}
     assert fiche["chantier"] == {"id": donnees.chantiers[0], "code": donnees.codes[0]}
     assert fiche["salaire"] == 3000.0 and fiche["typeSalaire"] == "MENSUEL" and fiche["equipe"] is None
     assert resultat["vue"] == {

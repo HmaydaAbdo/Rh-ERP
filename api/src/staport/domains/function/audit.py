@@ -13,7 +13,8 @@ fonction_aud = Table(
     Column("id", BigInteger, primary_key=True),
     Column("rev", BigInteger, ForeignKey("audit_revision.id", name="fk_fonction_aud_rev"), primary_key=True),
     Column("revtype", SmallInteger, nullable=False),
-    Column("libelle", String(100)),
+    Column("libelle", String(100)),  # historique de l'abréviation : une colonne d'audit ne se renomme pas
+    Column("libelle_complet", String(255)),
 )
 Index("idx_fonction_aud_rev", fonction_aud.c.rev)
 
@@ -25,7 +26,10 @@ def enregistrer() -> None:
             nom="Function",
             nom_stocke="staport.rh.function.entities.Function",
             table_aud=fonction_aud,
-            champs=(ChampAudite("libelle", "libelle", "libelle"),),
+            champs=(
+                ChampAudite("abreviation", "abreviation", "libelle"),
+                ChampAudite("libelle", "libelle", "libelle_complet"),
+            ),
         )
     )
 

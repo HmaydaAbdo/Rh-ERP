@@ -81,7 +81,7 @@ class PaieEmployeeResume(ModeleApi):
 
 class PaieFonctionResume(ModeleApi):
     id: int
-    libelle: str
+    abreviation: str
 
 
 class PaieChantierResume(ModeleApi):
@@ -545,7 +545,7 @@ class PaieImportChantierCloture(ModeleApi):
 class PaieImportFonctionACreer(ModeleApi):
     """Fonction citée par le fichier et absente du référentiel : créée par l'import pour qui a `FUNCTION_WRITE`."""
 
-    libelle: str
+    abreviation: str
     lignes: list[int]
 
 

@@ -16,7 +16,9 @@ from .schemas import (
 )
 
 Session = Annotated[AsyncSession, Depends(session_requete)]
-PageFonctions = Annotated[Pagination, Depends(pagination("libelle", frozenset({"id", "libelle", "version"})))]
+PageFonctions = Annotated[
+    Pagination, Depends(pagination("abreviation", frozenset({"id", "abreviation", "libelle", "version"})))
+]
 fonctions = APIRouter(prefix="/functions", tags=["Fonctions"])
 
 
@@ -30,6 +32,16 @@ async def modifier(
     identifiant: int, corps: FonctionModificationRequete, session: Session, contexte: Contexte
 ) -> FonctionReponse:
     return await contexte.fonctions.modifier(session, identifiant, corps)
+
+
+@fonctions.get("/export", dependencies=[Depends(exiger("FUNCTION_READ"))])
+async def exporter(session: Session, contexte: Contexte) -> StreamingResponse:
+    """Toutes les fonctions, au format de l'import (Abréviation, Libellé) : à compléter puis réimporter."""
+    return StreamingResponse(
+        await contexte.fonctions.exporter(session),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=Fonctions.xlsx"},
+    )
 
 
 @fonctions.get("/{identifiant}", dependencies=[Depends(exiger("FUNCTION_READ"))])

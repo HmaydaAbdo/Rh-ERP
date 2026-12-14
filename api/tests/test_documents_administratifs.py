@@ -35,7 +35,7 @@ def jeu(plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]])
     entetes = {"Authorization": f"Bearer {connecter(*ADMIN)['accessToken']}"}
     marque = uuid.uuid4().hex[:8].upper()
     client = plateforme.client
-    fonction = client.post("/functions", headers=entetes, json={"libelle": f"CHAUFFEUR CAMION {marque}"}).json()
+    fonction = client.post("/functions", headers=entetes, json={"abreviation": f"CHAUFFEUR CAMION {marque}"}).json()
     chantier = client.post(
         "/chantiers",
         headers=entetes,

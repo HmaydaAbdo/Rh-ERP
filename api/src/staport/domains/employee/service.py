@@ -130,10 +130,10 @@ def _valeur_texte(valeur: str | None) -> str:
 async def reponses(s: AsyncSession, employes: list[Employee]) -> list[EmployeeReponse]:
     """Résumés de la fonction, du chantier et de l'équipe, chargés en lot (une requête par table, jamais par ligne)."""
     fonctions = {
-        i: FonctionResume(id=i, libelle=libelle)
-        for i, libelle in (
+        i: FonctionResume(id=i, abreviation=abreviation)
+        for i, abreviation in (
             await s.execute(
-                select(Fonction.id, Fonction.libelle).where(Fonction.id.in_({x.fonction_id for x in employes}))
+                select(Fonction.id, Fonction.abreviation).where(Fonction.id.in_({x.fonction_id for x in employes}))
             )
         ).all()
     }
@@ -1011,7 +1011,7 @@ class ServiceEmployee:
         async with s.begin():
             rows = (
                 await s.execute(
-                    select(EmployeeSortie.motif, Employee, Fonction.libelle, EmployeeSortie.date_embauche)
+                    select(EmployeeSortie.motif, Employee, Fonction.abreviation, EmployeeSortie.date_embauche)
                     .join(Employee, Employee.id == EmployeeSortie.employee_id)
                     .join(Fonction, Fonction.id == Employee.fonction_id)
                     .where(EmployeeSortie.periode == periode)
@@ -1085,7 +1085,7 @@ class ServiceEmployee:
     async def modele_import(s: AsyncSession, droits: DroitsEmploye) -> BytesIO:
         """Classeur à remplir, avec les fonctions et les chantiers ouverts en listes déroulantes ; les colonnes de
         salaire n'y sont que pour qui peut modifier la rémunération."""
-        fonctions = list(await s.scalars(select(Fonction.libelle).order_by(Fonction.libelle)))
+        fonctions = list(await s.scalars(select(Fonction.abreviation).order_by(Fonction.abreviation)))
         chantiers = list(await s.scalars(select(Chantier.code).where(Chantier.actif).order_by(Chantier.code)))
         return generer_modele(fonctions, chantiers, avec_remuneration=droits.ecrit(Groupe.REMUNERATION))
 
@@ -1124,7 +1124,7 @@ class ServiceEmployee:
         d'un employé en poste, ou ligne ignorée avec sa raison. `confirmer_mineurs` à `None` (vérification) garde les
         mineurs en les signalant ; `False` les ignore ; `True` les accepte."""
         avec_remuneration = droits.ecrit(Groupe.REMUNERATION)
-        libelles = dict((await s.execute(select(Fonction.id, Fonction.libelle))).all())
+        libelles = dict((await s.execute(select(Fonction.id, Fonction.abreviation))).all())
         plan = _PlanImport(
             fonctions={cle(libelle): identifiant for identifiant, libelle in libelles.items()},
             chantiers={cle(x.code): x for x in await s.scalars(select(Chantier))},
@@ -1294,11 +1294,11 @@ class ServiceEmployee:
         async with s.begin(), action as cible:
             cible.perimetre.update(decrire_fichier(nom_fichier, contenu))
             plan = await self._planifier(s, lignes, droits, permis, confirmer_mineurs)
-            fonctions_creees = [Fonction(libelle=libelle) for libelle in plan.fonctions_a_creer.values()]
+            fonctions_creees = [Fonction(abreviation=libelle) for libelle in plan.fonctions_a_creer.values()]
             chantiers_crees = [Chantier(code=code, designation=code) for code in plan.chantiers_a_creer.values()]
             s.add_all([*fonctions_creees, *chantiers_crees])
             await s.flush()
-            plan.fonctions |= {cle(x.libelle): x.id for x in fonctions_creees}
+            plan.fonctions |= {cle(x.abreviation): x.id for x in fonctions_creees}
             plan.chantiers |= {cle(x.code): x for x in chantiers_crees}
             for site in plan.a_reactiver:
                 site.actif = True
@@ -1342,7 +1342,7 @@ class ServiceEmployee:
                     "crees": len(nouveaux),
                     "reembauches": [x.id for _, x in plan.retours],
                     "misAJour": [x.id for _, x, _ in plan.mises_a_jour],
-                    "fonctionsCreees": [x.libelle for x in fonctions_creees],
+                    "fonctionsCreees": [x.abreviation for x in fonctions_creees],
                     "chantiersCrees": [x.code for x in chantiers_crees],
                     "chantiersReactives": reactives,
                     "lignesIgnorees": len(plan.erreurs),
@@ -1355,7 +1355,7 @@ class ServiceEmployee:
             reembauches=len(plan.retours),
             mis_a_jour=len(plan.mises_a_jour),
             inchanges=plan.inchanges,
-            fonctions_creees=[x.libelle for x in fonctions_creees],
+            fonctions_creees=[x.abreviation for x in fonctions_creees],
             chantiers_crees=[x.code for x in chantiers_crees],
             chantiers_reactives=reactives,
             ignores=len(plan.erreurs),
