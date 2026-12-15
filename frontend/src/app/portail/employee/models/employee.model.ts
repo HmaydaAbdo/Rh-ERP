@@ -99,8 +99,8 @@ export interface EmployeeSearchCriteria {
   matriculeCnss?: string;
   /** Fiches sans salaire (réservé à qui voit la rémunération). */
   salaireACompleter?: boolean;
-  /** Revenus après une sortie, à redéclarer à la CNSS (réservé à qui voit la CNSS). */
-  cnssARedeclarer?: boolean;
+  /** En poste à déclarer à la CNSS : jamais déclarés, ou revenus après une sortie (réservé à qui voit la CNSS). */
+  cnssADeclarer?: boolean;
 }
 
 export interface EmployeeImportLigneIgnoree {

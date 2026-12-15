@@ -56,3 +56,16 @@ def test_analyse_nomme_la_cellule_de_montant_et_avertit_sur_salaire_zero(
         if erreur["numeroLigne"] == 6 and "introuvable" in erreur["raison"]
     } == {"chantier", "equipe"}, "l'administrateur a FUNCTION_WRITE : la fonction inconnue est créée, non bloquante"
     assert [f["abreviation"] for f in analyse["fonctionsACreer"]] == ["Fonction absente"]
+
+
+def test_un_salaire_vide_ou_nul_n_est_pas_un_salaire() -> None:
+    """Audit du 2026-12-15 : l'import ne remplace jamais le salaire de la fiche par 0 et ne crée pas de fiche à 0."""
+    from decimal import Decimal
+
+    from staport.domains.paie.import_service import salaire_ligne
+
+    ligne: list[Any] = ["Amal", None, "AB123", 26, 0, 0]
+    assert salaire_ligne([*ligne, 0]) is None
+    assert salaire_ligne([*ligne, None]) is None
+    assert salaire_ligne([*ligne, "illisible"]) is None
+    assert salaire_ligne([*ligne, 4500.4]) == Decimal(4500)

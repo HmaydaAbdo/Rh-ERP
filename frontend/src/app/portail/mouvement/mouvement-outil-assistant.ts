@@ -46,7 +46,7 @@ export function fusionnerFiltresMouvement(courants: MouvementFiltres, demande: D
       surCarte: demande.surCarte === undefined ? base.employes.surCarte : demande.surCarte,
       equipeIds: demande.equipeIds ?? base.employes.equipeIds,
       statut: null,
-      salaireACompleter: false, cnssARedeclarer: false
+      salaireACompleter: false, cnssADeclarer: false
     },
     valeurs: valeurs ?? base.valeurs
   };

@@ -55,7 +55,7 @@ def test_la_base_construit_le_schema_et_les_donnees_de_reference(creer_base: Cal
     moteur = create_engine(url)
     with moteur.connect() as c:
         version = c.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert version == "0026_fonction_abreviation"
+        assert version == "0027_salaire_nul_a_completer"
         retiree = text("SELECT count(*) FROM pg_constraint WHERE conname = 'ck_heures_supp_forfait_stc'")
         assert c.execute(retiree).scalar_one() == 0
         tables = set(c.execute(text("SELECT tablename FROM pg_tables WHERE schemaname='public'")).scalars())
@@ -119,7 +119,7 @@ def test_deploiement_sur_base_neuve_et_relance_sont_idempotents(
     with moteur.connect() as connexion:
         assert (
             connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0026_fonction_abreviation"
+            == "0027_salaire_nul_a_completer"
         )
         assert connexion.execute(text("SELECT count(*) FROM role")).scalar_one() > 0
         assert connexion.execute(
@@ -203,7 +203,7 @@ def test_une_base_de_production_restauree_monte_a_la_derniere_revision_et_perd_l
     with moteur.connect() as connexion:
         assert (
             connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0026_fonction_abreviation"
+            == "0027_salaire_nul_a_completer"
         )
         assert connexion.execute(text("SELECT to_regclass('public.flyway_schema_history')")).scalar_one() is None
         # Les rôles existants sont conservés ; seul CHARGE_RH (révision 0010) s'ajoute.
@@ -1058,3 +1058,49 @@ def test_la_revision_0026_renomme_le_libelle_en_abreviation_sans_perte_et_ajoute
     command.downgrade(_config(url), "0025_affectation_des_sorties")
     with moteur.connect() as c:
         assert c.execute(text("SELECT libelle FROM fonction")).scalar_one() == "CHEF EQ"
+
+
+def test_la_revision_0027_vide_les_salaires_nuls_et_les_interdit(creer_base: Callable[[str], str]) -> None:
+    url = creer_base("salaire_nul")
+    command.upgrade(_config(url), "0026_fonction_abreviation")
+    moteur = create_engine(url)
+    with moteur.begin() as c:
+        fonction = c.execute(text("INSERT INTO fonction (abreviation) VALUES ('MACON') RETURNING id")).scalar_one()
+        chantier = c.execute(text("INSERT INTO chantier (code) VALUES ('C001') RETURNING id")).scalar_one()
+
+        def fiche(cin: str, salaire: int | None, type_salaire: str | None) -> int:
+            return c.execute(
+                text(
+                    "INSERT INTO employe (nom_prenom, cin, date_naissance, date_embauche, fonction_id, chantier_id, "
+                    "salaire, type_salaire) VALUES (:n, :n, '1990-01-01', '2026-05-05', :f, :c, :s, :t) RETURNING id"
+                ),
+                {"n": cin, "f": fonction, "c": chantier, "s": salaire, "t": type_salaire},
+            ).scalar_one()
+
+        nul = fiche("NUL0001", 0, "JOURNALIER")
+        paye = fiche("PAYE001", 4500, "MENSUEL")
+        vide = fiche("VIDE001", None, None)
+
+    command.upgrade(_config(url), "head")
+
+    with moteur.begin() as c:
+        salaires = dict(
+            (r.id, (r.salaire, r.type_salaire, r.version))
+            for r in c.execute(text("SELECT id, salaire, type_salaire, version FROM employe")).all()
+        )
+        assert salaires == {nul: (None, None, 1), paye: (4500, "MENSUEL", 0), vide: (None, None, 0)}
+        assert c.execute(text("SELECT id, salaire FROM employe_aud WHERE revtype = 1")).all() == [(nul, None)]
+        journal = c.execute(
+            text(
+                "SELECT action, nombre_elements FROM audit_journal "
+                "WHERE perimetre ->> 'migration' = '0027_salaire_nul_a_completer'"
+            )
+        ).one()
+        assert tuple(journal) == ("EMPLOYE_MODIFICATION", 1)
+        with pytest.raises(Exception, match="ck_employe_salaire"), c.begin_nested():
+            c.execute(text("UPDATE employe SET salaire = 0 WHERE id = :i"), {"i": paye})
+
+    command.downgrade(_config(url), "0026_fonction_abreviation")
+    with moteur.begin() as c:
+        c.execute(text("UPDATE employe SET salaire = 0 WHERE id = :i"), {"i": paye})
+    moteur.dispose()

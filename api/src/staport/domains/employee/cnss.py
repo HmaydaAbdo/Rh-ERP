@@ -1,4 +1,8 @@
-"""Redéclaration CNSS au retour (KAN-343).
+"""Déclaration CNSS à faire : jamais déclaré, ou revenu après une sortie (KAN-343).
+
+Décision du propriétaire (2026-12-15) : est « à déclarer » tout employé en poste sans date de déclaration CNSS, ou
+revenu après une sortie (STC ou Abandon) sans déclaration postérieure à cette sortie. C'est la liste du filtre
+« CNSS à déclarer » et de son export Excel.
 
 Décision du propriétaire (2026-12-08) : un employé sorti puis revenu est à redéclarer à la CNSS. Le numéro est gardé,
 seule la date de déclaration est à refaire. Rien n'est bloqué (réembauche, paie), sauf l'attestation de travail, qui
@@ -24,7 +28,7 @@ ENTETES: tuple[tuple[str, int], ...] = (
     ("CIN", 14),
     ("Matricule CNSS", 18),
     ("Ancienne date de déclaration", 28),
-    ("Date de retour", 16),
+    ("Date d'embauche ou de retour", 28),
     ("Fonction", 24),
     ("Chantier", 14),
 )
@@ -37,11 +41,18 @@ def a_redeclarer(statut: EmployeeStatut, declaration: date | None, derniere_sort
     return declaration is None or mois(declaration) <= derniere_sortie
 
 
+def a_declarer(statut: EmployeeStatut, declaration: date | None, derniere_sortie: int | None) -> bool:
+    """Vrai pour un employé en poste jamais déclaré à la CNSS, ou revenu et à redéclarer (`a_redeclarer`)."""
+    if statut != EmployeeStatut.ACTIF:
+        return False
+    return declaration is None or a_redeclarer(statut, declaration, derniere_sortie)
+
+
 def classeur(employes: Sequence[EmployeeReponse]) -> BytesIO:
     """La liste à transmettre à la CNSS, en Excel."""
     fichier = Workbook()
     feuille = cast(Worksheet, fichier.active)
-    feuille.title = "CNSS à redéclarer"
+    feuille.title = "CNSS à déclarer"
     feuille.append([nom for nom, _ in ENTETES])
     for colonne, (_, largeur) in zip("ABCDEFG", ENTETES, strict=True):
         feuille[f"{colonne}1"].font = Font(bold=True)

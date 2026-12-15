@@ -385,7 +385,7 @@ EXIGENCES: dict[tuple[str, str], set[str]] = {
     ("POST", "/paie/restauration/{identifiant_entree}"): {"PAIE_RESTORE"},
 }
 REQUIS_CUMULATIFS: dict[tuple[str, str], set[str]] = {
-    ("POST", "/employees/cnss-a-redeclarer/export"): {"EMPLOYEE_EXPORT", "EMPLOYEE_CNSS_READ"},
+    ("POST", "/employees/cnss-a-declarer/export"): {"EMPLOYEE_EXPORT", "EMPLOYEE_CNSS_READ"},
     ("POST", "/employees"): {
         "EMPLOYEE_CREATE",
         "EMPLOYEE_READ",

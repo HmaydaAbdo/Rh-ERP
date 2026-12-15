@@ -5,7 +5,7 @@ import { EmployeeSearchCriteria, EmployeeStatut } from '../models/employee.model
 
 /**
  * Filtres de la barre commune aux vues des employés. Ils vivent dans l'URL (`?nom=ali&cin=ab1&fonctionIds=7&chantierIds=3,4
- * &carte=oui&equipeIds=2&statut=ACTIF&salaire=a-completer&cnss=a-redeclarer`) : tout lien et retour navigateur les conserve, et chaque vue les lit sans passer par un état partagé.
+ * &carte=oui&equipeIds=2&statut=ACTIF&salaire=a-completer&cnss=a-declarer`) : tout lien et retour navigateur les conserve, et chaque vue les lit sans passer par un état partagé.
  */
 export interface EmployeeFiltres {
   nomPrenom: string;
@@ -19,8 +19,8 @@ export interface EmployeeFiltres {
   statut: EmployeeStatut | null;
   /** Fiches sans salaire, à compléter par la paie : le serveur ignore ce filtre pour qui ne voit pas la rémunération. */
   salaireACompleter: boolean;
-  /** Revenus après une sortie, à redéclarer à la CNSS : le serveur ignore ce filtre pour qui ne voit pas la CNSS. */
-  cnssARedeclarer: boolean;
+  /** À déclarer à la CNSS (jamais déclarés, ou revenus après une sortie) : le serveur ignore ce filtre pour qui ne voit pas la CNSS. */
+  cnssADeclarer: boolean;
 }
 
 export const AUCUN_FILTRE: EmployeeFiltres = {
@@ -32,11 +32,11 @@ export const AUCUN_FILTRE: EmployeeFiltres = {
   equipeIds: [],
   statut: null,
   salaireACompleter: false,
-  cnssARedeclarer: false
+  cnssADeclarer: false
 };
 
 const SALAIRE_A_COMPLETER = 'a-completer';
-const CNSS_A_REDECLARER = 'a-redeclarer';
+const CNSS_A_DECLARER = 'a-declarer';
 
 const STATUTS: readonly EmployeeStatut[] = ['ACTIF', 'INACTIF'];
 
@@ -64,7 +64,7 @@ export function lireFiltres(params: ParamMap): EmployeeFiltres {
     equipeIds: ids('equipeIds'),
     statut: STATUTS.find((s) => s === statut) ?? null,
     salaireACompleter: params.get('salaire') === SALAIRE_A_COMPLETER,
-    cnssARedeclarer: params.get('cnss') === CNSS_A_REDECLARER
+    cnssADeclarer: params.get('cnss') === CNSS_A_DECLARER
   };
 }
 
@@ -80,7 +80,7 @@ export function versParametres(filtres: EmployeeFiltres): Params {
     equipeIds: liste(filtres.equipeIds),
     statut: filtres.statut,
     salaire: filtres.salaireACompleter ? SALAIRE_A_COMPLETER : null,
-    cnss: filtres.cnssARedeclarer ? CNSS_A_REDECLARER : null
+    cnss: filtres.cnssADeclarer ? CNSS_A_DECLARER : null
   };
 }
 
@@ -96,6 +96,6 @@ export function versCriteres(filtres: EmployeeFiltres): EmployeeSearchCriteria {
     equipeIds: ids(filtres.equipeIds),
     statut: filtres.statut ?? undefined,
     salaireACompleter: filtres.salaireACompleter || undefined,
-    cnssARedeclarer: filtres.cnssARedeclarer || undefined
+    cnssADeclarer: filtres.cnssADeclarer || undefined
   };
 }

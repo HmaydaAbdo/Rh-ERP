@@ -143,9 +143,9 @@ export class EmployeeService {
     return this.http.get(`${this.baseUrl}/import/statuts/modele`, { responseType: 'blob' });
   }
 
-  /** La liste Excel des employés à redéclarer à la CNSS, parmi ceux des filtres. */
-  exporterCnssARedeclarer(criteres: EmployeeSearchCriteria): Observable<Blob> {
-    return this.http.post(`${this.baseUrl}/cnss-a-redeclarer/export`, criteres, { responseType: 'blob' });
+  /** La liste Excel des employés à déclarer à la CNSS, parmi ceux des filtres. */
+  exporterCnssADeclarer(criteres: EmployeeSearchCriteria): Observable<Blob> {
+    return this.http.post(`${this.baseUrl}/cnss-a-declarer/export`, criteres, { responseType: 'blob' });
   }
 
   /** L'attestation de travail en Word ; la civilité choisie reste sur la fiche (`DOCUMENT_ADMIN_EDITER`). */

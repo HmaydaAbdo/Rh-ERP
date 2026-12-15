@@ -152,7 +152,7 @@ Les assistants Paie et Heures supplémentaires, et la paie quand elle crée ou e
 | Section « Périodes d'emploi » de la fiche | `EMPLOYEE_READ` |
 | Montants des cartes, de l'analytique et des listes Entrants et STC / Sortie | `EMPLOYEE_REMUNERATION_READ` |
 | Analytique Employés : masses et tranches de salaire | `PAIE_READ` et `EMPLOYEE_REMUNERATION_READ` ; « Mouvements mois par mois » (décomptes sans montant) : `PAIE_READ` seul |
-| Bouton « Exporter » de la page Employés (menu : Mouvements du mois en PDF, CNSS à redéclarer en Excel) et « Exporter en PDF » | `EMPLOYEE_EXPORT` (CNSS à redéclarer : aussi la lecture CNSS) |
+| Bouton « Exporter » de la page Employés (menu : Mouvements du mois en PDF, CNSS à déclarer en Excel) et « Exporter en PDF » | `EMPLOYEE_EXPORT` (CNSS à déclarer : aussi la lecture CNSS) |
 | Type « Statuts de sortie » de l'assistant « Importer » | `EMPLOYEE_SORTIE` |
 | Bouton « Sortie » (liste, fiche d'un employé en poste) et « Rétablir en poste » (fiche d'un employé sorti) | `EMPLOYEE_SORTIE` |
 | Bouton « Supprimer » (liste) | `EMPLOYEE_DELETE` |

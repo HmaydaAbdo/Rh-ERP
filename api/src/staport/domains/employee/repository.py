@@ -69,8 +69,8 @@ async def existe_matricule_cnss(s: AsyncSession, matricule: str, sauf_id: int | 
     return (await s.execute(q)).scalar_one() > 0
 
 
-def _a_redeclarer() -> ColumnElement[bool]:
-    """La règle de `cnss.a_redeclarer` en SQL."""
+def _a_declarer() -> ColumnElement[bool]:
+    """La règle de `cnss.a_declarer` en SQL."""
     sortie = (
         select(func.max(EmployeeSortie.periode))
         .where(EmployeeSortie.employee_id == Employee.id)
@@ -80,8 +80,7 @@ def _a_redeclarer() -> ColumnElement[bool]:
     declaree = extract("year", Employee.date_declaration_cnss) * 100 + extract("month", Employee.date_declaration_cnss)
     return and_(
         Employee.statut == EmployeeStatut.ACTIF,
-        sortie.is_not(None),
-        or_(Employee.date_declaration_cnss.is_(None), declaree <= sortie),
+        or_(Employee.date_declaration_cnss.is_(None), and_(sortie.is_not(None), declaree <= sortie)),
     )
 
 
@@ -128,8 +127,8 @@ def filtres(c: EmployeeRecherche) -> list[ColumnElement[bool]]:
         f.append(Employee.statut == c.statut)
     if c.matricule_cnss is not None:
         f.append(Employee.matricule_cnss == c.matricule_cnss)
-    if c.cnss_a_redeclarer:
-        f.append(_a_redeclarer())
+    if c.cnss_a_declarer:
+        f.append(_a_declarer())
     if c.salaire_a_completer is not None:
         f.append(Employee.salaire.is_(None) if c.salaire_a_completer else Employee.salaire.is_not(None))
     return f

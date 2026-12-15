@@ -60,7 +60,8 @@ La réembauche et la paie ne sont pas bloquées : seule l'attestation de travail
 
 - saisissez-la dans « Réembaucher » si vous la connaissez déjà, sinon laissez le champ vide ;
 - ensuite, saisissez-la depuis la fiche ou l'écran **Documents** (« Saisir la nouvelle date »), ou par l'import CNSS ;
-- dans **Employés**, la case « CNSS à redéclarer » montre toutes les personnes concernées, avec un export Excel.
+- dans **Employés**, la case « CNSS à déclarer » montre toutes les personnes à déclarer : celles qui reviennent, et
+  aussi celles qui n'ont jamais eu de date de déclaration CNSS, avec un export Excel.
 
 ## Supprimer
 
@@ -89,7 +90,7 @@ habituel convient. Toutes les sorties se posent au **dernier mois de paie import
 par une ou par « Tout confirmer » / « Tout décocher ». Un CIN inconnu, un statut illisible ou un employé sans paie ce
 mois-là est listé dans « Non traitées » sans bloquer le reste.
 
-Les exports (Mouvements du mois en PDF, CNSS à redéclarer en Excel quand ce filtre est posé) sont réunis dans le menu
+Les exports (Mouvements du mois en PDF, CNSS à déclarer en Excel quand ce filtre est posé) sont réunis dans le menu
 du bouton « Exporter ».
 
 ## Ce que la paie fait aux fiches

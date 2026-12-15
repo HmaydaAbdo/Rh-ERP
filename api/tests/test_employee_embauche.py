@@ -5,9 +5,11 @@ from io import BytesIO
 from typing import Any
 from uuid import uuid4
 
+import pytest
 from conftest import ADMIN, Plateforme
 from openpyxl import Workbook, load_workbook
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 from staport.domains.employee.modele_fiches import ENTETES_IMPORT
 
@@ -393,7 +395,7 @@ def test_au_retour_la_cnss_est_a_redeclarer_sans_bloquer_la_reembauche(plateform
 
     def liste() -> list[str]:
         trouves = plateforme.client.post(
-            "/employees/search", headers=entetes, json={"cin": cree["cin"], "cnssARedeclarer": True}
+            "/employees/search", headers=entetes, json={"cin": cree["cin"], "cnssADeclarer": True}
         ).json()["content"]
         return [x["cin"] for x in trouves]
 
@@ -428,7 +430,7 @@ def test_au_retour_la_cnss_est_a_redeclarer_sans_bloquer_la_reembauche(plateform
     assert liste() == [cree["cin"]]
     refus = attester()
     assert refus.status_code == 400 and "avant son retour" in refus.text, refus.text
-    export = plateforme.client.post("/employees/cnss-a-redeclarer/export", headers=entetes, json={"cin": cree["cin"]})
+    export = plateforme.client.post("/employees/cnss-a-declarer/export", headers=entetes, json={"cin": cree["cin"]})
     lignes = list(load_workbook(BytesIO(export.content)).worksheets[0].iter_rows(values_only=True))
     assert [ligne[1] for ligne in lignes[1:]] == [cree["cin"]]
 
@@ -438,6 +440,44 @@ def test_au_retour_la_cnss_est_a_redeclarer_sans_bloquer_la_reembauche(plateform
     assert declare.status_code == 200, declare.text
     assert (declare.json()["cnssARedeclarer"], liste()) == (False, [])
     assert attester().status_code == 200
+
+
+def test_jamais_declare_a_la_cnss_est_a_declarer(plateforme: Plateforme, connecter: Any) -> None:
+    """Décision du 2026-12-15 : sans date de déclaration, un employé en poste est « à déclarer », même jamais sorti."""
+    entetes, fonction, chantier, marque = _jeu(plateforme, connecter)
+    cree = plateforme.client.post("/employees", headers=entetes, json=_corps(fonction, chantier, marque)).json()
+
+    def liste() -> list[str]:
+        trouves = plateforme.client.post(
+            "/employees/search", headers=entetes, json={"cin": cree["cin"], "cnssADeclarer": True}
+        ).json()["content"]
+        return [x["cin"] for x in trouves]
+
+    assert liste() == [cree["cin"]]
+    export = plateforme.client.post("/employees/cnss-a-declarer/export", headers=entetes, json={"cin": cree["cin"]})
+    lignes = list(load_workbook(BytesIO(export.content)).worksheets[0].iter_rows(values_only=True))
+    assert [ligne[1] for ligne in lignes[1:]] == [cree["cin"]]
+
+    corps = {
+        "version": cree["version"],
+        "matriculeCnss": f"7{uuid4().int % 10**8}",
+        "dateDeclarationCnss": "2024-01-05",
+    }
+    declare = plateforme.client.put(f"/employees/{cree['id']}", headers=entetes, json=corps)
+    assert declare.status_code == 200, declare.text
+    assert liste() == []
+
+
+def test_un_salaire_nul_est_refuse_et_la_base_l_interdit(plateforme: Plateforme, connecter: Any) -> None:
+    """Audit du 2026-12-15 : un salaire de 0 cachait la fiche du filtre « Salaire à compléter »."""
+    entetes, fonction, chantier, marque = _jeu(plateforme, connecter)
+    cree = plateforme.client.post("/employees", headers=entetes, json=_corps(fonction, chantier, marque)).json()
+    refus = plateforme.client.put(
+        f"/employees/{cree['id']}", headers=entetes, json={"version": cree["version"], "salaire": 0}
+    )
+    assert refus.status_code in (400, 422), refus.text
+    with plateforme.moteur.connect() as c, pytest.raises(IntegrityError, match="ck_employe_salaire"):
+        c.execute(text("UPDATE employe SET salaire = 0 WHERE id = :i"), {"i": cree["id"]})
 
 
 def test_affecter_a_un_chantier_cloture_demande_la_reactivation(plateforme: Plateforme, connecter: Any) -> None:

@@ -183,7 +183,7 @@ class EmployeeModificationRequete(ModeleApi):
     equipe_id: int | None = None
     statut: EmployeeStatut | None = None
     date_naissance: date | None = None
-    salaire: Montant | None = Field(default=None, ge=0, max_digits=10, decimal_places=0)
+    salaire: Montant | None = Field(default=None, gt=0, max_digits=10, decimal_places=0)
     # Facultatif : absent, le type se déduit du salaire ; présent, c'est le choix explicite de l'utilisateur.
     type_salaire: TypeSalaire | None = None
     matricule_cnss: MatriculeCnss = None
@@ -215,8 +215,9 @@ class EmployeeRecherche(ModeleApi):
     salaire_a_completer: bool | None = None
     # Titulaire exact d'un matricule : filtre réservé à la lecture de la CNSS.
     matricule_cnss: MatriculeCnss = None
-    # Revenus après une sortie, pas encore redéclarés (`cnss.py`) : filtre réservé à la lecture de la CNSS.
-    cnss_a_redeclarer: bool | None = None
+    # En poste jamais déclarés, ou revenus après une sortie sans nouvelle déclaration (`cnss.a_declarer`) : filtre
+    # réservé à la lecture de la CNSS.
+    cnss_a_declarer: bool | None = None
 
 
 class FonctionResume(ModeleApi):

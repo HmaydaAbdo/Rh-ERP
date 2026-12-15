@@ -208,7 +208,7 @@ def criteres_autorises(c: EmployeeRecherche | None, droits: DroitsEmploye) -> Em
         criteres.salaire_a_completer = None
     if not droits.lit(Groupe.CNSS):
         criteres.matricule_cnss = None
-        criteres.cnss_a_redeclarer = None
+        criteres.cnss_a_declarer = None
     return criteres
 
 
@@ -469,11 +469,11 @@ class ServiceEmployee:
             contenu = await reponses(s, list(rows))
         return creer_page([masquer(r, droits) for r in contenu], p.taille, p.page, total)
 
-    async def a_redeclarer_cnss(
+    async def a_declarer_cnss(
         self, s: AsyncSession, c: EmployeeRecherche | None, droits: DroitsEmploye
     ) -> list[EmployeeReponse]:
-        """Tous les employés à redéclarer à la CNSS parmi ceux des filtres, par nom."""
-        criteres = criteres_autorises(c, droits).model_copy(update={"cnss_a_redeclarer": True})
+        """Tous les employés à déclarer à la CNSS parmi ceux des filtres, par nom."""
+        criteres = criteres_autorises(c, droits).model_copy(update={"cnss_a_declarer": True})
         async with s.begin():
             trouves = await s.execute(
                 select(Employee).where(*repository.filtres(criteres)).order_by(Employee.nom_prenom, Employee.id)

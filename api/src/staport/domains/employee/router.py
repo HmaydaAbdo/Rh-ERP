@@ -170,16 +170,16 @@ async def rechercher(
 
 
 @employees.post(
-    "/cnss-a-redeclarer/export",
+    "/cnss-a-declarer/export",
     dependencies=[Depends(exiger(Action.EXPORTER)), Depends(exiger(GROUPES[Groupe.CNSS].lecture))],
 )
-async def exporter_cnss_a_redeclarer(
+async def exporter_cnss_a_declarer(
     session: Session, contexte: Contexte, droits: Droits, corps: EmployeeRecherche | None = None
 ) -> StreamingResponse:
     return StreamingResponse(
-        classeur_cnss(await contexte.employees.a_redeclarer_cnss(session, corps, droits)),
+        classeur_cnss(await contexte.employees.a_declarer_cnss(session, corps, droits)),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": "attachment; filename=CNSS_a_redeclarer.xlsx"},
+        headers={"Content-Disposition": "attachment; filename=CNSS_a_declarer.xlsx"},
     )
 
 

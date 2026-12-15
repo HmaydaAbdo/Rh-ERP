@@ -72,8 +72,8 @@ const DEBOUNCE_RECHERCHE_MS = 300;
 
       @if (avecStatut() && voitCnss()) {
         <label class="app-check">
-          <input type="checkbox" class="stp-checkbox" [formField]="formulaire.cnssARedeclarer" />
-          <span>CNSS à redéclarer</span>
+          <input type="checkbox" class="stp-checkbox" [formField]="formulaire.cnssADeclarer" />
+          <span>CNSS à déclarer</span>
         </label>
       }
 
