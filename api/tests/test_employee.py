@@ -137,7 +137,7 @@ def test_la_reponse_imbrique_fonction_chantier_et_equipe(plateforme: Plateforme,
     cree = plateforme.client.post("/employees", headers=entetes, json=corps)
     assert cree.status_code == 201, cree.text
     attendu = {
-        "fonction": {"id": fonction["id"], "abreviation": "Imbrique fonction"},
+        "fonction": {"id": fonction["id"], "abreviation": "Imbrique fonction", "libelle": None},
         "chantier": {"id": chantier["id"], "code": "IMB-1", "designation": "Chantier imbriqué"},
         "equipe": None,
     }

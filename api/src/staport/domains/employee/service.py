@@ -130,10 +130,12 @@ def _valeur_texte(valeur: str | None) -> str:
 async def reponses(s: AsyncSession, employes: list[Employee]) -> list[EmployeeReponse]:
     """Résumés de la fonction, du chantier et de l'équipe, chargés en lot (une requête par table, jamais par ligne)."""
     fonctions = {
-        i: FonctionResume(id=i, abreviation=abreviation)
-        for i, abreviation in (
+        i: FonctionResume(id=i, abreviation=abreviation, libelle=libelle)
+        for i, abreviation, libelle in (
             await s.execute(
-                select(Fonction.id, Fonction.abreviation).where(Fonction.id.in_({x.fonction_id for x in employes}))
+                select(Fonction.id, Fonction.abreviation, Fonction.libelle).where(
+                    Fonction.id.in_({x.fonction_id for x in employes})
+                )
             )
         ).all()
     }

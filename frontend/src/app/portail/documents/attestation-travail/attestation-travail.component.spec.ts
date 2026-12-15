@@ -77,9 +77,20 @@ describe('AttestationTravailComponent', () => {
     expect(faits).toContain('AB123456');
     expect(faits).toContain('123456789');
     expect(faits).toContain('01/06/2024');
+    expect(faits).toContain('CHAUFFEUR CAMION');
     expect(composant.form.civilite().value()).toBe('MONSIEUR');
     const bouton = page.querySelector('button[type="submit"]') as HTMLButtonElement;
     expect(bouton.disabled).toBe(false);
+  });
+
+  it('montre le libellé complet de la fonction quand il est renseigné', async () => {
+    const { fixture, page } = afficher({ ...DECLARE, fonction: { id: 1, abreviation: 'CHAUFFEUR CAMION', libelle: 'Chauffeur de camion porteur' } });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const faits = page.querySelector('.app-facts')?.textContent?.replace(/\s+/g, ' ');
+    expect(faits).toContain('Chauffeur de camion porteur');
+    expect(faits).not.toContain('CHAUFFEUR CAMION');
   });
 
   it('explique pourquoi l’attestation est impossible et bloque l’impression', async () => {

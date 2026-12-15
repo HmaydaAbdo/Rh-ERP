@@ -180,13 +180,14 @@ module (`FUNCTION_WRITE`, `FUNCTION_IMPORT`) le font.
 
 | Module touché | Effet | Synchronisation |
 |---|---|---|
-| Employé, Paie, Heures supplémentaires, Documents (attestation), CNSS, Cartes et Analytique | Affichent, trient et filtrent par l'**abréviation** ; renommer une abréviation la change partout, y compris dans les bulletins passés | lecture directe par `fonction_id` : rien à recopier |
+| Employé, Paie, Heures supplémentaires, CNSS, Cartes et Analytique | Affichent, trient et filtrent par l'**abréviation** ; renommer une abréviation la change partout, y compris dans les bulletins passés | lecture directe par `fonction_id` : rien à recopier |
+| Documents (attestation de travail) | Imprime le **libellé** complet de la fonction, à défaut son abréviation (décision du 2026-12-15) ; l'aperçu de l'écran montre la même valeur | lecture directe à la génération |
 | Imports Paie et Employé | Rapprochent la fonction lue dans le fichier par l'**abréviation** | lecture directe |
 | IA (outils MCP) | `fonction_rechercher` et `fonction_fiche` rendent `abreviation` et `libelle` ; les autres outils rendent l'abréviation | lecture directe |
 | Suppression | Refusée tant qu'un employé ou un bulletin référence la fonction | clés étrangères |
 
-Le libellé complet n'est lu que par Fonction (fiche, liste, recherche, export) et par l'IA ; aucun autre module ne
-l'affiche aujourd'hui.
+Le libellé complet est lu par Fonction (fiche, liste, recherche, export), par l'IA et par l'attestation de travail ;
+la réponse Employé (`fonction`) le porte aussi (`id`, `abreviation`, `libelle`).
 
 ### Processus
 
@@ -227,7 +228,7 @@ Une fonction n’a pas de statut « En cours / Clôturé ». Elle existe dans le
 ## Règles métier
 
 - `abreviation` est la clé métier. Elle est obligatoire, limitée à 100 caractères, nettoyée de ses espaces et unique sans distinguer majuscules et minuscules. C'est elle que les bulletins de paie portent et que tout l'ERP affiche.
-- `libelle` est le libellé complet, facultatif (255 caractères au plus). Il ne sert ni de clé ni d'affichage dans les autres modules ; il aide la recherche et la lecture de la fiche.
+- `libelle` est le libellé complet, facultatif (255 caractères au plus). Il ne sert pas de clé ; il aide la recherche, la lecture de la fiche, et c'est lui qu'imprime l'attestation de travail (à défaut, l'abréviation).
 - La suppression (`DELETE /functions/{id}`) est bloquée (409) si la fonction est référencée par au
   moins un employé ou un bulletin de paie (clés étrangères `employe.fonction_id` et `paie.fonction_id`).
 - L'import ne **crée** jamais de doublon : une abréviation déjà en base complète le libellé de la fonction existante ;

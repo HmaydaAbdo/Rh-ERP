@@ -222,6 +222,7 @@ class EmployeeRecherche(ModeleApi):
 class FonctionResume(ModeleApi):
     id: int
     abreviation: str
+    libelle: str | None = None
 
 
 class ChantierResume(ModeleApi):

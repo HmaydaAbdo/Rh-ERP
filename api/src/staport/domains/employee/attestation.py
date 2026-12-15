@@ -1,7 +1,8 @@
 """Attestation de travail (KAN-320) : document Word A4 sur le modèle de la Direction (STE STAPORT S.A., Marrakech).
 
 Décisions du propriétaire (2026-11-25) : « depuis le » est la date de déclaration CNSS ; la fonction est le libellé
-actuel, tel quel ; la civilité (Monsieur ou Madame) se choisit à l'impression et reste sur la fiche. L'attestation dit
+complet actuel, tel quel, à défaut l'abréviation (décision du 2026-12-15) ; la civilité (Monsieur ou Madame) se choisit
+à l'impression et reste sur la fiche. L'attestation dit
 que l'employé travaille « jusqu'à nos jours » : elle n'est délivrée qu'à un employé en poste, déclaré à la CNSS.
 
 Le document est un Word (python-docx), à retoucher puis imprimer : le PDF a été retiré (décision du propriétaire,
@@ -247,7 +248,10 @@ class ServiceAttestation:
             raisons = manques(x, (await repository.dernieres_sorties(s, [i])).get(i))
             if raisons or x.matricule_cnss is None or x.date_declaration_cnss is None:
                 raise AttestationImpossible(raisons)
-            fonction = (await s.execute(select(Fonction.abreviation).where(Fonction.id == x.fonction_id))).scalar_one()
+            abreviation, libelle = (
+                await s.execute(select(Fonction.abreviation, Fonction.libelle).where(Fonction.id == x.fonction_id))
+            ).one()
+            fonction = libelle or abreviation
             attestation = Attestation(
                 civilite=civilite,
                 nom_prenom=x.nom_prenom,

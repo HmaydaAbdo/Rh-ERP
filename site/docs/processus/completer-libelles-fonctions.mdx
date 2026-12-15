@@ -36,7 +36,8 @@ libellé complet, en une fois, dans Excel.
 | Module touché | Effet |
 |---|---|
 | Fonction | `fonction.libelle` renseigné ; une ligne d'historique `fonction_aud` par fonction modifiée ou créée ; une entrée d'audit d'import (`nombre_elements` = créations + mises à jour) |
-| Employé, Paie, Heures supplémentaires, Documents, Cartes et Analytique | Aucun : ils affichent l'abréviation, qui ne change pas |
+| Documents (attestation de travail) | Les attestations générées ensuite impriment le nouveau libellé à la place de l'abréviation |
+| Employé, Paie, Heures supplémentaires, Cartes et Analytique | Aucun : ils affichent l'abréviation, qui ne change pas |
 | IA (MCP) | `fonction_rechercher` et `fonction_fiche` rendent le nouveau libellé, et la recherche le trouve |
 
 **Effets entrants** : l'import de la paie et l'import Employé peuvent créer de nouvelles abréviations sans libellé ; elles

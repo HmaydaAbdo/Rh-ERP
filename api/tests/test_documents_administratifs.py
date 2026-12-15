@@ -296,6 +296,23 @@ def test_l_attestation_se_telecharge_et_garde_la_civilite_choisie(
     assert f"Attestation_de_travail_{declare['cin']}.docx" in reponse.headers["content-disposition"]
     document_word = Document(BytesIO(reponse.content))
     assert any("Mr. ALAMI YOUSSEF H" in p.text for p in document_word.paragraphs)
+    # Sans libellé complet, l'attestation porte l'abréviation ; dès qu'il est renseigné, le libellé (2026-12-15).
+    texte = "\n".join(p.text for p in document_word.paragraphs)
+    assert f"CHAUFFEUR CAMION {jeu.marque}" in texte
+    libelle = f"Chauffeur de camion porteur {jeu.marque}"
+    complete = plateforme.client.put(
+        f"/functions/{jeu.fonction['id']}",
+        headers=jeu.entetes,
+        json={"version": jeu.fonction["version"], "abreviation": jeu.fonction["abreviation"], "libelle": libelle},
+    )
+    assert complete.status_code == 200, complete.text
+    avec_libelle = plateforme.client.post(
+        f"/employees/{declare['id']}/attestation-travail", headers=charge_rh, json={"civilite": "MONSIEUR"}
+    )
+    texte = "\n".join(p.text for p in Document(BytesIO(avec_libelle.content)).paragraphs)
+    assert libelle in texte and f"CHAUFFEUR CAMION {jeu.marque}" not in texte
+    fiche_employe = plateforme.client.get(f"/employees/{declare['id']}", headers=jeu.entetes).json()
+    assert fiche_employe["fonction"]["libelle"] == libelle
     assert "Capital Social : 70 000 000,00Dh" in document_word.sections[0].footer.tables[0].cell(0, 0).text
     fiche = plateforme.client.get(f"/employees/{declare['id']}", headers=jeu.entetes).json()
     assert fiche["civilite"] == "MONSIEUR"
