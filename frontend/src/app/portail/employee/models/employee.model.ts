@@ -37,6 +37,8 @@ export interface Employee {
   dateDeclarationCnss: string | null;
   /** Revenu après une sortie sans nouvelle déclaration CNSS : l'attestation de travail attend la nouvelle date. */
   cnssARedeclarer?: boolean;
+  /** À déclarer à la CNSS : jamais déclaré, ou revenu et à redéclarer (badge de la fiche). */
+  cnssADeclarer?: boolean;
   civilite: Civilite | null;
 }
 

@@ -10,14 +10,15 @@ import { EmployeeCnssRedeclarationComponent } from './employee-cnss-redeclaratio
 const REVENU: Employee = {
   id: 9, version: 3, nomPrenom: 'ALAMI YOUSSEF', cin: 'AB123456', dateNaissance: '1990-03-07', dateEmbauche: '2024-09-01',
   fonction: { id: 1, abreviation: 'CHAUFFEUR CAMION' }, chantier: null, equipe: null, salaire: null, typeSalaire: null,
-  statut: 'ACTIF', matriculeCnss: '123456789', dateDeclarationCnss: '2024-01-05', cnssARedeclarer: true, civilite: null
+  statut: 'ACTIF', matriculeCnss: '123456789', dateDeclarationCnss: '2024-01-05', cnssARedeclarer: true, cnssADeclarer: true, civilite: null
 };
+const JAMAIS_DECLARE: Employee = { ...REVENU, matriculeCnss: null, dateDeclarationCnss: null, cnssARedeclarer: false };
 
 describe('EmployeeCnssRedeclarationComponent', () => {
   const service = { update: vi.fn() };
 
   function afficher(employe: Employee, permissions: string[]) {
-    service.update.mockReset().mockReturnValue(of({ ...employe, version: 4, cnssARedeclarer: false }));
+    service.update.mockReset().mockReturnValue(of({ ...employe, version: 4, cnssARedeclarer: false, cnssADeclarer: false }));
     TestBed.configureTestingModule({
       providers: [
         fournirPermissions(permissions).providers,
@@ -31,8 +32,8 @@ describe('EmployeeCnssRedeclarationComponent', () => {
     return fixture;
   }
 
-  it('n’affiche rien quand il n’y a rien à redéclarer', () => {
-    const fixture = afficher({ ...REVENU, cnssARedeclarer: false }, ['EMPLOYEE_CNSS_WRITE']);
+  it('n’affiche rien quand il n’y a rien à déclarer', () => {
+    const fixture = afficher({ ...REVENU, cnssARedeclarer: false, cnssADeclarer: false }, ['EMPLOYEE_CNSS_WRITE']);
 
     expect((fixture.nativeElement as HTMLElement).textContent?.trim()).toBe('');
   });
@@ -41,6 +42,14 @@ describe('EmployeeCnssRedeclarationComponent', () => {
     const page = afficher(REVENU, ['EMPLOYEE_CNSS_READ']).nativeElement as HTMLElement;
 
     expect(page.textContent).toContain('CNSS à redéclarer');
+    expect(page.textContent).not.toContain('Saisir la nouvelle date');
+  });
+
+  it('signale un employé jamais déclaré, sans proposer de saisir la seule date', () => {
+    const page = afficher(JAMAIS_DECLARE, ['EMPLOYEE_CNSS_READ', 'EMPLOYEE_CNSS_WRITE']).nativeElement as HTMLElement;
+
+    expect(page.textContent).toContain('CNSS à déclarer');
+    expect(page.textContent).not.toContain('CNSS à redéclarer');
     expect(page.textContent).not.toContain('Saisir la nouvelle date');
   });
 
@@ -54,6 +63,6 @@ describe('EmployeeCnssRedeclarationComponent', () => {
     composant.enregistrer();
 
     expect(service.update).toHaveBeenCalledWith(9, { version: 3, dateDeclarationCnss: '2024-09-03' });
-    expect(rendues.map((x) => x.cnssARedeclarer)).toEqual([false]);
+    expect(rendues.map((x) => x.cnssADeclarer)).toEqual([false]);
   });
 });

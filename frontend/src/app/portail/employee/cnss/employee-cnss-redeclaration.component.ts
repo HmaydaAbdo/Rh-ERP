@@ -15,18 +15,19 @@ function toIsoDate(date: Date): string {
 }
 
 /**
- * « CNSS à redéclarer » d'un employé revenu après une sortie (KAN-343) : le rappel et la saisie de la nouvelle date, là où
- * le manque se voit (fiche, écran Documents). N'affiche rien quand il n'y a rien à redéclarer.
+ * « CNSS à déclarer » : le rappel d'un employé jamais déclaré ou revenu après une sortie (KAN-343), et, pour le revenu dont
+ * le numéro est gardé, la saisie de la nouvelle date là où le manque se voit (fiche, écran Documents). N'affiche rien
+ * quand il n'y a rien à déclarer.
  */
 @Component({
   selector: 'app-employee-cnss-redeclaration',
   imports: [BadgeComponent, ButtonComponent, DateInputComponent, DialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (employee().cnssARedeclarer) {
+    @if (employee().cnssADeclarer) {
       <div class="flex flex-wrap items-center gap-2">
-        <stp-badge severity="warning" value="CNSS à redéclarer" />
-        @if (droits.ecrit('CNSS')) {
+        <stp-badge severity="warning" [value]="employee().cnssARedeclarer ? 'CNSS à redéclarer' : 'CNSS à déclarer'" />
+        @if (employee().cnssARedeclarer && droits.ecrit('CNSS')) {
           <button stp-button type="button" variant="secondary" (click)="ouvrir()">Saisir la nouvelle date</button>
         }
       </div>

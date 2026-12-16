@@ -106,13 +106,6 @@ def montant_ligne(ligne: list[Any], index: int) -> Decimal | None:
     return arrondir_montant(nombre) if nombre.is_finite() else None
 
 
-def salaire_ligne(ligne: list[Any]) -> Decimal | None:
-    """Le salaire de la ligne s'il est strictement positif : un salaire vide ou nul n'est pas un salaire, il ne remplace
-    jamais celui de la fiche et une fiche créée sans lui reste « Salaire à compléter »."""
-    montant = montant_ligne(ligne, 6)
-    return montant if montant is not None and montant > 0 else None
-
-
 def _nombre_ligne(ligne: list[Any], index: int) -> Decimal | None:
     valeur = ligne[index] if len(ligne) > index else None
     if valeur is None:
@@ -875,11 +868,10 @@ class ServiceImportPaie:
                 if cin in retours_cins:  # statut et affectations changent sans requête intercalée (contrainte V33)
                     # Réembauche confirmée : nouvelle date d'embauche, salaire et affectation de la ligne.
                     employe.date_embauche = dates_retour[employe.id]
-                    salaire = salaire_ligne(ligne)
-                    if salaire is not None:
-                        if employe.salaire != salaire:
-                            autoriser_retour(droits, (Groupe.REMUNERATION,))
-                        employe.salaire = salaire  # réécrit même identique : le type se déduit du montant
+                    salaire = montant_ligne(ligne, 6) or Decimal(0)
+                    if employe.salaire != salaire:
+                        autoriser_retour(droits, (Groupe.REMUNERATION,))
+                    employe.salaire = salaire
                     employe.statut = EmployeeStatut.ACTIF
                 if nom and employe.nom_prenom != nom:
                     employe.nom_prenom = nom
@@ -1088,7 +1080,7 @@ class ServiceImportPaie:
                                 "La correction référence une Fonction, un Chantier ou une Équipe absente."
                             )
                         nom = str(ligne[0]).strip()
-                        salaire = salaire_ligne(ligne)
+                        salaire = montant_ligne(ligne, 6) or Decimal(0)
                         affectation_change = employe.fonction_id != fonction or (
                             employe.statut == EmployeeStatut.ACTIF
                             and (
@@ -1098,7 +1090,7 @@ class ServiceImportPaie:
                         changes = (
                             (Groupe.IDENTITE, employe.nom_prenom != nom),
                             (Groupe.EMPLOI, affectation_change),
-                            (Groupe.REMUNERATION, salaire is not None and employe.salaire != salaire),
+                            (Groupe.REMUNERATION, employe.salaire != salaire),
                         )
                         autoriser_mise_a_jour(droits, [groupe for groupe, change in changes if change])
                         employe.nom_prenom = nom
@@ -1109,7 +1101,7 @@ class ServiceImportPaie:
                             employe.chantier_id = chantier
                             if equipe is not None:
                                 employe.equipe_id = equipe
-                        if salaire is not None and employe.salaire != salaire:
+                        if employe.salaire != salaire:
                             employe.salaire = salaire  # le type se déduit du montant (modèle Employee)
                     journal.nombre_elements = len(corrections.aligner)
             if corrections.creer:
@@ -1147,7 +1139,7 @@ class ServiceImportPaie:
                             fonction_id=fonction,
                             chantier_id=chantier,
                             equipe_id=equipe,
-                            salaire=salaire_ligne(ligne),
+                            salaire=montant_ligne(ligne, 6) or Decimal(0),
                         )
                         session.add(employe)
                         employees[cin.upper()] = employe

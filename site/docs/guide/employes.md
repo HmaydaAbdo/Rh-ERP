@@ -62,6 +62,7 @@ La réembauche et la paie ne sont pas bloquées : seule l'attestation de travail
 - ensuite, saisissez-la depuis la fiche ou l'écran **Documents** (« Saisir la nouvelle date »), ou par l'import CNSS ;
 - dans **Employés**, la case « CNSS à déclarer » montre toutes les personnes à déclarer : celles qui reviennent, et
   aussi celles qui n'ont jamais eu de date de déclaration CNSS, avec un export Excel.
+- sur la fiche, le badge « CNSS à déclarer » (ou « CNSS à redéclarer » pour une personne revenue) rappelle ce qui reste à faire.
 
 ## Supprimer
 

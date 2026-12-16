@@ -132,6 +132,7 @@ def test_saisie_invalide_refusee(jeu: dict[str, Any]) -> None:
         (501, "MENSUEL"),
         (500, "JOURNALIER"),
         (150, "JOURNALIER"),
+        (0, "JOURNALIER"),
     ],
 )
 def test_le_type_de_salaire_se_deduit_du_montant_s_il_n_est_pas_choisi(
@@ -141,9 +142,10 @@ def test_le_type_de_salaire_se_deduit_du_montant_s_il_n_est_pas_choisi(
     # Le type n'est pas demandé : il se déduit du montant à la création comme à la modification.
     sans_type = {k: v for k, v in base.items() if k != "typeSalaire"}
     sans_type["cin"] = f"CINSANS{uuid.uuid4().hex[:5].upper()}"
-    deduit = jeu["client"].post("/employees", headers=jeu["entetes"], json={**sans_type, "salaire": salaire})
-    assert deduit.status_code == 201, deduit.text
-    assert deduit.json()["typeSalaire"] == type_attendu
+    if salaire > 0:
+        deduit = jeu["client"].post("/employees", headers=jeu["entetes"], json={**sans_type, "salaire": salaire})
+        assert deduit.status_code == 201, deduit.text
+        assert deduit.json()["typeSalaire"] == type_attendu
     cree = jeu["client"].post("/employees", headers=jeu["entetes"], json=base).json()
     modification = {k: v for k, v in base.items() if k != "typeSalaire"} | {
         "salaire": salaire,

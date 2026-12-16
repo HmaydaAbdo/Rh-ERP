@@ -26,7 +26,7 @@ from staport.domains.heuresupp.models import HeureSupp
 from staport.domains.paie.models import Paie
 
 from . import propagation, repository
-from .cnss import a_redeclarer
+from .cnss import a_declarer, a_redeclarer
 from .comptes import ComptesEmploye
 from .cycles import cycles as lire_cycles
 from .cycles import filtrer, sans_employe
@@ -177,6 +177,7 @@ async def reponses(s: AsyncSession, employes: list[Employee]) -> list[EmployeeRe
             matricule_cnss=x.matricule_cnss,
             date_declaration_cnss=x.date_declaration_cnss,
             cnss_a_redeclarer=a_redeclarer(x.statut, x.date_declaration_cnss, sorties.get(x.id)),
+            cnss_a_declarer=a_declarer(x.statut, x.date_declaration_cnss, sorties.get(x.id)),
             civilite=x.civilite,
         )
         for x in employes
@@ -198,6 +199,7 @@ def masquer(r: EmployeeReponse, droits: DroitsEmploye) -> EmployeeReponse:
         r.matricule_cnss = None
         r.date_declaration_cnss = None
         r.cnss_a_redeclarer = False
+        r.cnss_a_declarer = False
     return r
 
 

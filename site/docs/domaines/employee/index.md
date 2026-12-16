@@ -102,10 +102,7 @@ L'assistant RH n'accède aux employés que par des **outils MCP de lecture**, en
 - Les deux dates et la fonction sont obligatoires. La naissance est strictement antérieure à
   aujourd’hui, dans l’API, le formulaire et l’import.
 - **Embauche (création et import, KAN-326, KAN-338).** Salaire facultatif pour tous (décision du 2026-12-04) : saisi,
-  il est strictement positif et son type se déduit du montant (modifiable) ; absent, la fiche naît « Salaire à compléter ».
-  Un salaire de 0 n'en est pas un : la modification le refuse, l'import de paie ne remplace jamais le salaire de la fiche
-  par une cellule vide ou nulle, et la base l'interdit (`ck_employe_salaire`, révision `0027`, qui a vidé les salaires nuls
-  existants : ces fiches sont redevenues « Salaire à compléter »). Seul qui modifie la
+  il est strictement positif et son type se déduit du montant (modifiable) ; absent, la fiche naît « Salaire à compléter ». Seul qui modifie la
   rémunération peut le saisir ; date
   d’embauche non future ; 15 ans au moins à la date d’embauche ; de 15 à 17 ans, confirmation explicite exigée par
   le serveur. Un chantier clôturé peut être réactivé à l’embauche, sur confirmation, par qui a `CHANTIER_WRITE`.
@@ -151,7 +148,7 @@ Table `employe`, entité `Employee`, auditée et modifiable avec verrou optimist
 | `type_salaire` | `VARCHAR(20)` | Déduit du salaire (≤ 500 DH : `JOURNALIER`, sinon `MENSUEL`), modifiable à la main depuis le formulaire Employé ; `NULL` seulement sans salaire |
 | `statut` | `VARCHAR(20)` | Obligatoire; `ACTIF` à la création, ou `INACTIF` |
 | `matricule_cnss` | `VARCHAR(20)` | Facultatif; chiffres seulement (`ck_employe_matricule_cnss`), unique (`uk_employe_matricule_cnss`) ; révision `0012`, KAN-320 |
-| `date_declaration_cnss` | `DATE` | Facultative; non future ; « depuis le » de l’attestation de travail. Un employé en poste sans elle, ou revenu après une sortie sans déclaration postérieure, est « CNSS à déclarer » (`cnss.a_declarer`, décision du 2026-12-15) |
+| `date_declaration_cnss` | `DATE` | Facultative; non future ; « depuis le » de l’attestation de travail. Un employé en poste sans elle, ou revenu après une sortie sans déclaration postérieure, est « CNSS à déclarer » (`cnss.a_declarer`, décision du 2026-12-15) : filtre, export Excel et badge de la fiche (`cnssADeclarer`) ; l'attestation de travail garde `cnssARedeclarer` (le retour seul) |
 | `civilite` | `VARCHAR(12)` | Facultative; `MONSIEUR` ou `MADAME` (`ck_employe_civilite`, « Mademoiselle » retirée par la révision 0013) ; choisie à l’impression d’une attestation et conservée |
 
 Les relations, statut et date d’embauche sont indexés. Les contraintes de base protègent les
