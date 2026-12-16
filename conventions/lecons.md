@@ -304,3 +304,7 @@ offerts au modèle avant d'accuser le modèle.
   l'étiquette source héritée de l'image litellm : faux, litellm est passé parce que le paquet existait déjà. **Règle** :
   comparer plusieurs runs en échec avant de conclure ; la CI réessaie chaque push (5 essais, attente croissante) et impose
   `org.opencontainers.image.source` = Rh-ERP. Cause exacte du refus côté ghcr.io : non vérifiée.
+
+## 2026-12-16 : `npm audit fix` réécrit le lockfile au-delà du correctif
+
+Un avis moderate sur `semver` (transitif de `@copilotkit/angular`) a fait échouer l'étape « Audit dependencies and licences » de la CI. `npm audit fix` et `npm update --package-lock-only` supprimaient en plus 317 lignes du lockfile (binaires optionnels de `vite`). Correctif retenu : monter la seule entrée `node_modules/semver` à la version corrigée (version, `resolved`, `integrity` lus avec `npm view`), puis vérifier par `npm ci` et `npm audit --omit=dev`.
