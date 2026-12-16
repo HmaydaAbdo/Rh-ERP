@@ -9,6 +9,7 @@ const domains = {
   auth: { python: 'auth', line: 70, branch: 50 },
   employee: { python: 'employee', line: 70, branch: 50 },
   function: { python: 'function', line: 70, branch: 50 },
+  banque: { python: 'banque', line: 70, branch: 25 },
   chantier: { python: 'chantier', line: 70, branch: 25 },
   equipe: { python: 'equipe', line: 70, branch: 25 },
   paie: { python: 'paie', line: 70, branch: 70 },

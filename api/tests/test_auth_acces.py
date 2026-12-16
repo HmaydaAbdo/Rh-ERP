@@ -321,6 +321,11 @@ EXIGENCES: dict[tuple[str, str], set[str]] = {
     ("POST", "/functions/import"): {"FUNCTION_IMPORT"},
     ("GET", "/functions/import/modele"): {"FUNCTION_IMPORT"},
     ("GET", "/functions/export"): {"FUNCTION_READ"},
+    ("POST", "/banks"): {"BANQUE_WRITE"},
+    ("PUT", "/banks/{identifiant}"): {"BANQUE_WRITE"},
+    ("GET", "/banks/{identifiant}"): {"BANQUE_READ"},
+    ("POST", "/banks/search"): {"BANQUE_READ"},
+    ("DELETE", "/banks/{identifiant}"): {"BANQUE_DELETE"},
     ("POST", "/equipes"): {"EQUIPE_WRITE"},
     ("PUT", "/equipes/{identifiant}"): {"EQUIPE_WRITE"},
     ("GET", "/equipes/{identifiant}"): {"EQUIPE_READ"},
@@ -362,6 +367,8 @@ EXIGENCES: dict[tuple[str, str], set[str]] = {
     ("GET", "/employees/import/modele"): {"EMPLOYEE_IMPORT"},
     ("GET", "/employees/import/cnss/modele"): {"EMPLOYEE_CNSS_IMPORT"},
     ("POST", "/employees/{identifiant}/attestation-travail"): {"DOCUMENT_ADMIN_EDITER"},
+    ("POST", "/employees/{identifiant}/domiciliation-salaire"): {"DOCUMENT_ADMIN_EDITER"},
+    ("GET", "/employees/import/domiciliation/modele"): {"EMPLOYEE_BANQUE_IMPORT"},
     ("GET", "/paie/{identifiant}"): {"PAIE_READ"},
     ("POST", "/paie/search"): {"PAIE_READ"},
     ("GET", "/paie/periodes"): {"PAIE_READ"},
@@ -421,6 +428,18 @@ REQUIS_CUMULATIFS: dict[tuple[str, str], set[str]] = {
         "EMPLOYEE_CNSS_READ",
         "EMPLOYEE_CNSS_WRITE",
     },
+    ("POST", "/employees/import/domiciliation"): {
+        "EMPLOYEE_BANQUE_IMPORT",
+        "EMPLOYEE_READ",
+        "EMPLOYEE_BANQUE_READ",
+        "EMPLOYEE_BANQUE_WRITE",
+    },
+    ("POST", "/employees/import/domiciliation/analyse"): {
+        "EMPLOYEE_BANQUE_IMPORT",
+        "EMPLOYEE_READ",
+        "EMPLOYEE_BANQUE_READ",
+        "EMPLOYEE_BANQUE_WRITE",
+    },
     ("POST", "/heures-supp/search"): {"HEURES_SUP_READ", "PAIE_READ"},
     ("GET", "/heures-supp/periodes"): {"HEURES_SUP_READ", "PAIE_READ"},
     ("GET", "/heures-supp/{identifiant}"): {"HEURES_SUP_READ", "PAIE_READ"},
@@ -462,7 +481,7 @@ def _routes(p: Plateforme) -> set[tuple[str, str]]:
 
 def test_les_routes_des_domaines_sont_decouvertes_et_chacune_declare_son_acces(plateforme: Plateforme) -> None:
     declarees = PUBLIQUES | AUTHENTIFIEES | set(EXIGENCES) | set(REQUIS_CUMULATIFS)
-    assert len(declarees) == 127
+    assert len(declarees) == 136
     assert _routes(plateforme) == declarees  # une route ajoutée sans exigence déclarée fait échouer ce test
 
 

@@ -20,6 +20,7 @@ from staport.domains.auth.composition import ContexteAuth
 from staport.domains.common.pagination import Pagination
 from staport.domains.employee.droits import DroitsEmploye, Groupe
 from staport.domains.employee.models import EmployeeStatut
+from staport.domains.employee.rib import rib_masque
 from staport.domains.employee.schemas import (
     DimensionEmployes,
     EmployeeRecherche,
@@ -119,6 +120,10 @@ def _fiche(employe: EmployeeReponse, droits: DroitsEmploye) -> dict[str, Any]:
         fiche["dateDeclarationCnss"] = (
             None if employe.date_declaration_cnss is None else employe.date_declaration_cnss.isoformat()
         )
+    if droits.lit(Groupe.BANQUE):
+        banque = employe.banque
+        fiche["banque"] = None if banque is None else {"id": banque.id, "sigle": banque.sigle}
+        fiche["ribMasque"] = None if employe.rib is None else rib_masque(employe.rib)
     if droits.lit(Groupe.REMUNERATION):
         fiche["salaire"] = None if employe.salaire is None else float(employe.salaire)
         fiche["typeSalaire"] = None if employe.type_salaire is None else employe.type_salaire.value

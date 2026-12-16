@@ -24,6 +24,8 @@ from staport.domains.audit.schemas import CategorieAudit, RechercheJournal, Resu
 from staport.domains.auth.composition import ContexteAuth
 from staport.domains.auth.schemas import RoleRecherche
 from staport.domains.auth.securite import SCOPE_LECTURE
+from staport.domains.banque.exceptions import BanqueIntrouvable
+from staport.domains.banque.schemas import BanqueRecherche
 from staport.domains.chantier.exceptions import ChantierIntrouvable
 from staport.domains.chantier.schemas import ChantierRecherche
 from staport.domains.common.pagination import Pagination
@@ -118,6 +120,7 @@ C_PARAMETRES = (
 )
 C_ROLES = (Colonne("nom", "Nom"), Colonne("description", "Description"), Colonne("protege", "Protégé"))
 C_FONCTIONS = (Colonne("abreviation", "Abréviation"), Colonne("libelle", "Libellé"))
+C_BANQUES = (Colonne("sigle", "Sigle"), Colonne("nom", "Nom"), Colonne("effectif", "Employés domiciliés"))
 C_EQUIPES = (Colonne("code", "Code"), Colonne("libelle", "Libellé"))
 C_CHANTIERS = (
     Colonne("code", "Code"),
@@ -337,6 +340,92 @@ def enregistrer(
         return {
             "fonction": {"id": fonction.id, "abreviation": fonction.abreviation, "libelle": fonction.libelle},
             "vue": vue("functions", "fiche", {"id": str(fonction.id)}),
+        }
+
+    @serveur.tool(
+        name="banque_rechercher",
+        title="Rechercher des banques",
+        annotations=LECTURE_SEULE,
+        description=(
+            "Trouve des banques (domiciliation du salaire) par nom complet ou sigle, avec le nombre d'employés "
+            "domiciliés dans chacune. L'identifiant rendu sert à lire la fiche d'une banque (`banque_fiche`) ; les RIB "
+            "des employés ne sont jamais rendus en entier (voir `employe_fiche`). Rend id, nom, sigle, genre du "
+            "directeur (MONSIEUR, MADAME ou absent) et effectif, plus le nombre total ; 20 résultats au plus par "
+            "page (`page`). Parcourir toutes les pages jusqu'au total pour une réponse complète ; triés par sigle."
+        ),
+    )
+    @outil("banque_rechercher", "BANQUE_READ", nombre_de_total)
+    async def banque_rechercher(
+        recherche: Annotated[
+            str | None,
+            Field(max_length=150, description="Texte partiel du nom ou du sigle. Absent = toutes les banques."),
+        ] = None,
+        limite: Annotated[
+            int, Field(ge=1, le=LIGNES, description="Nombre de banques rendues par page, de 1 à 20, 10 par défaut.")
+        ] = LIGNES_DEFAUT,
+        sens: Sens = None,
+        page: Page = 0,
+    ) -> dict[str, Any]:
+        async with fabrique()() as session:
+            resultat = await contexte().banques.rechercher(
+                session,
+                BanqueRecherche(recherche=texte(recherche)),
+                Pagination(page, limite, (("sigle", ascendant(sens, SensTri.ASC)),)),
+            )
+        lignes, total = resultat.content, resultat.page.total_elements
+        parametres = {"recherche": cherche} if (cherche := texte(recherche)) else {}
+        return avec_surface(
+            {
+                "total": total,
+                "rendus": len(lignes),
+                "page": page,
+                "banques": [
+                    {
+                        "id": b.id,
+                        "nom": b.nom,
+                        "sigle": b.sigle,
+                        "genreDirecteur": None if b.genre_directeur is None else b.genre_directeur.value,
+                        "effectif": b.effectif,
+                    }
+                    for b in lignes
+                ],
+                "vue": vue("banks", "tabulaire", parametres),
+            },
+            "banque_rechercher",
+            "Banques",
+            "banques",
+            C_BANQUES,
+        )
+
+    @serveur.tool(
+        name="banque_fiche",
+        title="Fiche d'une banque",
+        annotations=LECTURE_SEULE,
+        description=(
+            "Lit la fiche d'une banque à partir de son identifiant. Identifiant inconnu : le chercher d'abord avec "
+            "`banque_rechercher`. Rend une seule banque, sans pagination."
+        ),
+    )
+    @outil("banque_fiche", "BANQUE_READ", lambda _: 1)
+    async def banque_fiche(
+        id: Annotated[
+            int, Field(gt=0, description="Identifiant de la banque (entier positif), rendu par `banque_rechercher`.")
+        ],
+    ) -> dict[str, Any]:
+        try:
+            async with fabrique()() as session:
+                banque = await contexte().banques.lire(session, id)
+        except BanqueIntrouvable as cause:
+            raise ToolError(f"Banque introuvable avec l'id : {id}") from cause
+        return {
+            "banque": {
+                "id": banque.id,
+                "nom": banque.nom,
+                "sigle": banque.sigle,
+                "genreDirecteur": None if banque.genre_directeur is None else banque.genre_directeur.value,
+                "effectif": banque.effectif,
+            },
+            "vue": vue("banks", "fiche", {"id": str(banque.id)}),
         }
 
     @serveur.tool(

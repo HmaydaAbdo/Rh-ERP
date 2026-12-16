@@ -832,6 +832,7 @@ def test_la_migration_convertit_les_droits_selon_les_roles(plateforme: Plateform
             SELECT r.nom, p.code FROM role r JOIN role_permission rp ON rp.role_id = r.id
             JOIN permission p ON p.id = rp.permission_id
             WHERE r.nom IN ('SYSTEM_ADMIN', 'PAIE_MANAGER', 'CHARGE_RH') AND p.code LIKE 'EMPLOYEE%'
+              AND p.code NOT LIKE 'EMPLOYEE_BANQUE%'  -- droits de la révision 0027, vérifiés dans test_banque
             """)
         ).all()
         ancienne = c.execute(text("SELECT count(*) FROM permission WHERE code = 'EMPLOYEE_WRITE'")).scalar_one()

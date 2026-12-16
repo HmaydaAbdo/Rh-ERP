@@ -24,6 +24,22 @@ class MatriculeCnssDejaUtilise(ErreurMetier):
         super().__init__(f"Le matricule CNSS {matricule} est déjà porté par un autre employé")
 
 
+class RibDejaUtilise(ErreurMetier):
+    statut = HTTPStatus.CONFLICT
+
+    def __init__(self) -> None:
+        super().__init__("Ce RIB est déjà porté par un autre employé")
+
+
+class DomiciliationImpossible(ErreurMetier):
+    """La fiche ne permet pas la domiciliation (HTTP 400) : employé sorti, banque ou RIB manquant."""
+
+    statut = HTTPStatus.BAD_REQUEST
+
+    def __init__(self, raisons: list[str]):
+        super().__init__("Domiciliation impossible : " + " ; ".join(raisons) + ".")
+
+
 class AttestationImpossible(ErreurMetier):
     """La fiche ne permet pas d'attester (HTTP 400) : employé sorti ou déclaration CNSS incomplète."""
 

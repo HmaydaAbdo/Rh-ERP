@@ -55,6 +55,9 @@ class Employee(Base):
     matricule_cnss: Mapped[str | None] = mapped_column(String(20))
     date_declaration_cnss: Mapped[date | None] = mapped_column(Date)
     civilite: Mapped[Civilite | None] = mapped_column(String(12))
+    # Domiciliation du salaire (révision 0027) : la banque et le RIB vont ensemble, facultatifs, RIB unique.
+    banque_id: Mapped[int | None] = mapped_column(ForeignKey("banque.id"))
+    rib: Mapped[str | None] = mapped_column(String(24))
 
     @validates("salaire")
     def _deduire_le_type(self, _cle: str, salaire: Decimal | None) -> Decimal | None:

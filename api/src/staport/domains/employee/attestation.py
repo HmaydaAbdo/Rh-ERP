@@ -151,8 +151,9 @@ def lignes_pied_de_page(capital_social: int) -> list[str]:
     return [*PIED_AVANT_CAPITAL, f"Capital Social : {capital},00Dh | {IDENTIFIANTS_LEGAUX}"]
 
 
-def construire_docx(a: Attestation) -> bytes:
-    """L'attestation en Word A4 : le logo en en-tête, le bandeau des coordonnées en pied de page."""
+def creer_papier(capital_social: int) -> DocumentObject:
+    """Le papier à en-tête de la société : A4, logo en en-tête, bandeau des coordonnées en pied de page. Partagé par
+    tous les documents administratifs (attestation de travail, domiciliation de salaire)."""
     document = Document()
     section = document.sections[0]
     section.page_width, section.page_height = Mm(210), Mm(297)
@@ -170,18 +171,24 @@ def construire_docx(a: Attestation) -> bytes:
     logo = section.header.paragraphs[0]
     logo.paragraph_format.space_before = Pt(0)
     logo.add_run().add_picture(str(LOGO), height=HAUTEUR_LOGO)
-    _pied_de_page_docx(section.footer, a.capital_social, Mm(210))
+    pied_de_page_docx(section.footer, capital_social, Mm(210))
+    return document
+
+
+def construire_docx(a: Attestation) -> bytes:
+    """L'attestation en Word A4 sur le papier à en-tête de la société."""
+    document = creer_papier(a.capital_social)
 
     date_lieu = document.add_paragraph()
     date_lieu.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     date_lieu.add_run(f"{LIEU} LE {a.fait_le:%d/%m/%Y}").bold = True
-    _lignes_vides(document, TAILLE_CONTENU, TAILLE_VIDE)
+    lignes_vides(document, TAILLE_CONTENU, TAILLE_VIDE)
 
     titre = document.add_paragraph()
     titre.alignment = WD_ALIGN_PARAGRAPH.CENTER
     texte_titre = titre.add_run(TITRE)
     texte_titre.bold, texte_titre.font.size = True, TAILLE_TITRE
-    _lignes_vides(document, TAILLE_VIDE, TAILLE_VIDE)
+    lignes_vides(document, TAILLE_VIDE, TAILLE_VIDE)
 
     for segments, retrait in zip(corps(a), RETRAITS_CORPS, strict=True):
         paragraphe = document.add_paragraph()
@@ -189,7 +196,7 @@ def construire_docx(a: Attestation) -> bytes:
         paragraphe.paragraph_format.line_spacing = INTERLIGNE_CORPS
         for texte, gras in segments:
             paragraphe.add_run(texte).bold = gras
-    _lignes_vides(document, TAILLE_CONTENU, TAILLE_VIDE, TAILLE_VIDE)
+    lignes_vides(document, TAILLE_CONTENU, TAILLE_VIDE, TAILLE_VIDE)
 
     signature = document.add_paragraph()
     signature.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -200,7 +207,7 @@ def construire_docx(a: Attestation) -> bytes:
     return flux.getvalue()
 
 
-def _lignes_vides(document: DocumentObject, *tailles: Length) -> None:
+def lignes_vides(document: DocumentObject, *tailles: Length) -> None:
     """Les lignes vides du modèle entre les blocs : la hauteur d'une ligne vide est la taille de sa marque de
     paragraphe, que python-docx n'expose pas (`w:rPr` du `w:pPr` posé directement)."""
     for taille in tailles:
@@ -208,7 +215,7 @@ def _lignes_vides(document: DocumentObject, *tailles: Length) -> None:
         marque.append(parse_xml(f'<w:rPr {nsdecls("w")}><w:sz w:val="{round(taille.pt * 2)}"/></w:rPr>'))  # pyright: ignore[reportUnknownMemberType]
 
 
-def _pied_de_page_docx(pied: _Footer, capital_social: int, largeur: Length) -> None:
+def pied_de_page_docx(pied: _Footer, capital_social: int, largeur: Length) -> None:
     """Le bandeau bleu du papier à en-tête : une cellule de la largeur de la feuille, centrée, texte blanc centré."""
     bandeau = pied.add_table(rows=1, cols=1, width=largeur)
     bandeau.alignment = WD_TABLE_ALIGNMENT.CENTER

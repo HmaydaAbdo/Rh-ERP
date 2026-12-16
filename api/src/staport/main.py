@@ -27,6 +27,8 @@ from staport.domains.audit import router as routes_audit
 from staport.domains.audit.api import Audit, MetriquesAudit, VerificationIntegrite
 from staport.domains.auth import router as routes_auth
 from staport.domains.auth.composition import ContexteAuth, creer_contexte
+from staport.domains.banque import audit as _historique_banque  # noqa: F401  # pyright: ignore[reportUnusedImport]
+from staport.domains.banque import router as routes_banque
 from staport.domains.chantier import audit as _historique_chantier  # noqa: F401  # pyright: ignore[reportUnusedImport]
 from staport.domains.chantier import router as routes_chantier
 from staport.domains.chantier.planification import PlanificationSynchronisation
@@ -208,6 +210,7 @@ def creer_app(
             routes_parametre.parametres,
             routes_accueil.accueil,
             routes_function.fonctions,
+            routes_banque.banques,
             routes_equipe.equipes,
             routes_chantier.chantiers,
             routes_employee.employees,

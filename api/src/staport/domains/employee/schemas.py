@@ -9,6 +9,7 @@ from staport.domains.common.schemas import ModeleApi, Montant, Nombre, NonVide, 
 from staport.domains.paie.periode import PeriodePaie
 
 from .models import Civilite, EmployeeStatut, TypeSalaire
+from .rib import RIB_REGLE, rib_canonique, rib_valide
 
 MATRICULE_MAX = 20
 CNSS_REGLE = "Le matricule CNSS ne contient que des chiffres, 20 au plus (ex. 123456789)."
@@ -33,6 +34,27 @@ def _matricule_controle(valeur: str | None) -> str | None:
 
 MatriculeCnss = Annotated[str | None, BeforeValidator(_matricule_schema), AfterValidator(_matricule_controle)]
 """Matricule CNSS facultatif : espaces retirés, vide = absent, chiffres seulement."""
+
+
+def _rib_schema(valeur: object) -> object:
+    return rib_canonique(valeur) or None if isinstance(valeur, str | int | float) else valeur
+
+
+def _rib_controle(valeur: str | None) -> str | None:
+    if valeur is not None and not rib_valide(valeur):
+        raise regle_metier("rib", RIB_REGLE)
+    return valeur
+
+
+Rib = Annotated[str | None, BeforeValidator(_rib_schema), AfterValidator(_rib_controle)]
+"""RIB facultatif : espaces retirés, vide = absent, 24 chiffres et clé juste."""
+
+BANQUE_ET_RIB_ENSEMBLE = "La banque et le RIB vont ensemble : renseignez les deux, ou aucun."
+
+
+def verifier_banque_et_rib(banque_id: int | None, rib: str | None) -> None:
+    if (banque_id is None) != (rib is None):
+        raise regle_metier("rib", BANQUE_ET_RIB_ENSEMBLE)
 
 
 AGE_MINIMUM = 15
@@ -80,6 +102,9 @@ class EmployeeCreationRequete(ModeleApi):
     matricule_cnss: MatriculeCnss = None
     date_declaration_cnss: date | None = None
     civilite: Civilite | None = None
+    # Domiciliation du salaire : la banque et le RIB vont ensemble ; la modifier demande son droit propre.
+    banque_id: int | None = None
+    rib: Rib = None
     salaire: Montant | None = Field(default=None, gt=0, max_digits=10, decimal_places=0)
     type_salaire: TypeSalaire | None = None
     # Confirmations explicites, exigées par le serveur et pas seulement par l'écran.
@@ -90,6 +115,7 @@ class EmployeeCreationRequete(ModeleApi):
     def embauche(self):
         verifier_embauche(self.date_naissance, self.date_embauche)
         _coherence_des_dates(None, self.date_declaration_cnss)
+        verifier_banque_et_rib(self.banque_id, self.rib)
         if self.salaire is None and self.type_salaire is not None:
             raise regle_metier("typeSansSalaire", "un type de salaire exige un salaire")
         return self
@@ -188,10 +214,15 @@ class EmployeeModificationRequete(ModeleApi):
     type_salaire: TypeSalaire | None = None
     matricule_cnss: MatriculeCnss = None
     date_declaration_cnss: date | None = None
+    banque_id: int | None = None
+    rib: Rib = None
 
     @model_validator(mode="after")
     def coherence(self):
         _coherence_des_dates(self.date_naissance, self.date_declaration_cnss)
+        if ("banque_id" in self.model_fields_set) != ("rib" in self.model_fields_set):
+            raise regle_metier("rib", BANQUE_ET_RIB_ENSEMBLE)
+        verifier_banque_et_rib(self.banque_id, self.rib)
         for obligatoire in ("nom_prenom", "cin", "date_embauche", "fonction_id", "statut", "date_naissance"):
             if obligatoire in self.model_fields_set and getattr(self, obligatoire) is None:
                 raise regle_metier(obligatoire, "ce champ ne peut pas être vidé")
@@ -218,12 +249,21 @@ class EmployeeRecherche(ModeleApi):
     # En poste jamais déclarés, ou revenus après une sortie sans nouvelle déclaration (`cnss.a_declarer`) : filtre
     # réservé à la lecture de la CNSS.
     cnss_a_declarer: bool | None = None
+    # Banque de domiciliation et RIB manquant : filtres réservés à la lecture de la banque et du RIB.
+    banque_ids: Annotated[list[int] | None, Field(max_length=50)] = None
+    rib_manquant: bool | None = None
 
 
 class FonctionResume(ModeleApi):
     id: int
     abreviation: str
     libelle: str | None = None
+
+
+class BanqueResume(ModeleApi):
+    id: int
+    nom: str
+    sigle: str
 
 
 class ChantierResume(ModeleApi):
@@ -259,6 +299,9 @@ class EmployeeReponse(ModeleApi):
     # À déclarer à la CNSS (`cnss.a_declarer`) : jamais déclaré, ou revenu et à redéclarer. Porte le badge de la fiche.
     cnss_a_declarer: bool = False
     civilite: Civilite | None
+    # Vides quand l'appelant ne lit pas le groupe « banque et RIB » (`droits.py`).
+    banque: BanqueResume | None = None
+    rib: str | None = None
 
 
 EmployeesPage = Page[EmployeeReponse]
@@ -525,6 +568,10 @@ class AttestationTravailRequete(ModeleApi):
     civilite: Civilite
 
 
+class DomiciliationSalaireRequete(ModeleApi):
+    civilite: Civilite
+
+
 class CnssImportReponse(ModeleApi):
     """Import des déclarations CNSS : les lignes valides sont enregistrées, les autres ignorées avec leur raison."""
 
@@ -534,6 +581,35 @@ class CnssImportReponse(ModeleApi):
     sans_declaration: int
     doublons: int
     ignores: int
+    lignes_ignorees: list[EmployeeLigneIgnoree]
+
+
+class DomiciliationRibDifferent(ModeleApi):
+    """Un employé qui a déjà une domiciliation différente de celle du fichier : mise à jour seulement si demandée."""
+
+    numero_ligne: int
+    cin: str
+    nom_prenom: str
+    banque_actuelle: str
+    rib_actuel_masque: str
+    banque_fichier: str
+    rib_fichier_masque: str
+
+
+class DomiciliationImportReponse(ModeleApi):
+    """Import des domiciliations (banque et RIB, par CIN). `ecrit` dit si le fichier a été enregistré ou seulement
+    analysé : les lignes valides s'enregistrent, les autres sont listées avec leur raison."""
+
+    ecrit: bool
+    total_lignes: int
+    a_renseigner: int
+    """Employés sans domiciliation : renseignés."""
+    inchanges: int
+    differents: int
+    """Employés dont la domiciliation diffère : mis à jour si la mise à jour a été demandée."""
+    mis_a_jour: int
+    ignores: int
+    lignes_differentes: list[DomiciliationRibDifferent]
     lignes_ignorees: list[EmployeeLigneIgnoree]
 
 

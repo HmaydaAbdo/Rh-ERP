@@ -15,12 +15,15 @@ from .cnss import classeur as classeur_cnss
 from .cycles import classeur as classeur_cycles
 from .droits import GROUPES, GROUPES_EMBAUCHE, Action, Cycles, DroitsEmploye, Groupe, Mouvements
 from .import_cnss import importer_cnss, modele_cnss
+from .import_domiciliation import importer_domiciliations, modele_domiciliation
 from .import_statuts import modele_statuts
 from .repository import TRIS_PUBLICS
 from .schemas import (
     AttestationTravailRequete,
     CnssImportReponse,
     DimensionEmployes,
+    DomiciliationImportReponse,
+    DomiciliationSalaireRequete,
     EmployeeAnalytiqueReponse,
     EmployeeCreationRequete,
     EmployeeCycleReponse,
@@ -337,6 +340,45 @@ async def importer_declarations_cnss(
     return await importer_cnss(contexte.audit, session, file.filename, await file.read())
 
 
+@employees.get("/import/domiciliation/modele", dependencies=[Depends(exiger(Action.IMPORTER_BANQUE))])
+async def modele_import_domiciliation() -> StreamingResponse:
+    return StreamingResponse(
+        modele_domiciliation(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=Modele_Import_Domiciliations.xlsx"},
+    )
+
+
+@employees.post(
+    "/import/domiciliation/analyse", dependencies=[Depends(exiger(Action.IMPORTER_BANQUE)), *ecrire(Groupe.BANQUE)]
+)
+async def analyser_import_domiciliation(
+    session: Session,
+    contexte: Contexte,
+    file: UploadFile = File(...),  # noqa: B008
+    mettre_a_jour: Annotated[bool, Query(alias="mettreAJour")] = False,
+) -> DomiciliationImportReponse:
+    """Vérification de l'assistant d'import des domiciliations : ce qui sera renseigné, changé ou ignoré, sans rien
+    écrire."""
+    return await importer_domiciliations(
+        contexte.audit, session, file.filename, await file.read(), ecrire=False, mettre_a_jour=mettre_a_jour
+    )
+
+
+@employees.post("/import/domiciliation", dependencies=[Depends(exiger(Action.IMPORTER_BANQUE)), *ecrire(Groupe.BANQUE)])
+async def importer_domiciliation(
+    session: Session,
+    contexte: Contexte,
+    file: UploadFile = File(...),  # noqa: B008
+    mettre_a_jour: Annotated[bool, Query(alias="mettreAJour")] = False,
+) -> DomiciliationImportReponse:
+    """Banque et RIB par CIN : les lignes valides sont enregistrées, les autres ignorées avec leur raison. Une
+    domiciliation différente de celle de la fiche ne change que si `mettreAJour` est demandé."""
+    return await importer_domiciliations(
+        contexte.audit, session, file.filename, await file.read(), ecrire=True, mettre_a_jour=mettre_a_jour
+    )
+
+
 @employees.get("/import/statuts/modele", dependencies=[Depends(exiger(Action.SORTIE))])
 async def modele_import_statuts() -> StreamingResponse:
     return StreamingResponse(
@@ -371,6 +413,18 @@ async def attestation_travail(
     """Attestation de travail d'un employé en poste et déclaré à la CNSS, en Word ; la civilité choisie reste sur la
     fiche."""
     document = await contexte.attestations.generer(session, identifiant, corps.civilite, date.today())
+    return Response(
+        document.contenu, media_type=TYPE_DOCX, headers={"Content-Disposition": f"attachment; filename={document.nom}"}
+    )
+
+
+@employees.post("/{identifiant}/domiciliation-salaire", dependencies=[Depends(exiger("DOCUMENT_ADMIN_EDITER"))])
+async def domiciliation_salaire(
+    identifiant: int, corps: DomiciliationSalaireRequete, session: Session, contexte: Contexte
+) -> Response:
+    """Lettre de domiciliation irrévocable du salaire d'un employé en poste, avec banque et RIB, en Word ; la civilité
+    choisie reste sur la fiche."""
+    document = await contexte.domiciliations.generer(session, identifiant, corps.civilite, date.today())
     return Response(
         document.contenu, media_type=TYPE_DOCX, headers={"Content-Disposition": f"attachment; filename={document.nom}"}
     )

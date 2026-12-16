@@ -6,6 +6,7 @@ Même image PostgreSQL que les autres tests (`conftest.py`). Sans Docker, les te
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pytest
 from alembic import command
@@ -55,7 +56,7 @@ def test_la_base_construit_le_schema_et_les_donnees_de_reference(creer_base: Cal
     moteur = create_engine(url)
     with moteur.connect() as c:
         version = c.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert version == "0026_fonction_abreviation"
+        assert version == "0027_banques_et_rib"
         retiree = text("SELECT count(*) FROM pg_constraint WHERE conname = 'ck_heures_supp_forfait_stc'")
         assert c.execute(retiree).scalar_one() == 0
         tables = set(c.execute(text("SELECT tablename FROM pg_tables WHERE schemaname='public'")).scalars())
@@ -117,10 +118,7 @@ def test_deploiement_sur_base_neuve_et_relance_sont_idempotents(
     migrer()
     moteur = create_engine(url)
     with moteur.connect() as connexion:
-        assert (
-            connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0026_fonction_abreviation"
-        )
+        assert connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0027_banques_et_rib"
         assert connexion.execute(text("SELECT count(*) FROM role")).scalar_one() > 0
         assert connexion.execute(
             text("SELECT has_table_privilege('staport_env_test', 'audit_journal', 'INSERT')")
@@ -201,10 +199,7 @@ def test_une_base_de_production_restauree_monte_a_la_derniere_revision_et_perd_l
     migrer()
     moteur = create_engine(url)
     with moteur.connect() as connexion:
-        assert (
-            connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0026_fonction_abreviation"
-        )
+        assert connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0027_banques_et_rib"
         assert connexion.execute(text("SELECT to_regclass('public.flyway_schema_history')")).scalar_one() is None
         # Les rôles existants sont conservés ; seul CHARGE_RH (révision 0010) s'ajoute.
         assert connexion.execute(text("SELECT count(*) FROM role")).scalar_one() == roles_avant + 1
@@ -1058,3 +1053,100 @@ def test_la_revision_0026_renomme_le_libelle_en_abreviation_sans_perte_et_ajoute
     command.downgrade(_config(url), "0025_affectation_des_sorties")
     with moteur.connect() as c:
         assert c.execute(text("SELECT libelle FROM fonction")).scalar_one() == "CHEF EQ"
+
+
+RIB_VALIDE = "111111111111111111111189"  # RIB synthétique : 22 chiffres et leur clé
+AUTRE_RIB_VALIDE = "222222222222222222222281"
+RIB_CLE_FAUSSE = "111111111111111111111188"
+
+
+def _employe_minimal(c: Any, cin: str) -> None:
+    c.execute(
+        text(
+            "INSERT INTO employe (nom_prenom, cin, date_naissance, date_embauche, fonction_id, statut) "
+            "SELECT 'X ESSAI', :cin, '1990-01-01', '2024-01-01', min(id), 'INACTIF' FROM fonction"
+        ),
+        {"cin": cin},
+    )
+
+
+def test_la_revision_0027_cree_les_banques_les_droits_et_les_garde_fous_du_rib(
+    creer_base: Callable[[str], str],
+) -> None:
+    url = creer_base("banques_rib")
+    command.upgrade(_config(url), "0026_fonction_abreviation")
+    moteur = create_engine(url)
+    with moteur.begin() as c:
+        c.execute(text("INSERT INTO fonction (abreviation) VALUES ('CHEF EQ')"))
+    command.upgrade(_config(url), "head")
+
+    with moteur.begin() as c:
+        banques = c.execute(text("SELECT sigle, genre_directeur FROM banque ORDER BY id")).all()
+        assert len(banques) == 10
+        assert dict(banques)["AWB"] == "MONSIEUR"
+        assert [genre for sigle, genre in banques if sigle != "AWB"] == [None] * 9
+        assert c.execute(text("SELECT count(*) FROM banque_aud WHERE revtype = 0")).scalar_one() == 10
+        titulaires = c.execute(
+            text(
+                "SELECT r.nom FROM role r JOIN role_permission rp ON rp.role_id = r.id "
+                "JOIN permission p ON p.id = rp.permission_id WHERE p.code = 'EMPLOYEE_BANQUE_READ' ORDER BY r.nom"
+            )
+        ).scalars()
+        assert list(titulaires) == ["CHARGE_RH", "SYSTEM_ADMIN"]  # pas le gestionnaire de paie
+        assert (
+            c.execute(
+                text(
+                    "SELECT count(*) FROM permission WHERE code IN ('BANQUE_READ', 'BANQUE_WRITE', 'BANQUE_DELETE', "
+                    "'EMPLOYEE_BANQUE_READ', 'EMPLOYEE_BANQUE_WRITE', 'EMPLOYEE_BANQUE_IMPORT')"
+                )
+            ).scalar_one()
+            == 6
+        )
+        journal = c.execute(
+            text(
+                "SELECT action, nombre_elements FROM audit_journal "
+                "WHERE perimetre ->> 'migration' = '0027_banques_et_rib'"
+            )
+        ).one()
+        assert journal[0] == "BANQUE_CREATION"
+        # La migration n'écrit aucun RIB : seules des colonnes vides s'ajoutent.
+        assert c.execute(text("SELECT count(*) FROM employe WHERE rib IS NOT NULL")).scalar_one() == 0
+        banque = c.execute(text("SELECT id FROM banque WHERE sigle = 'AWB'")).scalar_one()
+
+    with moteur.begin() as c:
+        for cin, rib, motif in (
+            ("RIB1", "12345", "ck_employe_rib_(format|cle)"),
+            ("RIB2", RIB_CLE_FAUSSE, "ck_employe_rib_cle"),
+        ):
+            _employe_minimal(c, cin)
+            with pytest.raises(Exception, match=motif), c.begin_nested():
+                c.execute(
+                    text("UPDATE employe SET banque_id = :b, rib = :r WHERE cin = :cin"),
+                    {"b": banque, "r": rib, "cin": cin},
+                )
+        with pytest.raises(Exception, match="ck_employe_banque_avec_rib"), c.begin_nested():
+            c.execute(text("UPDATE employe SET banque_id = :b WHERE cin = 'RIB1'"), {"b": banque})
+        with pytest.raises(Exception, match="ck_employe_banque_avec_rib"), c.begin_nested():
+            c.execute(text("UPDATE employe SET rib = :r WHERE cin = 'RIB1'"), {"r": RIB_VALIDE})
+        c.execute(
+            text("UPDATE employe SET banque_id = :b, rib = :r WHERE cin = 'RIB1'"), {"b": banque, "r": RIB_VALIDE}
+        )
+        with pytest.raises(Exception, match="uk_employe_rib"), c.begin_nested():
+            c.execute(
+                text("UPDATE employe SET banque_id = :b, rib = :r WHERE cin = 'RIB2'"), {"b": banque, "r": RIB_VALIDE}
+            )
+        c.execute(
+            text("UPDATE employe SET banque_id = :b, rib = :r WHERE cin = 'RIB2'"),
+            {"b": banque, "r": AUTRE_RIB_VALIDE},
+        )
+        with pytest.raises(Exception, match="uk_banque_sigle_normalise"), c.begin_nested():
+            c.execute(text("INSERT INTO banque (nom, sigle) VALUES ('Autre', 'awb')"))
+        with pytest.raises(Exception, match="fk_employe_banque"), c.begin_nested():
+            c.execute(text("DELETE FROM banque WHERE id = :b"), {"b": banque})
+        c.execute(text("DELETE FROM employe WHERE cin IN ('RIB1', 'RIB2')"))
+
+    command.downgrade(_config(url), "0026_fonction_abreviation")
+    with moteur.connect() as c:
+        assert c.execute(text("SELECT to_regclass('banque')")).scalar_one() is None
+        assert c.execute(text("SELECT count(*) FROM permission WHERE code LIKE '%BANQUE%'")).scalar_one() == 0
+    moteur.dispose()

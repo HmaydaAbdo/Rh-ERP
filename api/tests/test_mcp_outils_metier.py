@@ -173,11 +173,11 @@ OUTILS_PORTES: dict[str, tuple[tuple[str, ...], dict[str, Any]]] = {
 }
 
 
-def test_le_catalogue_compte_les_33_outils_en_lecture_seule(
+def test_le_catalogue_compte_les_35_outils_en_lecture_seule(
     plateforme: Plateforme, admin: tuple[str, str, int]
 ) -> None:
     outils = {o["name"]: o for o in _rpc(plateforme, admin[0], "tools/list").json()["result"]["tools"]}
-    assert len(outils) == 33
+    assert len(outils) == 35
     assert set(OUTILS_PORTES) <= set(outils)
     for nom in OUTILS_PORTES:
         outil = outils[nom]

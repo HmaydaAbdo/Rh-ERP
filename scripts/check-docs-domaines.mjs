@@ -12,6 +12,7 @@ const docs = join(racine, 'site/docs/domaines');
 const domaines = {
   equipe: 'equipe',
   function: 'function',
+  banque: 'banque',
   chantier: 'chantier',
   employee: 'employee',
   paie: 'paie',
@@ -27,6 +28,7 @@ const prefixesOutils = [
   ['chantier_', 'chantier'],
   ['equipe_', 'equipe'],
   ['fonction_', 'function'],
+  ['banque_', 'banque'],
   ['employe', 'employee'],
   ['paie_', 'paie'],
   ['heures_supp_', 'heures-supp'],

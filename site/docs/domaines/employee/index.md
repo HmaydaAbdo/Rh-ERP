@@ -347,6 +347,10 @@ l’embauche ne sont enregistrés qu’après confirmation (`confirmerMineurs`).
 Les référentiels sont lus une fois par pages bornées, puis les références et CIN sont comparés en
 mémoire. Les règles communes et l’atomicité sont précisées dans [Imports](../imports.md).
 
+## Banque, RIB et domiciliation de salaire
+
+La fiche porte `banque_id` et `rib` (ensemble ou aucun, RIB de 24 chiffres à clé juste, unique), dans un groupe de droits à part (`EMPLOYEE_BANQUE_READ` / `EMPLOYEE_BANQUE_WRITE`). Un assistant importe les domiciliations par CIN (`EMPLOYEE_BANQUE_IMPORT`) et la lettre Word de domiciliation irrévocable s'imprime pour un employé en poste. Tout est décrit dans [Banque](../banque/index.md).
+
 ## Import des déclarations CNSS
 
 Le classeur `.xlsx` (première feuille) contient au moins les colonnes **CIN**, **Matricule CNSS** et

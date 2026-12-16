@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from staport.domains.banque.models import Banque
 from staport.domains.chantier.carte_filtre import chantiers_sur_carte
 from staport.domains.chantier.models import Chantier
 from staport.domains.common.audit_contexte import Auditeur, TypeOperation
@@ -49,6 +50,7 @@ from .exceptions import (
     ReactivationNonAutorisee,
     ReembaucheImpossible,
     ReferenceInvalide,
+    RibDejaUtilise,
     SalaireNonEffacable,
     SortieImpossible,
     StatutNonModifiable,
@@ -63,6 +65,7 @@ from .schemas import (
     AGE_MAJORITE,
     AGE_MINIMUM,
     EMBAUCHE_FUTURE,
+    BanqueResume,
     ChantierResume,
     CodeLigneImport,
     DimensionEmployes,
@@ -159,6 +162,16 @@ async def reponses(s: AsyncSession, employes: list[Employee]) -> list[EmployeeRe
             )
         ).all()
     }
+    banques = {
+        i: BanqueResume(id=i, nom=nom, sigle=sigle)
+        for i, nom, sigle in (
+            await s.execute(
+                select(Banque.id, Banque.nom, Banque.sigle).where(
+                    Banque.id.in_({x.banque_id for x in employes if x.banque_id is not None})
+                )
+            )
+        ).all()
+    }
     sorties = await repository.dernieres_sorties(s, [x.id for x in employes])
     return [
         EmployeeReponse(
@@ -179,6 +192,8 @@ async def reponses(s: AsyncSession, employes: list[Employee]) -> list[EmployeeRe
             cnss_a_redeclarer=a_redeclarer(x.statut, x.date_declaration_cnss, sorties.get(x.id)),
             cnss_a_declarer=a_declarer(x.statut, x.date_declaration_cnss, sorties.get(x.id)),
             civilite=x.civilite,
+            banque=banques.get(x.banque_id) if x.banque_id is not None else None,
+            rib=x.rib,
         )
         for x in employes
     ]
@@ -200,6 +215,9 @@ def masquer(r: EmployeeReponse, droits: DroitsEmploye) -> EmployeeReponse:
         r.date_declaration_cnss = None
         r.cnss_a_redeclarer = False
         r.cnss_a_declarer = False
+    if not droits.lit(Groupe.BANQUE):
+        r.banque = None
+        r.rib = None
     return r
 
 
@@ -211,11 +229,15 @@ def criteres_autorises(c: EmployeeRecherche | None, droits: DroitsEmploye) -> Em
     if not droits.lit(Groupe.CNSS):
         criteres.matricule_cnss = None
         criteres.cnss_a_declarer = None
+    if not droits.lit(Groupe.BANQUE):
+        criteres.banque_ids = None
+        criteres.rib_manquant = None
     return criteres
 
 
 SALAIRE_INTERDIT = "Fixer le salaire demande le droit de modifier la rémunération."
 CNSS_INTERDITE = "Renseigner la déclaration CNSS demande le droit de la modifier."
+BANQUE_INTERDITE = "Renseigner la banque et le RIB demande le droit de les modifier."
 
 
 SALAIRE_MAX = Decimal("9999999999")
@@ -516,6 +538,16 @@ class ServiceEmployee:
             raise ReferenceInvalide("Équipe", equipe_id)
 
     @staticmethod
+    async def _verifier_domiciliation(
+        s: AsyncSession, banque_id: int | None, rib: str | None, sauf_id: int | None = None
+    ) -> None:
+        """La banque existe et le RIB n'est sur la fiche d'aucun autre employé."""
+        if banque_id is not None and await s.get(Banque, banque_id) is None:
+            raise ReferenceInvalide("Banque", banque_id)
+        if rib is not None and await repository.existe_rib(s, rib, sauf_id):
+            raise RibDejaUtilise
+
+    @staticmethod
     async def _verifier_nouvelle_embauche(s: AsyncSession, x: Employee, embauche: date) -> None:
         """Pas de date future, ni après le premier mois payé de la période, ni avant la sortie qui la précède."""
         if embauche > date.today():
@@ -556,11 +588,14 @@ class ServiceEmployee:
                 raise ActionNonAutorisee(SALAIRE_INTERDIT)
             if not droits.ecrit(Groupe.CNSS) and (r.matricule_cnss or r.date_declaration_cnss):
                 raise ActionNonAutorisee(CNSS_INTERDITE)
+            if not droits.ecrit(Groupe.BANQUE) and (r.banque_id is not None or r.rib is not None):
+                raise ActionNonAutorisee(BANQUE_INTERDITE)
             cin = r.cin.strip()
             if await repository.existe_cin(s, cin):
                 raise EmployeeDejaExistant(cin)
             if r.matricule_cnss is not None and await repository.existe_matricule_cnss(s, r.matricule_cnss):
                 raise MatriculeCnssDejaUtilise(r.matricule_cnss)
+            await self._verifier_domiciliation(s, r.banque_id, r.rib)
             await self._verifier_references(s, r.fonction_id, r.chantier_id, r.equipe_id)
             age = age_a_l_embauche(r.date_naissance, r.date_embauche)
             if age < AGE_MAJORITE and not r.confirmer_mineur:
@@ -580,6 +615,8 @@ class ServiceEmployee:
                 matricule_cnss=r.matricule_cnss,
                 date_declaration_cnss=r.date_declaration_cnss,
                 civilite=r.civilite,
+                banque_id=r.banque_id,
+                rib=r.rib,
             )
             if r.type_salaire is not None:
                 x.type_salaire = r.type_salaire  # choix explicite de l'utilisateur
@@ -629,6 +666,8 @@ class ServiceEmployee:
                     raise MatriculeCnssDejaUtilise(nouveau["matricule_cnss"])
             if "matricule_cnss" in changes and x.matricule_cnss is not None and not r.confirmer_matricule_cnss:
                 raise ChangementMatriculeNonConfirme(x.matricule_cnss, nouveau["matricule_cnss"])
+            if changes & {"banque_id", "rib"}:
+                await self._verifier_domiciliation(s, nouveau["banque_id"], nouveau["rib"], i)
             chantier = nouveau.get("chantier_id", x.chantier_id)
             equipe = nouveau.get("equipe_id", x.equipe_id)
             if x.statut == EmployeeStatut.ACTIF and chantier is None:

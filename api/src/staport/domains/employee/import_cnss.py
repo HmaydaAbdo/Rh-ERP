@@ -33,12 +33,12 @@ from .service import date_cellule, texte_affiche
 ENTETES_CNSS = ("CIN", "Matricule CNSS", "Date de déclaration")
 
 
-def _cle_entete(valeur: Any) -> str:
+def cle_entete(valeur: Any) -> str:
     texte = unicodedata.normalize("NFKD", str(valeur or ""))
     return " ".join("".join(c for c in texte if not unicodedata.combining(c)).lower().split())
 
 
-def _lire(contenu: bytes) -> list[tuple[Any, ...]]:
+def lire_classeur(contenu: bytes) -> list[tuple[Any, ...]]:
     try:
         classeur = load_workbook(BytesIO(contenu), read_only=True, data_only=True)
         try:
@@ -52,13 +52,13 @@ def _lire(contenu: bytes) -> list[tuple[Any, ...]]:
 
 
 def _colonnes(entete: tuple[Any, ...]) -> tuple[int, int, int]:
-    positions = {_cle_entete(v): i for i, v in enumerate(entete)}
-    manquantes = [nom for nom in ENTETES_CNSS if _cle_entete(nom) not in positions]
+    positions = {cle_entete(v): i for i, v in enumerate(entete)}
+    manquantes = [nom for nom in ENTETES_CNSS if cle_entete(nom) not in positions]
     if manquantes:
         raise ErreurImportEmployee(
             "En-têtes introuvables : le fichier doit contenir les colonnes " + ", ".join(ENTETES_CNSS) + "."
         )
-    cin, matricule, declaration = (positions[_cle_entete(nom)] for nom in ENTETES_CNSS)
+    cin, matricule, declaration = (positions[cle_entete(nom)] for nom in ENTETES_CNSS)
     return cin, matricule, declaration
 
 
@@ -98,14 +98,14 @@ def modele_cnss() -> BytesIO:
     return sortie
 
 
-def _cellule(ligne: tuple[Any, ...], i: int) -> Any:
+def cellule(ligne: tuple[Any, ...], i: int) -> Any:
     return ligne[i] if i < len(ligne) else None
 
 
 async def importer_cnss(
     auditeur: Auditeur, s: AsyncSession, nom_fichier: str | None, contenu: bytes
 ) -> CnssImportReponse:
-    lignes = _lire(contenu)
+    lignes = lire_classeur(contenu)
     if not lignes:
         raise ErreurImportEmployee("Fichier vide.")
     col_cin, col_matricule, col_date = _colonnes(lignes[0])
@@ -123,10 +123,10 @@ async def importer_cnss(
             if all(texte_affiche(v) is None for v in ligne):
                 continue
             total += 1
-            cin = cin_canonique(_cellule(ligne, col_cin)) or None
-            matricule = matricule_cnss_canonique(_cellule(ligne, col_matricule)) or None
-            declaration = date_cellule(_cellule(ligne, col_date))
-            if matricule is None and texte_affiche(_cellule(ligne, col_date)) is None:
+            cin = cin_canonique(cellule(ligne, col_cin)) or None
+            matricule = matricule_cnss_canonique(cellule(ligne, col_matricule)) or None
+            declaration = date_cellule(cellule(ligne, col_date))
+            if matricule is None and texte_affiche(cellule(ligne, col_date)) is None:
                 sans_declaration += 1
                 continue
             if cin is not None and vus_cin.get(cin, (None, None)) == (matricule, declaration) and matricule:

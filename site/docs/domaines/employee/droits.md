@@ -24,6 +24,7 @@ Décision du 2026-12-04 (KAN-338). La déclaration unique est `api/src/staport/d
 | Supprimer | `EMPLOYEE_DELETE` |
 | Importer les fiches | `EMPLOYEE_IMPORT` |
 | Importer les déclarations CNSS | `EMPLOYEE_CNSS_IMPORT` |
+| Importer les domiciliations (banque et RIB) | `EMPLOYEE_BANQUE_IMPORT` |
 | Exporter (PDF « Mouvements du mois » de l'écran Employés) | `EMPLOYEE_EXPORT` |
 | Écran Entrants : consulter, exporter en PDF | `ENTRANT_READ`, `ENTRANT_EXPORT` |
 | Écran STC / Sortie : consulter, exporter en PDF | `SORTIE_READ`, `SORTIE_EXPORT` |
@@ -38,6 +39,7 @@ Décision du 2026-12-04 (KAN-338). La déclaration unique est `api/src/staport/d
 | Données personnelles | date de naissance (et l'âge qui en découle) | `EMPLOYEE_PERSONNEL_READ` | `EMPLOYEE_PERSONNEL_WRITE` |
 | Rémunération | salaire, type de salaire | `EMPLOYEE_REMUNERATION_READ` | `EMPLOYEE_REMUNERATION_WRITE` |
 | CNSS | matricule, date de déclaration | `EMPLOYEE_CNSS_READ` | `EMPLOYEE_CNSS_WRITE` |
+| Banque et RIB | banque, RIB | `EMPLOYEE_BANQUE_READ` | `EMPLOYEE_BANQUE_WRITE` |
 
 Règles :
 
@@ -129,6 +131,8 @@ Règles :
 | `POST /employees/import` | `EMPLOYEE_IMPORT` et les écritures de la création ; colonnes Salaire et Type de salaire seulement avec `EMPLOYEE_REMUNERATION_WRITE` ; réactiver un chantier clôturé : `CHANTIER_WRITE` |
 | `GET /employees/import/modele` | `EMPLOYEE_IMPORT` (6 colonnes sans `EMPLOYEE_REMUNERATION_WRITE`, 8 avec) |
 | `POST /employees/import/cnss` | `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` |
+| `POST /employees/import/domiciliation` et `/analyse` | `EMPLOYEE_BANQUE_IMPORT` et `EMPLOYEE_BANQUE_WRITE` (détail dans [Banque](../banque/droits.md)) |
+| `POST /employees/{id}/domiciliation-salaire` | `DOCUMENT_ADMIN_EDITER` |
 | `GET /employees/import/statuts/modele`, `POST /employees/import/statuts/analyse`, `POST /employees/import/statuts` | `EMPLOYEE_SORTIE` |
 | `POST /employees/{id}/attestation-travail` | `DOCUMENT_ADMIN_EDITER` |
 

@@ -13,9 +13,11 @@ from staport.domains.auth.service_agent import ServiceAgent
 from staport.domains.auth.service_auth import ServiceAuth
 from staport.domains.auth.service_role import ServiceRole
 from staport.domains.auth.service_utilisateur import ServiceUtilisateur
+from staport.domains.banque.service import ServiceBanque
 from staport.domains.chantier.service import ServiceChantier
 from staport.domains.common.audit_contexte import Auditeur
 from staport.domains.employee.attestation import ServiceAttestation
+from staport.domains.employee.domiciliation import ServiceDomiciliation
 from staport.domains.employee.mouvements_pdf import ServiceMouvementsPdf
 from staport.domains.employee.service import ServiceEmployee
 from staport.domains.equipe.service import ServiceEquipe
@@ -53,11 +55,13 @@ class ContexteAuth:
     export_pdf_heures_supp: ServiceExportPdfHeuresSupp
     export_repartition_heures_supp: ServiceExportRepartitionHeuresSupp
     fonctions: ServiceFonction
+    banques: ServiceBanque
     equipes: ServiceEquipe
     chantiers: ServiceChantier
     employees: ServiceEmployee
     mouvements_pdf: ServiceMouvementsPdf
     attestations: ServiceAttestation
+    domiciliations: ServiceDomiciliation
     paies: ServicePaie
     export_paie: ServiceExportPaie
     materiel_paie: ServiceMaterielPaie
@@ -95,6 +99,7 @@ def creer_contexte(
     publication = audit or Audit()
     service_parametre = ServiceParametre(publication)
     service_fonction = ServiceFonction(publication)
+    service_banque = ServiceBanque(publication)
     service_equipe = ServiceEquipe(publication)
     service_chantier = ServiceChantier(publication)
     service_paie = ServicePaie(publication)
@@ -122,11 +127,13 @@ def creer_contexte(
         export_pdf_heures_supp=ServiceExportPdfHeuresSupp(),
         export_repartition_heures_supp=ServiceExportRepartitionHeuresSupp(service_heures_supp),
         fonctions=service_fonction,
+        banques=service_banque,
         equipes=service_equipe,
         chantiers=service_chantier,
         employees=service_employee,
         mouvements_pdf=ServiceMouvementsPdf(service_employee),
         attestations=ServiceAttestation(publication, service_parametre),
+        domiciliations=ServiceDomiciliation(publication, service_parametre),
         paies=service_paie,
         export_paie=ServiceExportPaie(),
         materiel_paie=ServiceMaterielPaie(),

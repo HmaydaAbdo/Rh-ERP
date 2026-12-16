@@ -26,6 +26,7 @@ class Action(StrEnum):
     SUPPRIMER = "EMPLOYEE_DELETE"
     IMPORTER = "EMPLOYEE_IMPORT"
     IMPORTER_CNSS = "EMPLOYEE_CNSS_IMPORT"
+    IMPORTER_BANQUE = "EMPLOYEE_BANQUE_IMPORT"
     EXPORTER = "EMPLOYEE_EXPORT"
 
 
@@ -53,6 +54,7 @@ class Groupe(StrEnum):
     PERSONNEL = "PERSONNEL"
     REMUNERATION = "REMUNERATION"
     CNSS = "CNSS"
+    BANQUE = "BANQUE"
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,6 +94,12 @@ GROUPES: dict[Groupe, GroupeChamps] = {
         "EMPLOYEE_CNSS_WRITE",
         frozenset({"matricule_cnss", "date_declaration_cnss"}),
     ),
+    Groupe.BANQUE: GroupeChamps(
+        "la banque et le RIB",
+        "EMPLOYEE_BANQUE_READ",
+        "EMPLOYEE_BANQUE_WRITE",
+        frozenset({"banque_id", "rib"}),
+    ),
 }
 
 # Tris de la liste réservés à la lecture d'un groupe : noms publics (JSON) et internes (appels des outils MCP).
@@ -99,6 +107,7 @@ TRIS_PAR_GROUPE: dict[Groupe, frozenset[str]] = {
     Groupe.PERSONNEL: frozenset({"dateNaissance", "date_naissance"}),
     Groupe.REMUNERATION: frozenset({"salaire", "typeSalaire", "type_salaire"}),
     Groupe.CNSS: frozenset({"matriculeCnss", "dateDeclarationCnss"}),
+    Groupe.BANQUE: frozenset({"banque.sigle", "banque.nom"}),
 }
 
 # Création et import de fiches : ces groupes doivent tous être modifiables (la Rémunération est facultative :

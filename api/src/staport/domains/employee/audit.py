@@ -36,6 +36,8 @@ employee_aud = Table(
     Column("matricule_cnss", String(20)),
     Column("date_declaration_cnss", Date),
     Column("civilite", String(12)),
+    Column("banque_id", BigInteger),
+    Column("rib", String(24)),
 )
 Index("idx_employe_aud_rev", employee_aud.c.rev)
 registre.enregistrer(
@@ -60,6 +62,8 @@ registre.enregistrer(
                 "matricule_cnss",
                 "date_declaration_cnss",
                 "civilite",
+                "banque_id",
+                "rib",
             )
         ),
     )

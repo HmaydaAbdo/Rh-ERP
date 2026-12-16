@@ -12,6 +12,7 @@ Pour chaque domaine : la page fonctionnelle et technique (avec son **Guide agent
 | accueil | [Accueil](accueil/index.md) | [droits](accueil/droits.md) |  |
 | audit | [Audit — journal, historique et garde-fous](audit/index.md) | [droits](audit/droits.md) | [contrats](audit/contrats.md) |
 | auth | [Module Auth](auth/index.md) | [droits](auth/droits.md) | [contrats](auth/contrats.md) |
+| banque | [Module Banque](banque/index.md) | [droits](banque/droits.md) |  |
 | chantier | [Module Chantier](chantier/index.md) | [droits](chantier/droits.md) |  |
 | employee | [Domaine Employé](employee/index.md) | [droits](employee/droits.md) |  |
 | equipe | [Domaine Équipe](equipe/index.md) |  |  |

@@ -7,6 +7,7 @@ from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from staport.domains.banque.models import Banque
 from staport.domains.chantier.carte_filtre import condition_sur_carte
 from staport.domains.chantier.models import Chantier
 from staport.domains.common.cles import cin_canonique
@@ -21,10 +22,12 @@ from .schemas import DimensionEmployes, EmployeeRecherche
 _FONCTION = aliased(Fonction)
 _CHANTIER = aliased(Chantier)
 _EQUIPE = aliased(Equipe)
+_BANQUE = aliased(Banque)
 _JOINTURES: dict[str, tuple[Any, ColumnElement[bool]]] = {
     "fonction": (_FONCTION, _FONCTION.id == Employee.fonction_id),
     "chantier": (_CHANTIER, _CHANTIER.id == Employee.chantier_id),
     "equipe": (_EQUIPE, _EQUIPE.id == Employee.equipe_id),
+    "banque": (_BANQUE, _BANQUE.id == Employee.banque_id),
 }
 # Nom de tri public (celui du JSON) -> (colonne, jointure externe nécessaire ou None).
 _TRIS: dict[str, tuple[Any, str | None]] = {
@@ -40,6 +43,8 @@ _TRIS: dict[str, tuple[Any, str | None]] = {
     "fonction.abreviation": (_FONCTION.abreviation, "fonction"),
     "chantier.code": (_CHANTIER.code, "chantier"),
     "equipe.libelle": (_EQUIPE.libelle, "equipe"),
+    "banque.sigle": (_BANQUE.sigle, "banque"),
+    "banque.nom": (_BANQUE.nom, "banque"),
 }
 # Le tri accepte toute propriété de l'association (`chantier.designation`, `equipe.code`…), pas seulement
 # celles que l'écran utilise : mêmes noms (camelCase des attributs) pour les trois associations.
@@ -57,6 +62,13 @@ async def par_id(s: AsyncSession, i: int) -> Employee | None:
 
 async def existe_cin(s: AsyncSession, cin: str, sauf_id: int | None = None) -> bool:
     q = select(func.count()).select_from(Employee).where(Employee.cin == cin_canonique(cin))
+    if sauf_id is not None:
+        q = q.where(Employee.id != sauf_id)
+    return (await s.execute(q)).scalar_one() > 0
+
+
+async def existe_rib(s: AsyncSession, rib: str, sauf_id: int | None = None) -> bool:
+    q = select(func.count()).select_from(Employee).where(Employee.rib == rib)
     if sauf_id is not None:
         q = q.where(Employee.id != sauf_id)
     return (await s.execute(q)).scalar_one() > 0
@@ -129,6 +141,10 @@ def filtres(c: EmployeeRecherche) -> list[ColumnElement[bool]]:
         f.append(Employee.matricule_cnss == c.matricule_cnss)
     if c.cnss_a_declarer:
         f.append(_a_declarer())
+    if c.banque_ids:
+        f.append(Employee.banque_id.in_(c.banque_ids))
+    if c.rib_manquant is not None:
+        f.append(Employee.rib.is_(None) if c.rib_manquant else Employee.rib.is_not(None))
     if c.salaire_a_completer is not None:
         f.append(Employee.salaire.is_(None) if c.salaire_a_completer else Employee.salaire.is_not(None))
     return f

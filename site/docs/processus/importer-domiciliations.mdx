@@ -1,0 +1,39 @@
+---
+title: Importer les domiciliations
+---
+
+import BpmnViewer from "@site/src/components/BpmnViewer";
+
+# Importer les domiciliations
+
+**Acteur** : le chargé RH ou l'administrateur (`EMPLOYEE_BANQUE_IMPORT`). **Quand** : on a la liste des virements (CIN,
+banque, RIB) à reporter sur les fiches des employés, la première fois ou pour la mettre à jour.
+
+<BpmnViewer src="bpmn/importer-domiciliations.bpmn" />
+
+## Étapes
+
+1. Écran **Employés**, assistant **Importer les domiciliations** : choisir le fichier `.xlsx` (le modèle se télécharge).
+2. **Analyse** : `POST /employees/import/domiciliation/analyse` compte les employés à renseigner, inchangés, différents
+   et ignorés (avec la raison de chaque ligne ignorée). Rien n'est écrit.
+3. Choisir, si des domiciliations diffèrent, de les **mettre à jour** (sinon elles sont seulement signalées).
+4. **Import** : `POST /employees/import/domiciliation` enregistre en une transaction auditée.
+
+## Règles
+
+- L'employé est retrouvé par son CIN ; la banque par son nom complet ou son sigle (sans casse ni accents).
+- Un CIN inconnu (employé absent de la base) est **listé et ignoré**, jamais créé.
+- Une banque inconnue est à créer dans l'écran Banques puis le même fichier se réimporte sans risque.
+- Un RIB faux (24 chiffres, clé juste), déjà porté par un autre employé ou répété dans le fichier ignore la ligne.
+- Les RIB ne sont jamais écrits en entier dans les comptes rendus ni dans l'audit : quatre derniers chiffres seulement.
+
+**Effets sortants** (même transaction) :
+
+| Module touché | Effet |
+|---|---|
+| Employé | `employe.banque_id` et `employe.rib` renseignés ; une ligne `employe_aud` par fiche modifiée |
+| Banque | L'effectif domicilié de chaque banque change |
+| Documents | La lettre de domiciliation devient imprimable pour ces employés |
+| IA (MCP) | `employe_fiche` rend la banque et le RIB masqué (avec `EMPLOYEE_BANQUE_READ`) |
+
+**Effets entrants** : l'ajout d'une banque dans l'écran Banques débloque les lignes ignorées pour « banque inconnue ».

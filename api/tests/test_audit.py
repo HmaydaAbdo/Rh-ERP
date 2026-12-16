@@ -448,6 +448,9 @@ AUDITEES = {
     ("PUT", "/accueil/utilisateurs/{identifiant}"): "ACCUEIL_MODIFICATION",
     ("DELETE", "/accueil/utilisateurs/{identifiant}"): "ACCUEIL_REINITIALISATION",
     ("DELETE", "/functions/{identifiant}"): "FONCTION_SUPPRESSION",
+    ("POST", "/banks"): "BANQUE_CREATION",
+    ("PUT", "/banks/{identifiant}"): "BANQUE_MODIFICATION",
+    ("DELETE", "/banks/{identifiant}"): "BANQUE_SUPPRESSION",
     ("POST", "/functions/import"): "FONCTION_IMPORT",
     ("POST", "/equipes"): "EQUIPE_CREATION",
     ("PUT", "/equipes/{identifiant}"): "EQUIPE_MODIFICATION",
@@ -466,9 +469,11 @@ AUDITEES = {
     ("POST", "/employees/{identifiant}/reembauche"): "EMPLOYE_REEMBAUCHE",
     ("POST", "/employees/import"): "EMPLOYE_IMPORT",
     ("POST", "/employees/import/cnss"): "EMPLOYE_IMPORT_CNSS",
+    ("POST", "/employees/import/domiciliation"): "EMPLOYE_IMPORT_DOMICILIATION",
     ("POST", "/employees/import/statuts"): "EMPLOYE_SORTIE_IMPORT",
     # Sortie de données ; écrit une EMPLOYE_MODIFICATION seulement quand la civilité choisie change.
     ("POST", "/employees/{identifiant}/attestation-travail"): "EMPLOYE_MODIFICATION",
+    ("POST", "/employees/{identifiant}/domiciliation-salaire"): "EMPLOYE_MODIFICATION",
     ("POST", "/paie"): "PAIE_CREATION",
     ("PUT", "/paie/{identifiant}"): "PAIE_MODIFICATION",
     ("DELETE", "/paie/{identifiant}"): "PAIE_SUPPRESSION",
@@ -503,6 +508,7 @@ LECTURES_PAR_POST = {
     ("POST", "/roles/search"),
     ("POST", "/logs/search"),
     ("POST", "/functions/search"),
+    ("POST", "/banks/search"),
     ("POST", "/equipes/search"),
     ("POST", "/chantiers/search"),
     ("POST", "/employees/search"),
@@ -533,6 +539,7 @@ LECTURES_PAR_POST = {
     ("POST", "/paie/report/pdf"),
     ("POST", "/paie/import/analyse"),
     ("POST", "/employees/import/analyse"),
+    ("POST", "/employees/import/domiciliation/analyse"),
     ("POST", "/employees/import/statuts/analyse"),
 }
 """Recherches par POST : elles ne changent rien et ne sont pas auditées."""
