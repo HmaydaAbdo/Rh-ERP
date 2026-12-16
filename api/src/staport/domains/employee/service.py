@@ -237,6 +237,7 @@ def criteres_autorises(c: EmployeeRecherche | None, droits: DroitsEmploye) -> Em
 
 SALAIRE_INTERDIT = "Fixer le salaire demande le droit de modifier la rémunération."
 CNSS_INTERDITE = "Renseigner la déclaration CNSS demande le droit de la modifier."
+BANQUE_ILLISIBLE = "Regrouper par banque demande le droit de lire la banque et le RIB."
 BANQUE_INTERDITE = "Renseigner la banque et le RIB demande le droit de les modifier."
 
 
@@ -1006,9 +1007,14 @@ class ServiceEmployee:
         self, s: AsyncSession, c: EmployeeRecherche | None, dimension: DimensionEmployes, droits: DroitsEmploye
     ) -> list[EmployeeRegroupementReponse]:
         """Libellés lus en base, plus grand groupe d'abord."""
+        if dimension is DimensionEmployes.BANQUE and not droits.lit(Groupe.BANQUE):
+            raise ActionNonAutorisee(BANQUE_ILLISIBLE)
         async with s.begin():
             lignes = await repository.regrouper(s, criteres_autorises(c, droits), dimension)
-        sans = "Sans chantier" if dimension is DimensionEmployes.CHANTIER else "Sans équipe"
+        sans = {
+            DimensionEmployes.CHANTIER: "Sans chantier",
+            DimensionEmployes.BANQUE: "Sans banque",
+        }.get(dimension, "Sans équipe")
         return [
             EmployeeRegroupementReponse(
                 id=0 if i is None else i,

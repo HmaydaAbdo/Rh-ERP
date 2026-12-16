@@ -8,6 +8,7 @@ import { AuthService } from '../../../core/auth/services/auth.service';
 import { EtatVue } from '../../../shared/etat-vue/etat-vue';
 import { ChantierReferenceService } from '../../../shared/reference-data/chantier-reference.service';
 import { EquipeReferenceService } from '../../../shared/reference-data/equipe-reference.service';
+import { BanqueReferenceService } from '../../../shared/reference-data/banque-reference.service';
 import { FunctionReferenceService } from '../../../shared/reference-data/function-reference.service';
 import { BadgeComponent } from '../../../shared/ui/badge/badge.component';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
@@ -75,6 +76,7 @@ export class CartesPerimetreComponent implements OnInit {
   private readonly chantiers = inject(ChantierReferenceService);
   private readonly equipes = inject(EquipeReferenceService);
   private readonly fonctions = inject(FunctionReferenceService);
+  private readonly banques = inject(BanqueReferenceService);
   private readonly etat = inject(EtatVue);
   private readonly destroyRef = inject(DestroyRef);
   private readonly environmentInjector = inject(EnvironmentInjector);
@@ -101,7 +103,8 @@ export class CartesPerimetreComponent implements OnInit {
     () =>
       this.authService.hasPermission('PAIE_READ') &&
       (this.module().permissionsMontants ?? []).every((code) => this.authService.hasPermission(code)) &&
-      !this.module().cartesHeuresSuppSeules
+      !this.module().cartesHeuresSuppSeules &&
+      !this.module().cartesFichesSeules
   );
   protected readonly voitHeuresSupp = computed(() => this.authService.hasPermission('HEURES_SUP_READ') && !!this.module().critereHeuresSupp);
   protected readonly niveauPeriodeActif = computed(() =>
@@ -212,7 +215,7 @@ export class CartesPerimetreComponent implements OnInit {
     const nombre = this.nombreGroupesResume(groupes);
     const niveau = this.niveau();
     const singulier: Record<Niveau, string> = {
-      CHANTIER: 'chantier', EQUIPE: 'équipe', FONCTION: 'fonction', PERIODE: 'mois', EMPLOYES: 'employé'
+      CHANTIER: 'chantier', EQUIPE: 'équipe', FONCTION: 'fonction', BANQUE: 'banque', PERIODE: 'mois', EMPLOYES: 'employé'
     };
     return `${nombre} ${nombre === 1 ? singulier[niveau] : this.pluriel(niveau)}`;
   }
@@ -306,7 +309,7 @@ export class CartesPerimetreComponent implements OnInit {
   }
 
   protected toutRetirer(): void {
-    this.naviguer({ chantierIds: null, equipeIds: null, fonctionIds: null, periode: this.niveauPeriodeActif() ? null : this.perimetre().periode, par: null });
+    this.naviguer({ chantierIds: null, equipeIds: null, fonctionIds: null, banqueIds: null, periode: this.niveauPeriodeActif() ? null : this.perimetre().periode, par: null });
   }
 
   protected changerPeriode(value: unknown): void {
@@ -508,7 +511,9 @@ export class CartesPerimetreComponent implements OnInit {
           ? this.chantiers.fetchById(id).pipe(map((c) => c.code))
           : dimension === 'EQUIPE'
             ? this.equipes.fetchById(id).pipe(map((e) => e.code))
-            : this.fonctions.fetchById(id).pipe(map((f) => f.abreviation));
+            : dimension === 'BANQUE'
+              ? this.banques.fetchById(id).pipe(map((b) => b.sigle))
+              : this.fonctions.fetchById(id).pipe(map((f) => f.abreviation));
       source.pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef)).subscribe((libelle) => {
         if (libelle) {
           this.noms.update((noms) => ({ ...noms, [cle]: libelle }));

@@ -14,6 +14,7 @@ import { MessageComponent } from '../../../shared/ui/message/message.component';
 import { SelectComponent } from '../../../shared/ui/select/select.component';
 import { telechargerFichier } from '../../../shared/utils/telecharger-fichier';
 import { Civilite, CIVILITE_OPTIONS, Employee } from '../../employee/models/employee.model';
+import { ribLisible } from '../../employee/models/rib';
 import { EmployeeService } from '../../employee/services/employee.service';
 
 interface DemandeDomiciliation {
@@ -28,11 +29,6 @@ export function raisonsDomiciliationImpossible(employe: Employee): string[] {
   if (!employe.banque) raisons.push('la banque n’est pas renseignée');
   if (!employe.rib) raisons.push('le RIB n’est pas renseigné');
   return raisons;
-}
-
-/** RIB lisible : groupes de quatre chiffres. */
-export function ribLisible(rib: string): string {
-  return rib.replace(/(.{4})/g, '$1 ').trim();
 }
 
 /**

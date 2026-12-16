@@ -59,6 +59,8 @@ export interface EmployeeCreateRequest {
   typeSalaire?: TypeSalaire | null;
   matriculeCnss?: string | null;
   dateDeclarationCnss?: string | null;
+  banqueId?: number | null;
+  rib?: string | null;
   civilite: Civilite | null;
   /** Confirmations de l'embauche : moins de 18 ans, chantier clôturé à réactiver. */
   confirmerMineur?: boolean;
@@ -89,9 +91,13 @@ export interface EmployeeUpdateRequest {
   typeSalaire?: TypeSalaire | null;
   matriculeCnss?: string | null;
   dateDeclarationCnss?: string | null;
+  banqueId?: number | null;
+  rib?: string | null;
 }
 
 export interface EmployeeSearchCriteria {
+  banqueIds?: number[];
+  ribManquant?: boolean;
   nomPrenom?: string;
   cin?: string;
   fonctionIds?: number[];
@@ -167,7 +173,7 @@ export interface EmployeeImportResult {
 }
 
 /** Ce par quoi la vue Cartes regroupe les employés. */
-export type DimensionEmployes = 'CHANTIER' | 'EQUIPE' | 'FONCTION';
+export type DimensionEmployes = 'CHANTIER' | 'EQUIPE' | 'FONCTION' | 'BANQUE';
 
 /** Un groupe de la vue Cartes ; pour l'équipe, `id` 0 = orphelins. */
 export interface EmployeeRegroupement {
@@ -208,6 +214,29 @@ export interface CnssImportResult {
   lignesIgnorees: EmployeeImportLigneIgnoree[];
 }
 
+/** Une domiciliation du fichier qui diffère de celle de la fiche (RIB masqués : quatre derniers chiffres). */
+export interface DomiciliationRibDifferent {
+  numeroLigne: number;
+  cin: string;
+  nomPrenom: string;
+  banqueActuelle: string;
+  ribActuelMasque: string;
+  banqueFichier: string;
+  ribFichierMasque: string;
+}
+
+/** Import des domiciliations : `ecrit` dit si le fichier a été enregistré ou seulement analysé. */
+export interface DomiciliationImportResult {
+  ecrit: boolean;
+  totalLignes: number;
+  aRenseigner: number;
+  inchanges: number;
+  differents: number;
+  misAJour: number;
+  ignores: number;
+  lignesDifferentes: DomiciliationRibDifferent[];
+  lignesIgnorees: EmployeeImportLigneIgnoree[];
+}
 
 /** Les deux seuls motifs de sortie : STC, ou Abandon (aussi posés par la paie). */
 export const MOTIFS_SORTIE = ['STC', 'Abandon'] as const;

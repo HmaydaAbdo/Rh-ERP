@@ -6,8 +6,9 @@ import { fournirPermissions } from '../../../shared/testing/ecrans';
 import { EmployeeReferenceService } from '../../../shared/reference-data/employee-reference.service';
 import { NotificationService } from '../../../shared/ui/feedback/feedback.service';
 import { Employee } from '../../employee/models/employee.model';
+import { ribLisible } from '../../employee/models/rib';
 import { EmployeeService } from '../../employee/services/employee.service';
-import { DomiciliationSalaireComponent, raisonsDomiciliationImpossible, ribLisible } from './domiciliation-salaire.component';
+import { DomiciliationSalaireComponent, raisonsDomiciliationImpossible } from './domiciliation-salaire.component';
 
 const DOMICILIE: Employee = {
   id: 9, version: 0, nomPrenom: 'ALAMI YOUSSEF', cin: 'AB123456', dateNaissance: null, dateEmbauche: '2024-06-01',

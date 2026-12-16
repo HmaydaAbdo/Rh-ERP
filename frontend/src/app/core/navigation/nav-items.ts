@@ -23,6 +23,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Chantiers', icon: 'building', route: '/chantiers', permission: 'CHANTIER_READ' },
   { label: 'Carte', icon: 'map-pinned', route: '/carte', permission: 'CARTE_READ' },
   { label: 'Fonctions', icon: 'briefcase', route: '/functions', permission: 'FUNCTION_READ' },
+  { label: 'Banques', icon: 'wallet', route: '/banks', permission: 'BANQUE_READ' },
   { label: 'Équipes', icon: 'network', route: '/equipes', permission: 'EQUIPE_READ' },
   { label: 'Utilisateurs', icon: 'user-cog', route: '/admin/users', permission: 'USER_MANAGE', group: 'administration-systeme' },
   { label: 'Rôles', icon: 'shield', route: '/admin/roles', permission: 'ROLE_MANAGE', group: 'administration-systeme' },

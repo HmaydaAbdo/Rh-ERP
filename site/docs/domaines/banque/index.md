@@ -77,6 +77,22 @@ banque et `ribMasque` aux seuls détenteurs de `EMPLOYEE_BANQUE_READ`. Aucun out
 | IA | `banque_rechercher`, `banque_fiche`, `employe_fiche` | lecture directe |
 | Suppression d'une banque | Refusée tant qu'un employé y est domicilié | clé étrangère `fk_employe_banque` |
 
+### Écrans du portail
+
+| Route | Écran | Permission |
+|---|---|---|
+| `/banks` | Banques, vue Tabulaire (sigle, nom, directeur, employés domiciliés ; voir, modifier, supprimer) | `BANQUE_READ` |
+| `/banks/cartes` | Vue Cartes : fiches des banques, puis descente banque, chantier, équipe | `BANQUE_READ` |
+| `/banks/analytique` | Vue Analytique : effectif par banque et répartitions (fiches courantes seulement, aucun salaire) | `BANQUE_READ` |
+| `/banks/new`, `/banks/:id/edit`, `/banks/:id` | Création, modification, fiche | `BANQUE_WRITE`, `BANQUE_READ` |
+| `/documents/domiciliation` | Lettre de domiciliation (grisée avec avertissement si l'employé est sorti, sans banque ou sans RIB) | `DOCUMENT_ADMIN_EDITER` |
+
+Cartes et Analytique utilisent les composants partagés du périmètre : la banque est une dimension (`BANQUE`, paramètre d'URL
+`banqueIds`) ajoutée à `POST /employees/regroupements?dimension=BANQUE` (groupe « Sans banque » inclus ; refusé `403` sans
+`EMPLOYEE_BANQUE_READ`). Le module se déclare avec `cartesFichesSeules`, car il n'expose aucun montant de paie. Le menu
+« Banques » apparaît avec `BANQUE_READ`. L'assistant d'import des employés propose le type « Domiciliations » avec le modèle
+Excel à remplir (`Modele_Import_Domiciliations.xlsx`).
+
 ### Processus
 
 | Processus | Page |

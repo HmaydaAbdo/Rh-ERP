@@ -149,6 +149,27 @@
       </div>
     }
 
+    @if (voitBanque()) {
+      <div class="field">
+        <label for="banqueId">Banque (facultative)</label>
+        <app-lazy-select
+          ariaLabel="Banque" inputId="banqueId"
+          [formField]="form.banqueId"
+          [source]="banqueReferenceService"
+          optionLabel="sigle"
+          placeholder="Sans banque"
+        ></app-lazy-select>
+        <stp-field-error [field]="form.banqueId" />
+      </div>
+
+      <div class="field">
+        <label for="rib">RIB (facultatif)</label>
+        <input class="stp-input" spellcheck="false" autocomplete="off" inputmode="numeric" id="rib" type="text" aria-describedby="rib-aide" [formField]="form.rib" />
+        <small id="rib-aide">24 chiffres, clé juste · va avec la banque · unique.</small>
+        <stp-field-error [field]="form.rib" />
+      </div>
+    }
+
     @if (isEditMode() && estInactif()) {
       <p class="app-form__hint">Employé sorti : le statut ne se modifie pas ici. Depuis sa fiche, « Rétablir en poste » annule une sortie (STC ou Abandon) faite par erreur ou revenue sur négociation.</p>
     }

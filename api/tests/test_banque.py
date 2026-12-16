@@ -295,3 +295,25 @@ def test_la_lettre_est_refusee_sans_banque_rib_ou_genre_du_directeur(jeu: _Jeu) 
             f"/employees/{employe['id']}/domiciliation-salaire", headers=jeu.entetes, json={"civilite": "MONSIEUR"}
         )
         assert reponse.status_code == 400, reponse.text
+
+
+def test_l_effectif_se_regroupe_par_banque_avec_les_sans_banque(
+    jeu: _Jeu, plateforme: Plateforme, connecter: Callable[..., dict[str, Any]], creer_utilisateur: Any
+) -> None:
+    banque = jeu.banque()
+    jeu.employe("A", banqueId=banque["id"], rib=_rib_unique())
+    jeu.employe("B", banqueId=banque["id"], rib=_rib_unique())
+    jeu.employe("C")
+    reponse = jeu.client.post("/employees/regroupements", headers=jeu.entetes, params={"dimension": "BANQUE"}, json={})
+    assert reponse.status_code == 200, reponse.text
+    groupes = {g["code"]: g for g in reponse.json()}
+    assert groupes[banque["sigle"]]["effectif"] == 2
+    assert groupes[None]["libelle"] == "Sans banque" and groupes[None]["effectif"] >= 1
+
+    nom = f"paie-{uuid.uuid4().hex[:8]}"
+    _, mot_de_passe = creer_utilisateur(username=nom, roles=("PAIE_MANAGER",))
+    entetes = _entetes(connecter(nom, mot_de_passe))
+    interdit = plateforme.client.post(
+        "/employees/regroupements", headers=entetes, params={"dimension": "BANQUE"}, json={}
+    )
+    assert interdit.status_code == 403

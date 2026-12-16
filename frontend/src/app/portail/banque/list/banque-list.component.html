@@ -1,0 +1,47 @@
+<div class="banque-list">
+  <app-collection-table
+    [configuration]="tableConfiguration"
+    [columnState]="columns"
+    [value]="banques()"
+    [totalRecords]="totalRecords()"
+    [loading]="loading()"
+    [(first)]="first"
+    (lazyLoad)="onLazyLoad($event)"
+  >
+    <ng-template stpCell let-banque let-col="col">
+      @switch (col.field) {
+        @case ('sigle') {
+          {{ banque.sigle }}
+        }
+        @case ('nom') {
+          {{ banque.nom }}
+        }
+        @case ('genreDirecteur') {
+          {{ libelleGenre(banque) }}
+        }
+        @case ('effectif') {
+          {{ banque.effectif }}
+        }
+      }
+    </ng-template>
+
+    <ng-template stpRowActions let-banque>
+      <button stp-button variant="text" iconOnly icon="eye" type="button" [attr.aria-label]="'Voir la banque ' + banque.sigle" (click)="onView(banque)"></button>
+      @if (canWrite()) {
+        <button stp-button variant="text" iconOnly icon="pencil" type="button" [attr.aria-label]="'Modifier la banque ' + banque.sigle" (click)="onEdit(banque)"></button>
+      }
+      @if (canDelete()) {
+        <button
+          stp-button
+          variant="danger-text"
+          iconOnly
+          icon="trash-2"
+          type="button"
+          [loading]="deletingId() === banque.id"
+          [attr.aria-label]="'Supprimer la banque ' + banque.sigle"
+          (click)="onDelete(banque)"
+        ></button>
+      }
+    </ng-template>
+  </app-collection-table>
+</div>

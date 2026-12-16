@@ -11,6 +11,7 @@ import { ThemeService } from '../../../core/theme/theme.service';
 import { ChantierReferenceService } from '../../../shared/reference-data/chantier-reference.service';
 import { ChantierReference } from '../../../shared/reference-data/chantier-reference.model';
 import { EquipeReferenceService } from '../../../shared/reference-data/equipe-reference.service';
+import { BanqueReferenceService } from '../../../shared/reference-data/banque-reference.service';
 import { FunctionReferenceService } from '../../../shared/reference-data/function-reference.service';
 import { FunctionReference } from '../../../shared/reference-data/function-reference.model';
 import { LazySelectComponent } from '../../../shared/ui/lazy-select/lazy-select.component';
@@ -30,11 +31,11 @@ import { TableCellDirective, TableComponent } from '../../../shared/ui/table/tab
 import { formaterMontant, formaterVariation, libellePeriode } from '../../paie/paie-format';
 import { PaieService } from '../../paie/services/paie.service';
 import { HeuresSuppService } from '../../heures-supp/services/heures-supp.service';
-import { HeuresSuppAnalytique, HeuresSuppRepartitionFormat, HeuresSuppSearchCriteria } from '../../heures-supp/models/heures-supp.model';
+import { HeuresSuppAnalytique, HeuresSuppRepartitionDimension, HeuresSuppRepartitionFormat, HeuresSuppSearchCriteria } from '../../heures-supp/models/heures-supp.model';
 import { NotificationService } from '../../../shared/ui/feedback/feedback.service';
 import { telechargerFichier } from '../../../shared/utils/telecharger-fichier';
 import {
-  cleIds, DIMENSIONS, Dimension, etapeChoisie, LIBELLES_DIMENSIONS, lirePerimetre, Portee, porteeDe, porteeVide
+  cleIds, DIMENSIONS, TOUTES_DIMENSIONS, Dimension, etapeChoisie, LIBELLES_DIMENSIONS, lirePerimetre, Portee, porteeDe, porteeVide
 } from '../perimetre';
 import { LIBELLE_EQUIPE_ORPHELINE, lignesHeuresSupp, lignesPaie, LignePaie, nomGroupe } from '../perimetre-groupes';
 import { ItemCatalogue, ModulePerimetre } from '../perimetre-module';
@@ -113,6 +114,7 @@ export class AnalytiquePerimetreComponent implements OnInit {
   private readonly chantiers = inject(ChantierReferenceService);
   private readonly equipes = inject(EquipeReferenceService);
   private readonly fonctions = inject(FunctionReferenceService);
+  private readonly banques = inject(BanqueReferenceService);
   private readonly etat = inject(EtatVue);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -236,7 +238,9 @@ export class AnalytiquePerimetreComponent implements OnInit {
   protected readonly repartitionFiches = signal<EmployeeRegroupement[]>([]);
 
   /** Les dimensions qu'on peut encore utiliser pour répartir : celles qui ne sont pas déjà une étape. */
-  protected readonly dimensionsPossibles = computed(() => DIMENSIONS.filter((d) => etapeChoisie(this.perimetre(), d) === null));
+  protected readonly dimensionsPossibles = computed(() =>
+    TOUTES_DIMENSIONS.filter((d) => (DIMENSIONS.includes(d) || d === this.module().dimension) && etapeChoisie(this.perimetre(), d) === null)
+  );
   private readonly choixDimension = signal<Dimension | null>(null);
   protected readonly dimension = computed<Dimension>(() => {
     const possibles = this.dimensionsPossibles();
@@ -676,7 +680,7 @@ export class AnalytiquePerimetreComponent implements OnInit {
   protected exporterRepartitionHeuresSupp(format: HeuresSuppRepartitionFormat): void {
     const criteres = this.critereHeuresSupp;
     if (!criteres || this.exportRepartition() !== null) return;
-    const dimension = this.dimension();
+    const dimension = this.dimension() as HeuresSuppRepartitionDimension;
     this.exportRepartition.set(format);
     this.heuresSuppService.exporterRepartition(criteres, dimension, format).pipe(finalize(() => this.exportRepartition.set(null))).subscribe({
       next: (fichier) => telechargerFichier(fichier, `Repartition_par_${dimension.toLowerCase()}_${criteres.periode ?? 'tous-les-mois'}.${format}`),
@@ -717,7 +721,7 @@ export class AnalytiquePerimetreComponent implements OnInit {
   }
 
   protected toutRetirer(): void {
-    this.naviguer({ chantierIds: null, equipeIds: null, fonctionIds: null, qualiteChantierIds: null, qualiteFonctionIds: null });
+    this.naviguer({ chantierIds: null, equipeIds: null, fonctionIds: null, banqueIds: null, qualiteChantierIds: null, qualiteFonctionIds: null });
   }
 
   /** Un clic sur une barre de la répartition de la paie approfondit le périmètre : le groupe devient une étape. */
@@ -846,7 +850,7 @@ export class AnalytiquePerimetreComponent implements OnInit {
   }
 
   private nommerEtapes(): void {
-    for (const { dimension, id } of DIMENSIONS.flatMap((dimension) => this.perimetre()[cleIds(dimension)].map((id) => ({ dimension, id })))) {
+    for (const { dimension, id } of TOUTES_DIMENSIONS.flatMap((dimension) => this.perimetre()[cleIds(dimension)].map((id) => ({ dimension, id })))) {
       const cle = `${dimension}-${id}`;
       if (this.noms()[cle] || (dimension === 'EQUIPE' && id === 0)) {
         continue;
@@ -857,7 +861,9 @@ export class AnalytiquePerimetreComponent implements OnInit {
           ? this.chantiers.fetchById(id).pipe(map((c) => c.code))
           : dimension === 'EQUIPE'
             ? this.equipes.fetchById(id).pipe(map((e) => e.libelle || e.code))
-            : this.fonctions.fetchById(id).pipe(map((f) => f.abreviation));
+            : dimension === 'BANQUE'
+              ? this.banques.fetchById(id).pipe(map((b) => b.sigle))
+              : this.fonctions.fetchById(id).pipe(map((f) => f.abreviation));
       source.pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef)).subscribe((libelle) => {
         if (libelle) {
           this.noms.update((noms) => ({ ...noms, [cle]: libelle }));

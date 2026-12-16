@@ -51,6 +51,8 @@ export interface ModulePerimetre {
   sourcesAnalytique?: readonly ('EMPLOYEE' | 'PAIE' | 'HEURES_SUP')[];
   /** Heures supplémentaires du dernier mois disponible quand le module ne propose pas de mois. */
   periodeHeuresSuppRecenteFixe?: boolean;
+  /** Les Cartes ne montrent que les fiches Employé : le domaine n'a aucune dimension côté Paie (Banque). */
+  cartesFichesSeules?: boolean;
   /** Les Cartes restent limitées aux agrégats du domaine Heures supplémentaires. */
   cartesHeuresSuppSeules?: boolean;
   /** Active le panneau générique d'effectifs par dimension et l'historique du groupe sélectionné. */

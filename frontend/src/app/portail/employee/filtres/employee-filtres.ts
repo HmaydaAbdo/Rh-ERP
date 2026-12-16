@@ -21,6 +21,10 @@ export interface EmployeeFiltres {
   salaireACompleter: boolean;
   /** À déclarer à la CNSS (jamais déclarés, ou revenus après une sortie) : le serveur ignore ce filtre pour qui ne voit pas la CNSS. */
   cnssADeclarer: boolean;
+  /** Banques de domiciliation (le serveur ignore ce filtre pour qui ne voit pas le groupe banque et RIB). */
+  banqueIds: number[];
+  /** Fiches sans domiciliation : sans banque ni RIB. */
+  ribManquant: boolean;
 }
 
 export const AUCUN_FILTRE: EmployeeFiltres = {
@@ -32,11 +36,14 @@ export const AUCUN_FILTRE: EmployeeFiltres = {
   equipeIds: [],
   statut: null,
   salaireACompleter: false,
-  cnssADeclarer: false
+  cnssADeclarer: false,
+  banqueIds: [],
+  ribManquant: false
 };
 
 const SALAIRE_A_COMPLETER = 'a-completer';
 const CNSS_A_DECLARER = 'a-declarer';
+const RIB_MANQUANT = 'manquant';
 
 const STATUTS: readonly EmployeeStatut[] = ['ACTIF', 'INACTIF'];
 
@@ -64,7 +71,9 @@ export function lireFiltres(params: ParamMap): EmployeeFiltres {
     equipeIds: ids('equipeIds'),
     statut: STATUTS.find((s) => s === statut) ?? null,
     salaireACompleter: params.get('salaire') === SALAIRE_A_COMPLETER,
-    cnssADeclarer: params.get('cnss') === CNSS_A_DECLARER
+    cnssADeclarer: params.get('cnss') === CNSS_A_DECLARER,
+    banqueIds: ids('banqueIds'),
+    ribManquant: params.get('rib') === RIB_MANQUANT
   };
 }
 
@@ -80,7 +89,9 @@ export function versParametres(filtres: EmployeeFiltres): Params {
     equipeIds: liste(filtres.equipeIds),
     statut: filtres.statut,
     salaire: filtres.salaireACompleter ? SALAIRE_A_COMPLETER : null,
-    cnss: filtres.cnssADeclarer ? CNSS_A_DECLARER : null
+    cnss: filtres.cnssADeclarer ? CNSS_A_DECLARER : null,
+    banqueIds: liste(filtres.banqueIds),
+    rib: filtres.ribManquant ? RIB_MANQUANT : null
   };
 }
 
@@ -96,6 +107,8 @@ export function versCriteres(filtres: EmployeeFiltres): EmployeeSearchCriteria {
     equipeIds: ids(filtres.equipeIds),
     statut: filtres.statut ?? undefined,
     salaireACompleter: filtres.salaireACompleter || undefined,
-    cnssADeclarer: filtres.cnssADeclarer || undefined
+    cnssADeclarer: filtres.cnssADeclarer || undefined,
+    banqueIds: ids(filtres.banqueIds),
+    ribManquant: filtres.ribManquant || undefined
   };
 }

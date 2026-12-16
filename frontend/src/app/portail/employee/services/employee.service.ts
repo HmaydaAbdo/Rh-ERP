@@ -8,6 +8,7 @@ import { Page } from '../../../shared/models/page.model';
 import { PeriodeEmploi } from '../../cycle/cycle.model';
 import {
   CnssImportResult,
+  DomiciliationImportResult,
   Civilite,
   Employee,
   DimensionEmployes,
@@ -125,6 +126,25 @@ export class EmployeeService {
 
   telechargerModeleCnss(): Observable<Blob> {
     return this.http.get(`${this.baseUrl}/import/cnss/modele`, { responseType: 'blob' });
+  }
+
+  /** Domiciliations (CIN, banque, RIB) : l'analyse n'écrit rien, l'import enregistre ; `mettreAJour` change aussi celles qui diffèrent (`EMPLOYEE_BANQUE_IMPORT`). */
+  analyserDomiciliations(file: File, mettreAJour: boolean): Observable<DomiciliationImportResult> {
+    return this.http.post<DomiciliationImportResult>(`${this.baseUrl}/import/domiciliation/analyse`, this.fichier(file), { params: { mettreAJour } });
+  }
+
+  importerDomiciliations(file: File, mettreAJour: boolean): Observable<DomiciliationImportResult> {
+    return this.http.post<DomiciliationImportResult>(`${this.baseUrl}/import/domiciliation`, this.fichier(file), { params: { mettreAJour } });
+  }
+
+  telechargerModeleDomiciliations(): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/import/domiciliation/modele`, { responseType: 'blob' });
+  }
+
+  private fichier(file: File): FormData {
+    const formData = new FormData();
+    formData.append('file', file);
+    return formData;
   }
 
   /** Statuts de sortie en lot : ce que la confirmation fera, sans rien écrire. */

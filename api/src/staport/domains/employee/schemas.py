@@ -311,6 +311,7 @@ class DimensionEmployes(StrEnum):
     CHANTIER = "CHANTIER"
     EQUIPE = "EQUIPE"
     FONCTION = "FONCTION"
+    BANQUE = "BANQUE"
 
 
 class TriRegroupement(StrEnum):

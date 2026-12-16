@@ -1,0 +1,33 @@
+<div class="banque-form app-page app-page--narrow">
+  <a routerLink="/banks" class="app-back"><stp-icon name="arrow-left" /> Banques</a>
+  <div class="app-page__header">
+    <h1>{{ isEditMode() ? 'Modifier la banque' : 'Nouvelle banque' }}</h1>
+  </div>
+
+  <form [formRoot]="form" class="app-form__grid">
+    <div class="field">
+      <label for="nom">Nom complet <span class="field__req" aria-hidden="true">*</span></label>
+      <input class="stp-input" autocomplete="off" id="nom" type="text" aria-describedby="nom-aide" [formField]="form.nom" />
+      <small id="nom-aide">Obligatoire · 150 caractères maximum · imprimé dans la lettre de domiciliation (« A Monsieur le Directeur d’… »). Unique, sans distinguer majuscules et minuscules.</small>
+      <stp-field-error [field]="form.nom" />
+    </div>
+
+    <div class="field">
+      <label for="sigle">Sigle <span class="field__req" aria-hidden="true">*</span></label>
+      <input class="stp-input" autocomplete="off" id="sigle" type="text" aria-describedby="sigle-aide" [formField]="form.sigle" />
+      <small id="sigle-aide">Obligatoire · 30 caractères maximum · affiché dans les fiches, listes et filtres. Unique.</small>
+      <stp-field-error [field]="form.sigle" />
+    </div>
+
+    <div class="field">
+      <label for="genreDirecteur">Directeur de la banque</label>
+      <stp-select ariaLabel="Genre du directeur" inputId="genreDirecteur" [formField]="form.genreDirecteur" [options]="genreOptions" placeholder="Non précisé"></stp-select>
+      <small>Facultatif · sans lui, la lettre de domiciliation ne peut pas être adressée.</small>
+    </div>
+
+    <div class="app-form__actions">
+      <a stp-button variant="text" routerLink="/banks">Annuler</a>
+      <button stp-button type="submit" [loading]="form().submitting()">{{ isEditMode() ? 'Enregistrer' : 'Créer' }}</button>
+    </div>
+  </form>
+</div>

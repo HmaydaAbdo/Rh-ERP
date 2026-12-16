@@ -7,14 +7,15 @@ import { AuthService } from '../../../core/auth/services/auth.service';
  * Reprend la déclaration unique du serveur (`api/.../employee/droits.py`) : le serveur décide (champs vidés, écritures
  * refusées), l'écran masque ou grise ce que l'utilisateur ne peut ni voir ni changer.
  */
-export type GroupeEmploye = 'IDENTITE' | 'EMPLOI' | 'PERSONNEL' | 'REMUNERATION' | 'CNSS';
+export type GroupeEmploye = 'IDENTITE' | 'EMPLOI' | 'PERSONNEL' | 'REMUNERATION' | 'CNSS' | 'BANQUE';
 
 export const GROUPES_EMPLOYE: Record<GroupeEmploye, { lecture: string; ecriture: string }> = {
   IDENTITE: { lecture: 'EMPLOYEE_READ', ecriture: 'EMPLOYEE_IDENTITE_WRITE' },
   EMPLOI: { lecture: 'EMPLOYEE_READ', ecriture: 'EMPLOYEE_EMPLOI_WRITE' },
   PERSONNEL: { lecture: 'EMPLOYEE_PERSONNEL_READ', ecriture: 'EMPLOYEE_PERSONNEL_WRITE' },
   REMUNERATION: { lecture: 'EMPLOYEE_REMUNERATION_READ', ecriture: 'EMPLOYEE_REMUNERATION_WRITE' },
-  CNSS: { lecture: 'EMPLOYEE_CNSS_READ', ecriture: 'EMPLOYEE_CNSS_WRITE' }
+  CNSS: { lecture: 'EMPLOYEE_CNSS_READ', ecriture: 'EMPLOYEE_CNSS_WRITE' },
+  BANQUE: { lecture: 'EMPLOYEE_BANQUE_READ', ecriture: 'EMPLOYEE_BANQUE_WRITE' }
 };
 
 export const ACTIONS_EMPLOYE = {
@@ -26,6 +27,7 @@ export const ACTIONS_EMPLOYE = {
   supprimer: 'EMPLOYEE_DELETE',
   importer: 'EMPLOYEE_IMPORT',
   importerCnss: 'EMPLOYEE_CNSS_IMPORT',
+  importerBanque: 'EMPLOYEE_BANQUE_IMPORT',
   exporter: 'EMPLOYEE_EXPORT'
 } as const;
 
@@ -59,6 +61,8 @@ export class EmployeeDroits {
   readonly gereComptes = computed(() => this.auth.hasPermission('USER_MANAGE'));
   readonly peutImporter = computed(() => this.peut('importer') && this.embauche());
   readonly peutImporterCnss = computed(() => this.peut('importerCnss') && this.ecrit('CNSS'));
+  readonly peutImporterBanque = computed(() => this.peut('importerBanque') && this.ecrit('BANQUE'));
+  readonly voitBanque = computed(() => this.lit('BANQUE'));
   readonly voitRemuneration = computed(() => this.lit('REMUNERATION'));
   readonly voitCnss = computed(() => this.lit('CNSS'));
 }

@@ -11,7 +11,9 @@ import { focaliserPremiereErreur } from '../../../shared/forms/focus-first-error
 import { attendreEnregistrement } from '../../../shared/forms/soumission';
 import { ChantierReferenceService } from '../../../shared/reference-data/chantier-reference.service';
 import { EquipeReferenceService } from '../../../shared/reference-data/equipe-reference.service';
+import { BanqueReferenceService } from '../../../shared/reference-data/banque-reference.service';
 import { FunctionReferenceService } from '../../../shared/reference-data/function-reference.service';
+import { RIB_REGLE, ribCanonique, ribValide } from '../models/rib';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
 import { DateInputComponent } from '../../../shared/ui/date-input/date-input.component';
 import { FieldErrorComponent } from '../../../shared/ui/field-error/field-error.component';
@@ -65,6 +67,8 @@ interface EmployeeSaisie {
   matriculeCnss: string;
   dateDeclarationCnss: Date | null;
   civilite: Civilite | null;
+  banqueId: number | null;
+  rib: string;
 }
 
 @Component({
@@ -76,6 +80,7 @@ interface EmployeeSaisie {
 export class EmployeeFormComponent {
   private readonly employeeService = inject(EmployeeService);
   protected readonly functionReferenceService = inject(FunctionReferenceService);
+  protected readonly banqueReferenceService = inject(BanqueReferenceService);
   protected readonly chantierReferenceService = inject(ChantierReferenceService);
   protected readonly equipeReferenceService = inject(EquipeReferenceService);
   private readonly authService = inject(AuthService);
@@ -105,6 +110,8 @@ export class EmployeeFormComponent {
   protected readonly salaireVerrouille = computed(() => !this.ecritRemuneration());
   protected readonly ecritCnss = computed(() => this.droits.ecrit('CNSS'));
   protected readonly voitCnss = computed(() => (this.isEditMode() ? this.droits.lit('CNSS') : this.ecritCnss()));
+  protected readonly ecritBanque = computed(() => this.droits.ecrit('BANQUE'));
+  protected readonly voitBanque = computed(() => (this.isEditMode() ? this.droits.lit('BANQUE') : this.ecritBanque()));
 
   /** Dernier salaire pour lequel le type a été proposé : le type ne se recalcule que quand le salaire change. */
   private salaireSuivi: number | null = null;
@@ -170,7 +177,9 @@ export class EmployeeFormComponent {
     statut: 'ACTIF',
     matriculeCnss: '',
     dateDeclarationCnss: null,
-    civilite: null
+    civilite: null,
+    banqueId: null,
+    rib: ''
   });
   protected readonly form = form(
     this.modele,
@@ -196,6 +205,19 @@ export class EmployeeFormComponent {
       disabled(chemin.typeSalaire, () => this.salaireVerrouille());
       disabled(chemin.matriculeCnss, () => !this.ecritCnss());
       disabled(chemin.dateDeclarationCnss, () => !this.ecritCnss());
+      disabled(chemin.banqueId, () => !this.ecritBanque());
+      disabled(chemin.rib, () => !this.ecritBanque());
+      validate(chemin.rib, ({ value, valueOf }) => {
+        const rib = ribCanonique(value());
+        const banque = valueOf(chemin.banqueId);
+        if (rib === '') {
+          return banque !== null ? { kind: 'rib', message: 'Le RIB est obligatoire quand la banque est choisie.' } : undefined;
+        }
+        return ribValide(rib) ? undefined : { kind: 'rib', message: RIB_REGLE };
+      });
+      validate(chemin.banqueId, ({ value, valueOf }) =>
+        value() === null && ribCanonique(valueOf(chemin.rib)) !== '' ? { kind: 'banque', message: 'La banque est obligatoire quand le RIB est saisi.' } : undefined
+      );
       required(chemin.dateNaissance, { message: 'La date de naissance est obligatoire.', when: () => this.voitPersonnel() });
       validate(chemin.dateNaissance, ({ value }) => {
         const naissance = value();
@@ -311,7 +333,9 @@ export class EmployeeFormComponent {
           statut: employee.statut,
           matriculeCnss: employee.matriculeCnss ?? '',
           dateDeclarationCnss: employee.dateDeclarationCnss ? fromIsoDate(employee.dateDeclarationCnss) : null,
-          civilite: employee.civilite
+          civilite: employee.civilite,
+          banqueId: employee.banque?.id ?? null,
+          rib: employee.rib ?? ''
         });
         this.chargee.set(true);
       },
@@ -366,6 +390,11 @@ export class EmployeeFormComponent {
     };
   }
 
+  private banque(saisie: EmployeeSaisie): Pick<EmployeeUpdateRequest, 'banqueId' | 'rib'> {
+    const rib = ribCanonique(saisie.rib);
+    return { banqueId: rib ? saisie.banqueId : null, rib: rib || null };
+  }
+
   private creation(saisie: EmployeeSaisie): EmployeeCreateRequest {
     return {
       nomPrenom: saisie.nomPrenom,
@@ -377,7 +406,8 @@ export class EmployeeFormComponent {
       chantierId: saisie.chantierId!,
       equipeId: saisie.equipeId === 0 ? null : saisie.equipeId,
       ...(this.ecritRemuneration() ? this.salaire(saisie) : {}),
-      ...(this.ecritCnss() ? this.cnss(saisie) : {})
+      ...(this.ecritCnss() ? this.cnss(saisie) : {}),
+      ...(this.ecritBanque() ? this.banque(saisie) : {})
     };
   }
 
@@ -397,7 +427,8 @@ export class EmployeeFormComponent {
         : {}),
       ...(this.ecritPersonnel() ? { dateNaissance: toIsoDate(saisie.dateNaissance!) } : {}),
       ...(this.ecritRemuneration() ? this.salaire(saisie) : {}),
-      ...(this.ecritCnss() ? this.cnss(saisie) : {})
+      ...(this.ecritCnss() ? this.cnss(saisie) : {}),
+      ...(this.ecritBanque() ? this.banque(saisie) : {})
     };
   }
 

@@ -10,13 +10,13 @@ const ORDRE = ['CHANTIER', 'EQUIPE', 'FONCTION'] as const;
 describe('lirePerimetre', () => {
   it('lit les identifiants et le mois, « 0 » désignant les employés sans affectation courante', () => {
     expect(lirePerimetre(params({ chantierIds: '0,3,4', equipeIds: '0', fonctionIds: '7', periode: '2026-08' }))).toEqual({
-      chantierIds: [0, 3, 4], equipeIds: [0], fonctionIds: [7], periode: '2026-08'
+      chantierIds: [0, 3, 4], equipeIds: [0], fonctionIds: [7], banqueIds: [], periode: '2026-08'
     });
   });
 
   it('ignore les valeurs invalides : identifiants non entiers ou négatifs, mois mal formé, « 0 » hors dimensions facultatives', () => {
     expect(lirePerimetre(params({ chantierIds: 'a,-2,0,5', equipeIds: '-1,x', fonctionIds: '0', periode: '2026-13' }))).toEqual({
-      chantierIds: [0, 5], equipeIds: [], fonctionIds: [], periode: null
+      chantierIds: [0, 5], equipeIds: [], fonctionIds: [], banqueIds: [], periode: null
     });
   });
 });
@@ -39,8 +39,8 @@ describe('étapes et portée', () => {
   });
 
   it('remet le périmètre en paramètres d’URL, en retirant les vides', () => {
-    expect(versParametresPerimetre({ chantierIds: [3, 4], equipeIds: [], fonctionIds: [], periode: '2026-08' })).toEqual({
-      chantierIds: '3,4', equipeIds: null, fonctionIds: null, periode: '2026-08'
+    expect(versParametresPerimetre({ chantierIds: [3, 4], equipeIds: [], fonctionIds: [], banqueIds: [], periode: '2026-08' })).toEqual({
+      chantierIds: '3,4', equipeIds: null, fonctionIds: null, banqueIds: null, periode: '2026-08'
     });
   });
 });

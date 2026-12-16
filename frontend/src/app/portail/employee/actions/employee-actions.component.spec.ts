@@ -71,7 +71,7 @@ describe('EmployeeActionsComponent', () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
     vi.spyOn(URL, 'revokeObjectURL').mockReturnValue();
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue();
-    fixture.componentRef.setInput('filtres', { nomPrenom: 'ali', cin: '', fonctionIds: [], chantierIds: [3], equipeIds: [], statut: 'ACTIF' });
+    fixture.componentRef.setInput('filtres', { nomPrenom: 'ali', cin: '', fonctionIds: [], chantierIds: [3], equipeIds: [], statut: 'ACTIF', banqueIds: [], ribManquant: false });
     const composant = fixture.componentInstance as unknown as { moisMouvements: { set(m: string): void }; telechargerMouvements(): void };
     composant.moisMouvements.set('2026-09');
 

@@ -57,6 +57,8 @@ export function fusionnerFiltres(
     statut: demande.statut === undefined ? base.statut : demande.statut,
     salaireACompleter: demande.salaireACompleter ?? base.salaireACompleter,
     cnssADeclarer: demande.cnssADeclarer ?? base.cnssADeclarer,
+    banqueIds: base.banqueIds,
+    ribManquant: base.ribManquant,
   };
 }
 

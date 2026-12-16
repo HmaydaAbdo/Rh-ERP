@@ -167,9 +167,9 @@ async def rechercher(s: AsyncSession, c: EmployeeRecherche, p: Pagination) -> tu
 async def regrouper(
     s: AsyncSession, c: EmployeeRecherche, dimension: DimensionEmployes
 ) -> list[tuple[int | None, str | None, str | None, int, int]]:
-    """Effectif et nombre en poste par chantier, équipe ou fonction, comptés par la base (`GROUP BY`), du plus grand
-    groupe au plus petit puis par code. Les employés sans chantier ou sans
-    équipe forment le groupe d'identifiant nul."""
+    """Effectif et nombre en poste par chantier, équipe, banque ou fonction, comptés par la base (`GROUP BY`), du
+    plus grand groupe au plus petit puis par code. Les employés sans chantier, équipe ou banque forment le groupe
+    d'identifiant nul."""
     effectif = func.count(Employee.id)
     en_poste = func.sum(case((Employee.statut == EmployeeStatut.ACTIF, 1), else_=0))
     if dimension is DimensionEmployes.CHANTIER:
@@ -185,6 +185,13 @@ async def regrouper(
             select(*colonnes, effectif, en_poste)
             .select_from(Employee)
             .outerjoin(Equipe, Equipe.id == Employee.equipe_id)
+        )
+    elif dimension is DimensionEmployes.BANQUE:
+        colonnes = (Banque.id, Banque.sigle, Banque.nom)
+        q = (
+            select(*colonnes, effectif, en_poste)
+            .select_from(Employee)
+            .outerjoin(Banque, Banque.id == Employee.banque_id)
         )
     else:
         colonnes = (Fonction.id, Fonction.abreviation, Fonction.abreviation)

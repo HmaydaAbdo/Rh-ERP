@@ -18,6 +18,7 @@ import { Employee } from '../models/employee.model';
 import { libelleStatutEmploye } from '../models/employee-statut';
 import { EmployeeService } from '../services/employee.service';
 import { EmployeePeriodesComponent } from '../periodes/employee-periodes.component';
+import { ribLisible } from '../models/rib';
 import { EmployeeCnssRedeclarationComponent } from '../cnss/employee-cnss-redeclaration.component';
 import { EmployeeReembaucheComponent } from '../reembauche/employee-reembauche.component';
 import { EmployeeSortieComponent } from '../sortie/employee-sortie.component';
@@ -69,6 +70,8 @@ export class EmployeeDetailComponent {
   protected readonly voitRemuneration = this.droits.voitRemuneration;
   protected readonly voitPersonnel = computed(() => this.droits.lit('PERSONNEL'));
   protected readonly voitCnss = computed(() => this.droits.lit('CNSS'));
+  protected readonly voitBanque = computed(() => this.droits.lit('BANQUE'));
+  protected readonly ribLisible = ribLisible;
   /** Le parcours vient des bulletins (domaine Paie) et montre les montants : il suit aussi la Rémunération. */
   protected readonly voitParcours = computed(() => this.voitRemuneration() && this.authService.hasPermission('PAIE_READ'));
 

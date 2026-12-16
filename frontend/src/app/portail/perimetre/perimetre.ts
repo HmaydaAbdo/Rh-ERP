@@ -13,23 +13,26 @@ import { PaieSearchCriteria } from '../paie/models/paie.model';
  * Voir `conventions/frontend.md`, section « Cartes par niveaux et Analytique graphique ».
  */
 
-export type Dimension = 'CHANTIER' | 'EQUIPE' | 'FONCTION';
+export type Dimension = 'CHANTIER' | 'EQUIPE' | 'FONCTION' | 'BANQUE';
 
 /** Niveau des Cartes : un regroupement par dimension, les fiches des employés, ou les mois de paie (module Paie seulement). */
 export type Niveau = Dimension | 'EMPLOYES' | 'PERIODE';
 
+/** Les dimensions communes à tous les modules ; `BANQUE` n'est qu'au module Banque (effectifs des fiches, sans paie). */
 export const DIMENSIONS: readonly Dimension[] = ['CHANTIER', 'EQUIPE', 'FONCTION'];
+/** Toutes les dimensions possibles dans l'URL, pour effacer ou lire un périmètre sans en oublier. */
+export const TOUTES_DIMENSIONS: readonly Dimension[] = ['CHANTIER', 'EQUIPE', 'FONCTION', 'BANQUE'];
 
-export const LIBELLES_DIMENSIONS: Record<Dimension, string> = { CHANTIER: 'Chantier', EQUIPE: 'Équipe', FONCTION: 'Fonction' };
-export const LIBELLES_PLURIELS: Record<Dimension, string> = { CHANTIER: 'chantiers', EQUIPE: 'équipes', FONCTION: 'fonctions' };
+export const LIBELLES_DIMENSIONS: Record<Dimension, string> = { CHANTIER: 'Chantier', EQUIPE: 'Équipe', FONCTION: 'Fonction', BANQUE: 'Banque' };
+export const LIBELLES_PLURIELS: Record<Dimension, string> = { CHANTIER: 'chantiers', EQUIPE: 'équipes', FONCTION: 'fonctions', BANQUE: 'banques' };
 
 const FORMAT_PERIODE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-export type CleIds = 'chantierIds' | 'equipeIds' | 'fonctionIds';
+export type CleIds = 'chantierIds' | 'equipeIds' | 'fonctionIds' | 'banqueIds';
 
 /** Le paramètre d'URL (et le critère d'API) qui porte les identifiants d'une dimension. */
 export function cleIds(dimension: Dimension): CleIds {
-  return dimension === 'CHANTIER' ? 'chantierIds' : dimension === 'EQUIPE' ? 'equipeIds' : 'fonctionIds';
+  return dimension === 'CHANTIER' ? 'chantierIds' : dimension === 'EQUIPE' ? 'equipeIds' : dimension === 'BANQUE' ? 'banqueIds' : 'fonctionIds';
 }
 
 /** Identifiants retenus par dimension ; `undefined` = pas de restriction sur cette dimension. */
@@ -37,12 +40,14 @@ export interface Portee {
   chantierIds?: number[];
   equipeIds?: number[];
   fonctionIds?: number[];
+  banqueIds?: number[];
 }
 
 export interface Perimetre {
   chantierIds: number[];
   equipeIds: number[];
   fonctionIds: number[];
+  banqueIds: number[];
   periode: string | null;
 }
 
@@ -56,7 +61,7 @@ export function lirePerimetre(params: ParamMap): Perimetre {
       .map(Number)
       .filter((id) => Number.isInteger(id) && (cle === 'equipeIds' || cle === 'chantierIds' ? id >= 0 : id > 0));
   const periode = params.get('periode') ?? '';
-  return { chantierIds: ids('chantierIds'), equipeIds: ids('equipeIds'), fonctionIds: ids('fonctionIds'), periode: FORMAT_PERIODE.test(periode) ? periode : null };
+  return { chantierIds: ids('chantierIds'), equipeIds: ids('equipeIds'), fonctionIds: ids('fonctionIds'), banqueIds: ids('banqueIds'), periode: FORMAT_PERIODE.test(periode) ? periode : null };
 }
 
 /** Les identifiants d'une dimension dans le périmètre. */
@@ -73,18 +78,18 @@ export function etapeChoisie(perimetre: Perimetre, dimension: Dimension): number
 /** Les mêmes identifiants sous forme de paramètres d'URL (`null` retire un paramètre vide). */
 export function versParametresPerimetre(perimetre: Perimetre): Params {
   const liste = (ids: number[]): string | null => (ids.length > 0 ? ids.join(',') : null);
-  return { chantierIds: liste(perimetre.chantierIds), equipeIds: liste(perimetre.equipeIds), fonctionIds: liste(perimetre.fonctionIds), periode: perimetre.periode };
+  return { chantierIds: liste(perimetre.chantierIds), equipeIds: liste(perimetre.equipeIds), fonctionIds: liste(perimetre.fonctionIds), banqueIds: liste(perimetre.banqueIds), periode: perimetre.periode };
 }
 
 /** La portée d'API d'un périmètre : une dimension sans identifiant n'est pas restreinte. */
 export function porteeDe(perimetre: Perimetre): Portee {
   const ids = (valeurs: number[]): number[] | undefined => (valeurs.length > 0 ? valeurs : undefined);
-  return { chantierIds: ids(perimetre.chantierIds), equipeIds: ids(perimetre.equipeIds), fonctionIds: ids(perimetre.fonctionIds) };
+  return { chantierIds: ids(perimetre.chantierIds), equipeIds: ids(perimetre.equipeIds), fonctionIds: ids(perimetre.fonctionIds), banqueIds: ids(perimetre.banqueIds) };
 }
 
 /** Une restriction vide (liste de longueur zéro) ne doit jamais partir à l'API : elle y serait lue comme « aucun filtre ». */
 export function porteeVide(portee: Portee): boolean {
-  return [portee.chantierIds, portee.equipeIds, portee.fonctionIds].some((ids) => ids !== undefined && ids.length === 0);
+  return [portee.chantierIds, portee.equipeIds, portee.fonctionIds, portee.banqueIds].some((ids) => ids !== undefined && ids.length === 0);
 }
 
 /**
@@ -100,7 +105,7 @@ export function niveauAffiche(perimetre: Perimetre, ordre: readonly Dimension[],
 
 /** Les critères Employés réduits au périmètre (module sans filtre propre). */
 export function critereEmployesDe(portee: Portee): EmployeeSearchCriteria {
-  return { chantierIds: portee.chantierIds, equipeIds: portee.equipeIds, fonctionIds: portee.fonctionIds };
+  return { chantierIds: portee.chantierIds, equipeIds: portee.equipeIds, fonctionIds: portee.fonctionIds, banqueIds: portee.banqueIds };
 }
 
 /** Les critères Paie réduits au périmètre et au mois (module sans filtre propre) ; sans mois, tous les mois. */

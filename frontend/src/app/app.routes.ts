@@ -87,6 +87,12 @@ export const routes: Routes = [
     loadChildren: () => import('./portail/function/function.routes').then((m) => m.FUNCTION_ROUTES)
   },
   {
+    path: 'banks',
+    title: 'Banques',
+    canActivate: [authGuard],
+    loadChildren: () => import('./portail/banque/banque.routes').then((m) => m.BANQUE_ROUTES)
+  },
+  {
     path: 'equipes',
     title: 'Équipes',
     canActivate: [authGuard],

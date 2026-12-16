@@ -27,6 +27,9 @@
         @case ('equipe') {
           {{ employee.equipe?.libelle ?? '-' }}
         }
+        @case ('banque') {
+          {{ employee.banque?.sigle ?? '-' }}
+        }
         @case ('salaire') {
           @if (employee.salaire !== null) {
             {{ employee.salaire | number: '1.0-0' }} <span class="text-muted text-xs">{{ employee.typeSalaire === 'JOURNALIER' ? '/ jour' : '/ mois' }}</span>

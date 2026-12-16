@@ -12,10 +12,10 @@ import { WizardStateComponent } from '../../../shared/ui/wizard-state/wizard-sta
 import { telechargerFichier } from '../../../shared/utils/telecharger-fichier';
 import { EmployeeDroits } from '../models/employee-droits';
 import { libellePeriode } from '../../paie/paie-format';
-import { CnssImportResult, EmployeeImportAnalyse, EmployeeImportResult, EmployeeStatutLigne, EmployeeStatutsAnalyse, EmployeeStatutsImportResult } from '../models/employee.model';
+import { CnssImportResult, DomiciliationImportResult, EmployeeImportAnalyse, EmployeeImportResult, EmployeeStatutLigne, EmployeeStatutsAnalyse, EmployeeStatutsImportResult } from '../models/employee.model';
 import { EmployeeService } from '../services/employee.service';
 
-export type TypeImport = 'employes' | 'cnss' | 'statuts';
+export type TypeImport = 'employes' | 'cnss' | 'statuts' | 'domiciliations';
 type Etape = 'type' | 'modele' | 'fichier' | 'verification';
 
 const LIBELLES: Record<Etape, string> = { type: 'Type', modele: 'Modèle', fichier: 'Fichier', verification: 'Vérification' };
@@ -29,6 +29,11 @@ const TYPES: Record<TypeImport, { libelle: string; detail: string; modele: strin
     libelle: 'Déclarations CNSS',
     detail: 'Matricule et date de déclaration CNSS de chaque employé, retrouvé par son CIN.',
     modele: 'Modele_Import_CNSS.xlsx'
+  },
+  domiciliations: {
+    libelle: 'Domiciliations (banque et RIB)',
+    detail: 'Banque et RIB du salaire de chaque employé, retrouvé par son CIN ; un CIN inconnu est listé et ignoré.',
+    modele: 'Modele_Import_Domiciliations.xlsx'
   },
   statuts: {
     libelle: 'Statuts de sortie',
@@ -70,6 +75,7 @@ export class EmployeeImportWizardComponent {
   protected readonly typesPermis = computed<TypeImport[]>(() => [
     ...(this.droits.peutImporter() ? (['employes'] as const) : []),
     ...(this.droits.peutImporterCnss() ? (['cnss'] as const) : []),
+    ...(this.droits.peutImporterBanque() ? (['domiciliations'] as const) : []),
     ...(this.droits.peutSortir() ? (['statuts'] as const) : [])
   ]);
   protected readonly etapes = computed<Etape[]>(() => {
@@ -89,6 +95,10 @@ export class EmployeeImportWizardComponent {
   protected readonly confirmerMineurs = signal(false);
   protected readonly resultat = signal<EmployeeImportResult | null>(null);
   protected readonly resultatCnss = signal<CnssImportResult | null>(null);
+  /** Import des domiciliations : l'analyse, la case « mettre à jour » et le résultat. */
+  protected readonly analyseDomiciliations = signal<DomiciliationImportResult | null>(null);
+  protected readonly mettreAJour = signal(false);
+  protected readonly resultatDomiciliations = signal<DomiciliationImportResult | null>(null);
   /** Import des statuts : l'analyse, la case de chaque employé (cochée d'office) et le résultat. */
   protected readonly analyseStatuts = signal<EmployeeStatutsAnalyse | null>(null);
   protected readonly coches = signal<Record<number, boolean>>({});
@@ -121,6 +131,10 @@ export class EmployeeImportWizardComponent {
     if (this.type() === 'statuts') {
       return this.confirmees().length;
     }
+    if (this.type() === 'domiciliations') {
+      const d = this.analyseDomiciliations();
+      return d ? d.aRenseigner + (this.mettreAJour() ? d.differents : 0) : 0;
+    }
     const a = this.analyse();
     return a ? a.nouveaux.length + a.retours.length + a.misesAJour.length : 0;
   });
@@ -139,6 +153,16 @@ export class EmployeeImportWizardComponent {
         return 'Tout est déjà à jour : ces statuts sont déjà enregistrés, il n’y a rien à confirmer.';
       }
       return 'Aucune sortie à enregistrer : voyez les lignes non traitées, corrigez le fichier et choisissez-le de nouveau.';
+    }
+    if (this.type() === 'domiciliations') {
+      const d = this.analyseDomiciliations();
+      if (d && d.differents > 0 && !this.mettreAJour()) {
+        return 'Seules des domiciliations différentes sont proposées : cochez « mettre à jour » pour les remplacer.';
+      }
+      if (d && d.inchanges > 0 && d.ignores === 0) {
+        return 'Tout est déjà à jour : ces domiciliations sont déjà enregistrées.';
+      }
+      return 'Rien à enregistrer : voyez les lignes ignorées, corrigez le fichier (ou créez la banque) et choisissez-le de nouveau.';
     }
     const a = this.analyse();
     if (a && a.inchanges > 0 && a.lignesIgnorees.length === 0) {
@@ -166,6 +190,9 @@ export class EmployeeImportWizardComponent {
     this.confirmerMineurs.set(false);
     this.resultat.set(null);
     this.resultatCnss.set(null);
+    this.analyseDomiciliations.set(null);
+    this.mettreAJour.set(false);
+    this.resultatDomiciliations.set(null);
     this.analyseStatuts.set(null);
     this.coches.set({});
     this.resultatStatuts.set(null);
@@ -185,6 +212,7 @@ export class EmployeeImportWizardComponent {
       this.fichier.set(null);
       this.analyse.set(null);
       this.analyseStatuts.set(null);
+      this.analyseDomiciliations.set(null);
     }
   }
 
@@ -207,7 +235,7 @@ export class EmployeeImportWizardComponent {
   protected telechargerModele(): void {
     const type = this.type();
     const modele: Observable<Blob> =
-      type === 'cnss' ? this.service.telechargerModeleCnss() : type === 'statuts' ? this.service.telechargerModeleStatuts() : this.service.telechargerModele();
+      type === 'cnss' ? this.service.telechargerModeleCnss() : type === 'domiciliations' ? this.service.telechargerModeleDomiciliations() : type === 'statuts' ? this.service.telechargerModeleStatuts() : this.service.telechargerModele();
     this.occupe.set(true);
     modele.pipe(finalize(() => this.occupe.set(false))).subscribe((blob) => telechargerFichier(blob, TYPES[type].modele));
   }
@@ -225,7 +253,26 @@ export class EmployeeImportWizardComponent {
       this.verifier(fichier);
     } else if (this.type() === 'statuts') {
       this.verifierStatuts(fichier);
+    } else if (this.type() === 'domiciliations') {
+      this.verifierDomiciliations(fichier);
     }
+  }
+
+  /** Lit le fichier des domiciliations sans rien écrire. */
+  private verifierDomiciliations(fichier: File): void {
+    this.occupe.set(true);
+    this.analyseDomiciliations.set(null);
+    this.service
+      .analyserDomiciliations(fichier, false)
+      .pipe(finalize(() => this.occupe.set(false)))
+      .subscribe({
+        next: (analyse) => {
+          this.analyseDomiciliations.set(analyse);
+          this.etape.set('verification');
+        },
+        error: (err: { error?: { message?: string; detail?: string } }) =>
+          this.erreur.set(err.error?.message ?? err.error?.detail ?? 'Le fichier n’a pas pu être lu.')
+      });
   }
 
   /** Lit le fichier des statuts sans rien écrire ; chaque sortie proposée est cochée d'office, à décocher au besoin. */
@@ -296,6 +343,8 @@ export class EmployeeImportWizardComponent {
     if (this.type() === 'statuts' && statuts) {
       const lignes = this.confirmees().map((l) => ({ employeId: l.employeId, motif: l.motif }));
       this.service.importerStatuts(statuts.periode, lignes).subscribe({ next: (r) => (this.resultatStatuts.set(r), fin()), error: echec });
+    } else if (this.type() === 'domiciliations') {
+      this.service.importerDomiciliations(fichier, this.mettreAJour()).subscribe({ next: (r) => (this.resultatDomiciliations.set(r), fin()), error: echec });
     } else if (this.type() === 'cnss') {
       this.service.importerCnss(fichier).subscribe({ next: (r) => (this.resultatCnss.set(r), fin()), error: echec });
     } else {

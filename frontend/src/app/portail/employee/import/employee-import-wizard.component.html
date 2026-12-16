@@ -35,6 +35,8 @@
                 <p class="app-wizard__legende">Une personne déjà connue par son CIN est mise à jour, ou réembauchée si elle est sortie. Une fonction ou un chantier absent est proposé à la création ; un chantier clôturé est réactivé.</p>
               } @else if (type() === 'statuts') {
                 <p class="app-wizard__legende">Seules deux colonnes sont lues : le CIN et le statut, « STC » ou « Abandon » (« sortie » est accepté comme Abandon). Votre fichier habituel convient s’il les contient. Toutes les sorties se posent au dernier mois de paie importé.</p>
+              } @else if (type() === 'domiciliations') {
+                <p class="app-wizard__legende">Trois colonnes sont lues : CIN, Banque (nom complet ou sigle d’une banque de l’écran Banques) et Compte N° (le RIB, 24 chiffres). Votre fichier habituel convient s’il les contient. Un CIN absent de la base est listé et ignoré, jamais créé.</p>
               } @else {
                 <p class="app-wizard__legende">Chaque ligne donne le CIN, le matricule CNSS et la date de déclaration. Un CIN inconnu est signalé sans bloquer les autres lignes.</p>
               }
@@ -54,6 +56,34 @@
           }
 
           @case ('verification') {
+            @if (analyseDomiciliations(); as d) {
+              <section class="app-wizard__panneau">
+                <dl class="app-wizard__bilan">
+                  <div><dt>Lignes lues</dt><dd>{{ d.totalLignes }}</dd></div>
+                  <div><dt>À renseigner</dt><dd>{{ d.aRenseigner }}</dd></div>
+                  <div><dt>Déjà à jour</dt><dd>{{ d.inchanges }}</dd></div>
+                  <div><dt>Différentes</dt><dd>{{ d.differents }}</dd></div>
+                  <div><dt>Ignorées</dt><dd>{{ d.ignores }}</dd></div>
+                </dl>
+                @if (d.lignesDifferentes.length) {
+                  <h3 class="app-wizard__etiquette">Domiciliations différentes de la fiche</h3>
+                  <ul class="app-wizard__liste">
+                    @for (l of d.lignesDifferentes; track l.numeroLigne) {
+                      <li><strong>{{ l.nomPrenom }}</strong> <small>CIN {{ l.cin }} · {{ l.banqueActuelle }} {{ l.ribActuelMasque }} → {{ l.banqueFichier }} {{ l.ribFichierMasque }}</small></li>
+                    }
+                  </ul>
+                  <label class="app-wizard__option">
+                    <input type="checkbox" [checked]="mettreAJour()" (change)="mettreAJour.set(coche($event))" />
+                    <span>Mettre à jour ces {{ d.differents }} domiciliation(s) <small>Sans cette case, elles restent inchangées.</small></span>
+                  </label>
+                }
+                @if (d.lignesIgnorees.length) {
+                  <h3 class="app-wizard__etiquette">Lignes ignorées</h3>
+                  <p class="app-wizard__legende">Elles ne bloquent pas l’import. Un CIN inconnu n’est pas créé ; une banque inconnue se crée dans l’écran Banques, puis le même fichier se réimporte sans risque.</p>
+                  <stp-table label="Lignes ignorées à l’import" [value]="d.lignesIgnorees" [columns]="colonnesIgnorees" [paginated]="false" [reorderable]="false" [rowActionsVisible]="false" />
+                }
+              </section>
+            }
             @if (analyseStatuts(); as a) {
               <section class="app-wizard__panneau">
                 <p class="app-wizard__consigne">Sorties au mois de <strong>{{ moisDesSorties() }}</strong>, le dernier mois de paie importé.</p>
@@ -194,6 +224,20 @@
           </stp-wizard-state>
           @if (r.lignesIgnorees.length) {
             <stp-table label="Sorties ignorées" [value]="r.lignesIgnorees" [columns]="colonnesIgnorees" [paginated]="false" [reorderable]="false" [rowActionsVisible]="false" />
+          }
+        }
+        @if (resultatDomiciliations(); as r) {
+          <stp-wizard-state etat="termine" titre="Domiciliations importées" class="app-wizard__panneau">
+            <p class="m-0">{{ r.aRenseigner }} renseignée(s) · {{ r.misAJour }} mise(s) à jour · {{ r.inchanges }} déjà à jour@if (r.differents && !r.misAJour) { · {{ r.differents }} différente(s) laissée(s) inchangée(s)}</p>
+            @if (r.ignores) {
+              <p class="m-0">{{ r.ignores }} ligne(s) ignorée(s) : corrigez le fichier ou créez la banque, puis réimportez-le.</p>
+            }
+            <div class="app-wizard__boutons-fin">
+              <button stp-button type="button" (click)="setVisible(false)">Fermer</button>
+            </div>
+          </stp-wizard-state>
+          @if (r.lignesIgnorees.length) {
+            <stp-table label="Lignes de domiciliations ignorées" [value]="r.lignesIgnorees" [columns]="colonnesIgnorees" [paginated]="false" [reorderable]="false" [rowActionsVisible]="false" />
           }
         }
         @if (resultatCnss(); as r) {

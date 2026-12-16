@@ -83,6 +83,18 @@
             <dd>{{ age() }} ans <small>né le {{ employee.dateNaissance | date: 'dd/MM/yyyy' }}</small></dd>
           </div>
         }
+        @if (voitBanque()) {
+        <div>
+          <dt>Domiciliation du salaire</dt>
+          <dd>
+            @if (employee.banque && employee.rib) {
+              {{ employee.banque.nom }} <small>RIB {{ ribLisible(employee.rib) }}</small>
+            } @else {
+              Non renseignée
+            }
+          </dd>
+        </div>
+        }
         @if (voitCnss()) {
         <div>
           <dt>Déclaration CNSS</dt>

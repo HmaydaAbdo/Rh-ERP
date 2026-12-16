@@ -447,7 +447,7 @@ contenant tout le résultat filtré, selon les droits actifs.
 
 ### Le périmètre est dans l'URL
 
-`chantierIds`, `equipeIds` (`0` = sans équipe), `fonctionIds` et `periode` (`AAAA-MM`). L'ordre des dimensions Cartes est
+`chantierIds`, `equipeIds` (`0` = sans équipe), `fonctionIds`, `banqueIds` (module Banque seulement) et `periode` (`AAAA-MM`). L'ordre des dimensions Cartes est
 déclaré dans le module, et non dans l'URL : les anciens paramètres `par` sont ignorés. Les filtres propres au module s'y
 ajoutent et ne les remplacent jamais ; une valeur invalide est ignorée. La barre de filtres d'un module écrit ses paramètres
 **en fusion** avec l'URL (`queryParamsHandling: 'merge'`), pour ne pas perdre les étapes ni le mois. Changer de vue conserve

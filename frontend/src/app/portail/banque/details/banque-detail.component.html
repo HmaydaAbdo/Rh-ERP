@@ -1,0 +1,37 @@
+@if (banque(); as banque) {
+  <div class="banque-detail app-page app-page--narrow">
+    <a routerLink="/banks" class="app-back"><stp-icon name="arrow-left" /> Banques</a>
+    <div class="app-page__header">
+      <h1>{{ banque.sigle }}</h1>
+      <div class="app-page__actions">
+        @if (canWrite()) {
+          <a stp-button [routerLink]="['/banks', banque.id, 'edit']">Modifier</a>
+        }
+      </div>
+    </div>
+
+    <dl class="app-detail">
+      <div>
+        <dt>Nom complet</dt>
+        <dd>{{ banque.nom }}</dd>
+      </div>
+      <div>
+        <dt>Sigle</dt>
+        <dd>{{ banque.sigle }}</dd>
+      </div>
+      <div>
+        <dt>Directeur de la banque</dt>
+        <dd>{{ libelleGenre(banque) }}</dd>
+      </div>
+      <div>
+        <dt>Employés domiciliés</dt>
+        <dd>
+          {{ banque.effectif }}
+          @if (canVoirEmployes() && banque.effectif > 0) {
+            <a [routerLink]="['/employees']" [queryParams]="{ banqueIds: banque.id }">Voir les employés</a>
+          }
+        </dd>
+      </div>
+    </dl>
+  </div>
+}

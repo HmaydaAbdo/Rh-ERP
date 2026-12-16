@@ -43,6 +43,7 @@ export class EmployeeListComponent {
     { field: 'fonction', header: 'Fonction', sortField: 'fonction.abreviation' },
     { field: 'chantier', header: 'Chantier', sortField: 'chantier.code' },
     { field: 'equipe', header: 'Équipe', sortField: 'equipe.libelle' },
+    ...(this.droits.voitBanque() ? [{ field: 'banque', header: 'Banque', sortField: 'banque.sigle' }] : []),
     ...(this.droits.voitRemuneration() ? [{ field: 'salaire', header: 'Salaire', align: 'text-end' }] : []),
     { field: 'dateEmbauche', header: "Date d'embauche" },
     { field: 'statut', header: 'Statut' }

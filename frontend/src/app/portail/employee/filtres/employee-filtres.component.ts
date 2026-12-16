@@ -4,6 +4,7 @@ import { debounce, form, FormField, FormRoot } from '@angular/forms/signals';
 import { LazySelectComponent } from '../../../shared/ui/lazy-select/lazy-select.component';
 import { ChantierReferenceService } from '../../../shared/reference-data/chantier-reference.service';
 import { EquipeReferenceService } from '../../../shared/reference-data/equipe-reference.service';
+import { BanqueReferenceService } from '../../../shared/reference-data/banque-reference.service';
 import { FunctionReferenceService } from '../../../shared/reference-data/function-reference.service';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
 import { SelectComponent } from '../../../shared/ui/select/select.component';
@@ -77,6 +78,25 @@ const DEBOUNCE_RECHERCHE_MS = 300;
         </label>
       }
 
+      @if (voitBanque()) {
+        <app-lazy-select
+          [formField]="formulaire.banqueIds"
+          [multiple]="true"
+          [bulkFilterActions]="true"
+          [source]="banqueReferenceService"
+          optionLabel="sigle"
+          ariaLabel="Banque"
+          placeholder="Banque"
+        ></app-lazy-select>
+      }
+
+      @if (avecStatut() && voitBanque()) {
+        <label class="app-check">
+          <input type="checkbox" class="stp-checkbox" [formField]="formulaire.ribManquant" />
+          <span>RIB manquant</span>
+        </label>
+      }
+
       <button stp-button variant="text" icon="x" class="app-toolbar__clear" type="button" (click)="reinitialiser()">Réinitialiser</button>
     </form>
   `,
@@ -86,6 +106,7 @@ export class EmployeeFiltresComponent {
   protected readonly functionReferenceService = inject(FunctionReferenceService);
   protected readonly chantierReferenceService = inject(ChantierReferenceService);
   protected readonly equipeReferenceService = inject(EquipeReferenceService);
+  protected readonly banqueReferenceService = inject(BanqueReferenceService);
 
   /** Les filtres affichés : ils viennent de la page (l'URL), le composant les émet à chaque changement (`valueChange`). */
   readonly value = input<EmployeeFiltres>(AUCUN_FILTRE);
@@ -98,6 +119,7 @@ export class EmployeeFiltresComponent {
   /** Le filtre « Salaire à compléter » n'est proposé qu'à qui voit la rémunération (gestionnaire de paie, admin). */
   protected readonly voitRemuneration = inject(EmployeeDroits).voitRemuneration;
   protected readonly voitCnss = inject(EmployeeDroits).voitCnss;
+  protected readonly voitBanque = inject(EmployeeDroits).voitBanque;
 
   /** Les filtres courants : ceux de la page, tant que l'utilisateur n'en a pas changé un. */
   private readonly courant = linkedSignal<EmployeeFiltres>(() => this.value());
