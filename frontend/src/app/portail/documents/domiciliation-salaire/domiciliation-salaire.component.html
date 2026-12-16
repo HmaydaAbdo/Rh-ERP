@@ -1,0 +1,44 @@
+<div class="app-page app-page--narrow">
+  <div class="app-page__header"><h1>Documents administratifs</h1></div>
+  <nav class="app-muted" aria-label="Documents"><a routerLink="/documents">Attestation de travail</a> · <strong>Domiciliation de salaire</strong></nav>
+
+  <form [formRoot]="form" class="app-form__grid">
+    <div class="app-form__section">
+      <h2>Domiciliation irrévocable du salaire</h2>
+      <p class="app-muted">Lettre adressée au directeur de la banque de l’employé, pour un employé en poste avec sa banque et son RIB.</p>
+    </div>
+
+    <div class="field app-form__wide">
+      <label for="domiciliation-employe">Employé <span class="field__req" aria-hidden="true">*</span></label>
+      <app-lazy-select ariaLabel="Employé" inputId="domiciliation-employe" [formField]="form.employeeId" [source]="employes" optionLabel="displayLabel" placeholder="Rechercher par nom ou CIN" />
+      <stp-field-error [field]="form.employeeId" />
+    </div>
+
+    @if (fiche.isLoading()) {
+      <stp-message class="app-form__wide" text="Chargement de la fiche…" />
+    } @else if (fiche.error()) {
+      <stp-message class="app-form__wide" severity="error" text="La fiche de l’employé n’a pas pu être chargée." />
+    } @else if (fiche.value(); as employe) {
+      <dl class="app-facts app-form__wide" aria-label="Informations imprimées sur la lettre">
+        <div><dt>Nom et prénom</dt><dd>{{ employe.nomPrenom }}</dd></div>
+        <div><dt>CIN</dt><dd>{{ employe.cin }}</dd></div>
+        <div><dt>Banque</dt><dd>{{ employe.banque?.nom ?? 'Non renseignée' }}</dd></div>
+        <div><dt>RIB</dt><dd>{{ employe.rib ? ribLisible(employe.rib) : 'Non renseigné' }}</dd></div>
+        <div><dt>Statut</dt><dd>{{ employe.statut === 'ACTIF' ? 'En poste' : 'Sorti' }}</dd></div>
+      </dl>
+      @if (raisons().length > 0) {
+        <stp-message class="app-form__wide" severity="warn" [text]="'Lettre impossible : ' + raisons().join(' ; ') + '. Complétez la fiche depuis l’écran Employés.'" />
+      }
+    }
+
+    <div class="field">
+      <label for="domiciliation-civilite">Civilité <span class="field__req" aria-hidden="true">*</span></label>
+      <stp-select ariaLabel="Civilité" inputId="domiciliation-civilite" [formField]="form.civilite" [options]="civiliteOptions" placeholder="Choisir" />
+      <stp-field-error [field]="form.civilite" />
+    </div>
+
+    <div class="app-form__actions app-form__wide">
+      <button stp-button icon="download" type="submit" [loading]="generation()" [disabled]="raisons().length > 0 || fiche.isLoading()">Télécharger en Word</button>
+    </div>
+  </form>
+</div>

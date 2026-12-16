@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { DatePipe } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form, FormField, FormRoot, required } from '@angular/forms/signals';
+import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import { focaliserPremiereErreur } from '../../../shared/forms/focus-first-error';
@@ -40,7 +41,7 @@ export function raisonsAttestationImpossible(employe: Employee): string[] {
  */
 @Component({
   selector: 'app-attestation-travail',
-  imports: [DatePipe, FormField, FormRoot, ButtonComponent, FieldErrorComponent, LazySelectComponent, MessageComponent, SelectComponent, EmployeeCnssRedeclarationComponent],
+  imports: [DatePipe, FormField, FormRoot, RouterLink, ButtonComponent, FieldErrorComponent, LazySelectComponent, MessageComponent, SelectComponent, EmployeeCnssRedeclarationComponent],
   templateUrl: './attestation-travail.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })

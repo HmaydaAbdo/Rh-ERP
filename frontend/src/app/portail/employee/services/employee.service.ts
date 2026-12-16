@@ -153,6 +153,11 @@ export class EmployeeService {
     return this.http.post(`${this.baseUrl}/${id}/attestation-travail`, { civilite }, { responseType: 'blob' });
   }
 
+  /** La lettre de domiciliation irrévocable du salaire en Word ; la civilité choisie reste sur la fiche. */
+  domiciliationSalaire(id: number, civilite: Civilite): Observable<Blob> {
+    return this.http.post(`${this.baseUrl}/${id}/domiciliation-salaire`, { civilite }, { responseType: 'blob' });
+  }
+
   telechargerModele(): Observable<Blob> {
     return this.http.get(`${this.baseUrl}/import/modele`, { responseType: 'blob' });
   }

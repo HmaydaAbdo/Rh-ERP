@@ -40,6 +40,9 @@ export interface Employee {
   /** À déclarer à la CNSS : jamais déclaré, ou revenu et à redéclarer (badge de la fiche). */
   cnssADeclarer?: boolean;
   civilite: Civilite | null;
+  /** Domiciliation du salaire : banque et RIB vont ensemble ; absents (undefined) pour qui n'a pas le droit de les lire. */
+  banque?: { id: number; nom: string; sigle: string } | null;
+  rib?: string | null;
 }
 
 /** Sans le droit de modifier la rémunération, salaire et type restent absents : la fiche naît « Salaire à compléter ».
