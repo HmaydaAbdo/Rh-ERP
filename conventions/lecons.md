@@ -308,3 +308,11 @@ offerts au modèle avant d'accuser le modèle.
 ## 2026-12-16 : `npm audit fix` réécrit le lockfile au-delà du correctif
 
 Un avis moderate sur `semver` (transitif de `@copilotkit/angular`) a fait échouer l'étape « Audit dependencies and licences » de la CI. `npm audit fix` et `npm update --package-lock-only` supprimaient en plus 317 lignes du lockfile (binaires optionnels de `vite`). Une édition à la main de l'entrée `node_modules/semver` a cassé `npm ci` en CI (« Missing: semver@7.8.5 », des paquets Angular l'exigent exact). Correctif retenu : un `overrides` ciblé sur `@copilotkit/web-inspector` dans `package.json`, lockfile régénéré par `npm install --package-lock-only`, puis vérifié par `npm ci` et `npm audit --omit=dev` avant le push.
+
+## 2026-12-17 : une migration publiée puis supprimée arrête la production
+
+`0027_salaire_nul_a_completer` a été retirée du code avec la mention « jamais appliquée en production », non vérifiée : elle
+l'était. Au déploiement suivant, Alembic ne trouvait plus la révision de la base et l'API redémarrait en boucle. **Règle** :
+un fichier de migration poussé sur `main` ne se supprime jamais (l'image `latest` a pu être déployée). Pour abandonner son
+effet, le vider, et corriger les bases qui l'ont exécuté par une nouvelle révision (fusion Alembic si une autre révision a
+pris sa suite).

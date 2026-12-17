@@ -22,6 +22,7 @@ RACINE = Path(__file__).resolve().parent.parent
 SCRIPTS_V44 = list((RACINE / "src" / "staport" / "migrations" / "base_v44").glob("V*.sql"))
 
 COMPTE_APP = "staport_app"
+TETE = "0028_fusion_salaire_zero_accepte"
 MOT_DE_PASSE_APP = "mdp-app-essai"
 
 
@@ -56,7 +57,7 @@ def test_la_base_construit_le_schema_et_les_donnees_de_reference(creer_base: Cal
     moteur = create_engine(url)
     with moteur.connect() as c:
         version = c.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert version == "0027_banques_et_rib"
+        assert version == TETE
         retiree = text("SELECT count(*) FROM pg_constraint WHERE conname = 'ck_heures_supp_forfait_stc'")
         assert c.execute(retiree).scalar_one() == 0
         tables = set(c.execute(text("SELECT tablename FROM pg_tables WHERE schemaname='public'")).scalars())
@@ -118,7 +119,7 @@ def test_deploiement_sur_base_neuve_et_relance_sont_idempotents(
     migrer()
     moteur = create_engine(url)
     with moteur.connect() as connexion:
-        assert connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0027_banques_et_rib"
+        assert connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == TETE
         assert connexion.execute(text("SELECT count(*) FROM role")).scalar_one() > 0
         assert connexion.execute(
             text("SELECT has_table_privilege('staport_env_test', 'audit_journal', 'INSERT')")
@@ -199,10 +200,39 @@ def test_une_base_de_production_restauree_monte_a_la_derniere_revision_et_perd_l
     migrer()
     moteur = create_engine(url)
     with moteur.connect() as connexion:
-        assert connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0027_banques_et_rib"
+        assert connexion.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == TETE
         assert connexion.execute(text("SELECT to_regclass('public.flyway_schema_history')")).scalar_one() is None
         # Les rôles existants sont conservés ; seul CHARGE_RH (révision 0010) s'ajoute.
         assert connexion.execute(text("SELECT count(*) FROM role")).scalar_one() == roles_avant + 1
+    moteur.dispose()
+
+
+@pytest.mark.parametrize("revision_en_base", ["0027_salaire_nul_a_completer", "0027_banques_et_rib"])
+def test_une_base_arretee_sur_une_des_deux_revisions_0027_monte_et_accepte_un_salaire_de_zero(
+    creer_base: Callable[[str], str], monkeypatch: pytest.MonkeyPatch, revision_en_base: str
+) -> None:
+    """Production du 2026-12-17 : la révision retirée était en base et le déploiement ne la trouvait plus."""
+    url = creer_base(f"reprise_{revision_en_base}")
+    command.upgrade(_config(url), "0026_fonction_abreviation")
+    moteur = create_engine(url)
+    if revision_en_base == "0027_banques_et_rib":
+        command.upgrade(_config(url), revision_en_base)
+    else:
+        # Ce que la version d'origine avait laissé en base : la contrainte resserrée et son identifiant.
+        with moteur.begin() as c:
+            c.execute(text("ALTER TABLE employe DROP CONSTRAINT ck_employe_salaire"))
+            c.execute(text("ALTER TABLE employe ADD CONSTRAINT ck_employe_salaire CHECK (salaire > 0)"))
+        command.stamp(_config(url), revision_en_base)
+    _variables_migration(url, monkeypatch)
+
+    migrer()
+
+    with moteur.begin() as c:
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalars().all() == [TETE]
+        assert c.execute(text("SELECT count(*) FROM banque")).scalar_one() == 10
+        c.execute(text("INSERT INTO fonction (abreviation) VALUES ('CHEF EQ')"))
+        _employe_minimal(c, "ZERO1")
+        c.execute(text("UPDATE employe SET salaire = 0, type_salaire = 'MENSUEL' WHERE cin = 'ZERO1'"))
     moteur.dispose()
 
 

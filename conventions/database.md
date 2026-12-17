@@ -77,6 +77,8 @@ backfill sûr et sa stratégie de déploiement.
   une révision déjà appliquée : la modifier fait diverger les bases. Toute correction se fait par
   une nouvelle révision. Les scripts de `base_v44` ne se modifient plus : une évolution est une nouvelle révision.
 - Un identifiant de révision n'est jamais réutilisé.
+- Un fichier de migration poussé sur la branche principale **ne se supprime jamais** : des bases peuvent porter son
+  identifiant. Pour abandonner son effet, le vider et corriger par une nouvelle révision.
 - Une migration ne doit faire qu'une chose cohérente (une table, une évolution logique) — pas de
   fichier fourre-tout accumulant plusieurs changements sans rapport.
 
