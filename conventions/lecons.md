@@ -316,3 +316,9 @@ l'était. Au déploiement suivant, Alembic ne trouvait plus la révision de la b
 un fichier de migration poussé sur `main` ne se supprime jamais (l'image `latest` a pu être déployée). Pour abandonner son
 effet, le vider, et corriger les bases qui l'ont exécuté par une nouvelle révision (fusion Alembic si une autre révision a
 pris sa suite).
+
+## 2026-12-17 : un nouveau préfixe d'API absent du proxy laisse l'écran vide en production
+
+`/banks` n'a été ajouté ni à `frontend/nginx.conf` ni à `frontend/proxy.conf.js` : l'écran Banques et le filtre restaient vides,
+alors que l'import des domiciliations (sous `/employees`) réussissait. Les tests simulent l'API et ne passent pas par le proxy.
+**Règle** : tout nouveau préfixe `APIRouter` se déclare dans les deux fichiers ; `api/tests/test_proxy_frontend.py` le vérifie.
