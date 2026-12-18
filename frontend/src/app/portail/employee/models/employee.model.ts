@@ -1,6 +1,7 @@
 import { FunctionReference } from '../../../shared/reference-data/function-reference.model';
 import { ChantierReference } from '../../../shared/reference-data/chantier-reference.model';
 import { EquipeReference } from '../../../shared/reference-data/equipe-reference.model';
+import { GenreDirecteur } from '../../banque/models/banque.model';
 
 export type EmployeeStatut = 'ACTIF' | 'INACTIF';
 
@@ -41,7 +42,7 @@ export interface Employee {
   cnssADeclarer?: boolean;
   civilite: Civilite | null;
   /** Domiciliation du salaire : banque et RIB vont ensemble ; absents (undefined) pour qui n'a pas le droit de les lire. */
-  banque?: { id: number; nom: string; sigle: string } | null;
+  banque?: { id: number; nom: string; sigle: string; genreDirecteur?: GenreDirecteur | null } | null;
   rib?: string | null;
 }
 

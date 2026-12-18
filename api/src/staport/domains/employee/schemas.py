@@ -4,6 +4,7 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BeforeValidator, Field, model_validator
 
+from staport.domains.banque.models import GenreDirecteur
 from staport.domains.common.cles import Cin
 from staport.domains.common.schemas import ModeleApi, Montant, Nombre, NonVide, Page, regle_metier
 from staport.domains.paie.periode import PeriodePaie
@@ -264,6 +265,8 @@ class BanqueResume(ModeleApi):
     id: int
     nom: str
     sigle: str
+    genre_directeur: GenreDirecteur | None = None
+    """Pré-remplit le destinataire de la lettre de domiciliation."""
 
 
 class ChantierResume(ModeleApi):
@@ -571,6 +574,9 @@ class AttestationTravailRequete(ModeleApi):
 
 class DomiciliationSalaireRequete(ModeleApi):
     civilite: Civilite
+    # Destinataire de la lettre (« Monsieur le Directeur » ou « Madame la Directrice ») : choisi à l'impression comme la
+    # civilité, il reste sur la banque ; absent, celui de la banque.
+    genre_directeur: GenreDirecteur | None = None
 
 
 class CnssImportReponse(ModeleApi):

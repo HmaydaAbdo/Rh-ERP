@@ -2,8 +2,9 @@
 
 Elle reprend le modèle de la Direction : papier à en-tête de la société (comme l'attestation de travail), date et lieu
 à droite, « A MONSIEUR LE DIRECTEUR D'Attijariwafa Bank », objet, trois paragraphes, « La Direction ». Le genre du
-directeur est celui de la banque (écran Banques) ; la civilité de l'employé se choisit à l'impression, comme pour
-l'attestation, et reste sur la fiche. Elle n'est délivrée qu'à un employé en poste, avec banque et RIB.
+directeur et la civilité de l'employé se choisissent à l'impression, pré-remplis par la banque et la fiche ; un choix
+nouveau reste sur la banque et sur la fiche (audités), pour la lettre suivante. Elle n'est délivrée qu'à un employé en
+poste, avec banque et RIB (décision du 2026-12-18 : le genre du directeur ne bloque plus, il se choisit sur place).
 """
 
 from dataclasses import dataclass
@@ -54,15 +55,15 @@ class Domiciliation:
     capital_social: int
 
 
-def manques(x: Employee, banque: Banque | None) -> list[str]:
-    """Ce qui empêche de domicilier : en poste, banque et RIB renseignés, genre du directeur choisi."""
+def manques(x: Employee, banque: Banque | None, genre: GenreDirecteur | None) -> list[str]:
+    """Ce qui empêche de domicilier : en poste, banque et RIB renseignés, destinataire choisi."""
     raisons: list[str] = []
     if x.statut != EmployeeStatut.ACTIF:
         raisons.append("l'employé n'est plus en poste")
     if banque is None or not x.rib:
         raisons.append("la banque et le RIB ne sont pas renseignés")
-    elif banque.genre_directeur is None:
-        raisons.append(f"le genre du directeur de {banque.nom} n'est pas renseigné (écran Banques)")
+    elif genre is None:
+        raisons.append(f"choisissez le destinataire : le directeur ou la directrice de {banque.nom}")
     return raisons
 
 
@@ -146,15 +147,25 @@ class ServiceDomiciliation:
         self._auditeur = auditeur
         self._parametres = parametres
 
-    async def generer(self, s: AsyncSession, i: int, civilite: Civilite, aujourd_hui: date) -> DocumentGenere:
-        """Le Word et son nom de fichier ; la civilité choisie est enregistrée sur la fiche si elle a changé."""
+    async def generer(
+        self,
+        s: AsyncSession,
+        i: int,
+        civilite: Civilite,
+        aujourd_hui: date,
+        genre_directeur: GenreDirecteur | None = None,
+    ) -> DocumentGenere:
+        """Le Word et son nom de fichier ; la civilité et le destinataire choisis restent sur la fiche et sur la banque
+        s'ils ont changé."""
         async with s.begin():
             x = await repository.par_id(s, i)
             if x is None:
                 raise EmployeeIntrouvable(i)
             banque = await s.get(Banque, x.banque_id) if x.banque_id is not None else None
-            raisons = manques(x, banque)
-            if raisons or banque is None or x.rib is None or banque.genre_directeur is None:
+            actuel = GenreDirecteur(banque.genre_directeur) if banque and banque.genre_directeur else None
+            genre = genre_directeur or actuel
+            raisons = manques(x, banque, genre)
+            if raisons or banque is None or x.rib is None or genre is None:
                 raise DomiciliationImpossible(raisons)
             domiciliation = Domiciliation(
                 civilite=civilite,
@@ -162,11 +173,20 @@ class ServiceDomiciliation:
                 cin=x.cin,
                 rib=x.rib,
                 banque=banque.nom,
-                genre_directeur=GenreDirecteur(banque.genre_directeur),
+                genre_directeur=genre,
                 fait_le=aujourd_hui,
                 capital_social=await self._parametres.capital_social(s),
             )
             a_enregistrer = x.civilite != civilite
+            banque_id, genre_a_enregistrer = banque.id, genre != actuel
+        if genre_a_enregistrer:
+            action = self._auditeur.auditer(s, "BANQUE_MODIFICATION", TypeOperation.UPDATE, "Bank", banque_id)
+            async with s.begin(), action as cible:
+                fiche_banque = await s.get(Banque, banque_id)
+                if fiche_banque is not None:
+                    fiche_banque.genre_directeur = genre
+                    cible.perimetre["origine"] = "DOMICILIATION_SALAIRE"
+                    await s.flush()
         if a_enregistrer:
             action = self._auditeur.auditer(s, "EMPLOYE_MODIFICATION", TypeOperation.UPDATE, "Employee", i)
             async with s.begin(), action as cible:

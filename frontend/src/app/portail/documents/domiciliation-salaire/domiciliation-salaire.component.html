@@ -37,6 +37,17 @@
       <stp-field-error [field]="form.civilite" />
     </div>
 
+    <div class="field">
+      <label for="domiciliation-destinataire">Destinataire <span class="field__req" aria-hidden="true">*</span></label>
+      <stp-select ariaLabel="Destinataire" inputId="domiciliation-destinataire" [formField]="form.genreDirecteur" [options]="destinataireOptions" placeholder="Choisir" />
+      <stp-field-error [field]="form.genreDirecteur" />
+      @if (fiche.value()?.banque; as banque) {
+        @if (!banque.genreDirecteur) {
+          <small class="app-muted">Votre choix sera retenu pour {{ banque.nom }}.</small>
+        }
+      }
+    </div>
+
     <div class="app-form__actions app-form__wide">
       <button stp-button icon="download" type="submit" [loading]="generation()" [disabled]="raisons().length > 0 || fiche.isLoading()">Télécharger en Word</button>
     </div>

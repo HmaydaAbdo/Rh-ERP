@@ -21,7 +21,7 @@ sidebar_position: 1
 ### Guide agent
 
 - Une banque a un **nom complet** (imprimé dans la lettre), un **sigle** unique et le **genre du directeur** (Monsieur ou
-  Madame, facultatif : sans lui la lettre ne peut pas être adressée).
+  Madame, facultatif : il pré-remplit le destinataire de la lettre, qui se choisit sinon sur place à l'impression).
 - L'employé porte `banque_id` et `rib`, **toujours ensemble ou aucun** (contrainte `ck_employe_banque_avec_rib`). Le RIB
   compte 24 chiffres, sa clé (les deux derniers) suit la norme `97 - ((22 premiers chiffres x 100) mod 97)`, il est unique
   (`uk_employe_rib`) ; la base applique les mêmes règles que l'API.
@@ -44,12 +44,15 @@ sidebar_position: 1
   inconnue, un RIB faux ou en doublon **ignorent la ligne avec sa raison** sans bloquer le reste ; un employé déjà
   domicilié à l'identique est « inchangé » ; une domiciliation **différente est signalée** (RIB masqué) et ne change que si
   `mettreAJour` est demandé. L'import peut être rejoué à tout moment. Audit `EMPLOYE_IMPORT_DOMICILIATION`.
-- **Lettre Word.** `POST /employees/{id}/domiciliation-salaire` (permission `DOCUMENT_ADMIN_EDITER`, corps `{civilite}`),
-  sur le papier à en-tête de l'attestation de travail : « À Monsieur le Directeur d'… » ou « À Madame la Directrice … »
-  selon le genre saisi sur la banque, objet « Domiciliation irrévocable du salaire », trois paragraphes (instruction
-  irrévocable de virement, accord préalable de la banque pour tout changement, solde de tout compte en cas de départ).
-  Refusée (`400`) si l'employé n'est pas en poste, sans banque ou RIB, ou si la banque n'a pas de genre de directeur. La
-  civilité choisie reste sur la fiche.
+- **Lettre Word.** `POST /employees/{id}/domiciliation-salaire` (permission `DOCUMENT_ADMIN_EDITER`, corps
+  `{civilite, genreDirecteur}`), sur le papier à en-tête de l'attestation de travail : « À Monsieur le Directeur d'… » ou
+  « À Madame la Directrice … », objet « Domiciliation irrévocable du salaire », trois paragraphes (instruction irrévocable
+  de virement, accord préalable de la banque pour tout changement, solde de tout compte en cas de départ). Le
+  **destinataire se choisit à l'impression** (champ « Destinataire », pré-rempli par la banque) : un choix nouveau reste
+  sur la banque (audit `BANQUE_MODIFICATION`, origine `DOMICILIATION_SALAIRE`), comme la civilité reste sur la fiche
+  (décision du 2026-12-18 : en production, 9 banques sur 10 n'avaient pas de genre et la lettre était refusée pour 272
+  domiciliés). Refusée (`400`) si l'employé n'est pas en poste, sans banque ou RIB, ou sans destinataire ni sur la
+  banque ni dans la demande ; l'écran affiche la raison donnée par le serveur, une seule fois.
 
 ## Couche IA
 
@@ -83,7 +86,7 @@ banque et `ribMasque` aux seuls détenteurs de `EMPLOYEE_BANQUE_READ`. Aucun out
 |---|---|---|
 | `/banks` | Banques, vue Tabulaire (sigle, nom, directeur, employés domiciliés ; voir, modifier, supprimer) | `BANQUE_READ` |
 | `/banks/cartes` | Vue Cartes : fiches des banques, puis descente banque, chantier, équipe | `BANQUE_READ` |
-| `/banks/analytique` | Vue Analytique : effectif par banque et répartitions (fiches courantes seulement, aucun salaire) | `BANQUE_READ` |
+| `/banks/analytique` | Vue Analytique : effectif **domicilié** par banque et répartitions (fiches courantes seulement, sans les fiches sans banque, aucun salaire) | `BANQUE_READ` |
 | `/banks/new`, `/banks/:id/edit`, `/banks/:id` | Création, modification, fiche | `BANQUE_WRITE`, `BANQUE_READ` |
 | `/documents/domiciliation` | Lettre de domiciliation (grisée avec avertissement si l'employé est sorti, sans banque ou sans RIB) | `DOCUMENT_ADMIN_EDITER` |
 

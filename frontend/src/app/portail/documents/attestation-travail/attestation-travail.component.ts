@@ -111,7 +111,8 @@ export class AttestationTravailComponent {
           telechargerFichier(document, `Attestation_de_travail_${employe.cin}.docx`);
           this.notifications.add({ severity: 'success', summary: 'Attestation de travail prête', detail: employe.nomPrenom, life: 4000 });
         },
-        error: () => this.notifications.add({ severity: 'error', summary: 'L’attestation n’a pas pu être générée.' })
+        // L'intercepteur (`core/interceptors`) affiche déjà la raison donnée par le serveur : un seul message.
+        error: () => undefined
       });
   }
 }

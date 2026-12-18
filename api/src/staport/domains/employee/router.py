@@ -423,8 +423,10 @@ async def domiciliation_salaire(
     identifiant: int, corps: DomiciliationSalaireRequete, session: Session, contexte: Contexte
 ) -> Response:
     """Lettre de domiciliation irrévocable du salaire d'un employé en poste, avec banque et RIB, en Word ; la civilité
-    choisie reste sur la fiche."""
-    document = await contexte.domiciliations.generer(session, identifiant, corps.civilite, date.today())
+    choisie reste sur la fiche, le destinataire (directeur ou directrice) sur la banque."""
+    document = await contexte.domiciliations.generer(
+        session, identifiant, corps.civilite, date.today(), corps.genre_directeur
+    )
     return Response(
         document.contenu, media_type=TYPE_DOCX, headers={"Content-Disposition": f"attachment; filename={document.nom}"}
     )

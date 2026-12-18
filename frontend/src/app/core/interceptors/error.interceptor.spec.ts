@@ -33,6 +33,16 @@ describe('errorInterceptor', () => {
     expect(notifications.notifications()[0].detail).toContain('communication avec le serveur');
   });
 
+  it('lit le message du serveur quand la requête attendait un fichier (Word, Excel)', async () => {
+    http.post('employees/1/domiciliation-salaire', {}, { responseType: 'blob' }).subscribe({ error: () => undefined });
+
+    const corps = new Blob([JSON.stringify({ message: 'Domiciliation impossible : l’employé n’est plus en poste.' })], { type: 'application/json' });
+    controller.expectOne('employees/1/domiciliation-salaire').flush(corps, { status: 400, statusText: 'Bad Request' });
+    await vi.waitFor(() => expect(notifications.notifications().length).toBe(1));
+
+    expect(notifications.notifications()[0]).toMatchObject({ severity: 'error', detail: 'Domiciliation impossible : l’employé n’est plus en poste.' });
+  });
+
   it('ne dit rien quand la restauration de session échoue : un visiteur sans session n’a pas d’erreur à voir', () => {
     let erreur = false;
     http.post('auth/refresh', {}).subscribe({ error: () => (erreur = true) });

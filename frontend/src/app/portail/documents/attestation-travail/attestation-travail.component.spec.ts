@@ -150,7 +150,7 @@ describe('AttestationTravailComponent', () => {
     expect(composant.form.civilite().value()).toBe('MADAME');
   });
 
-  it('signale l’échec de la génération', async () => {
+  it('laisse l’intercepteur annoncer l’échec, sans second message', async () => {
     const { fixture, page } = await imprimer();
     service.attestationTravail.mockReturnValue(throwError(() => new Error('refus')));
     const telecharger = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
@@ -159,6 +159,7 @@ describe('AttestationTravailComponent', () => {
     await fixture.whenStable();
 
     expect(telecharger).not.toHaveBeenCalled();
-    expect(notifications.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', summary: 'L’attestation n’a pas pu être générée.' }));
+    expect(notifications.add).not.toHaveBeenCalledWith(expect.objectContaining({ severity: 'error' }));
+    expect((page.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(false);
   });
 });

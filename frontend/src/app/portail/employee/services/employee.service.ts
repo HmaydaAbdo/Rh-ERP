@@ -6,6 +6,7 @@ import { MouvementRequete } from '../../mouvement/mouvement-filtres';
 
 import { Page } from '../../../shared/models/page.model';
 import { PeriodeEmploi } from '../../cycle/cycle.model';
+import { GenreDirecteur } from '../../banque/models/banque.model';
 import {
   CnssImportResult,
   DomiciliationImportResult,
@@ -173,9 +174,9 @@ export class EmployeeService {
     return this.http.post(`${this.baseUrl}/${id}/attestation-travail`, { civilite }, { responseType: 'blob' });
   }
 
-  /** La lettre de domiciliation irrévocable du salaire en Word ; la civilité choisie reste sur la fiche. */
-  domiciliationSalaire(id: number, civilite: Civilite): Observable<Blob> {
-    return this.http.post(`${this.baseUrl}/${id}/domiciliation-salaire`, { civilite }, { responseType: 'blob' });
+  /** La lettre de domiciliation irrévocable du salaire en Word ; la civilité reste sur la fiche, le destinataire sur la banque. */
+  domiciliationSalaire(id: number, civilite: Civilite, genreDirecteur: GenreDirecteur): Observable<Blob> {
+    return this.http.post(`${this.baseUrl}/${id}/domiciliation-salaire`, { civilite, genreDirecteur }, { responseType: 'blob' });
   }
 
   telechargerModele(): Observable<Blob> {

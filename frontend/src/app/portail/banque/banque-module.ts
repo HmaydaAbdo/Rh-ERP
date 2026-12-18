@@ -23,7 +23,8 @@ export function moduleBanque(banqueService: BanqueService): ModulePerimetre {
     introAnalytique: 'Répartition des employés domiciliés par banque, puis par chantier et par équipe.',
     route: '/banks',
     permission: 'BANQUE_READ',
-    critereEmployes: (_params, portee) => critereEmployesDe(portee),
+    // Les employés domiciliés seulement : l'analyse des banques ne compte pas les fiches sans banque (2026-12-18).
+    critereEmployes: (_params, portee) => ({ ...critereEmployesDe(portee), ribManquant: false }),
     criterePaie: (_params, portee, periode) => criterePaieDe(portee, periode),
     catalogue: {
       filtreActif: (params) => filtreBanqueActif(lireFiltresBanque(params)),

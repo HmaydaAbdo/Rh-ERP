@@ -228,7 +228,7 @@
         }
         @if (resultatDomiciliations(); as r) {
           <stp-wizard-state etat="termine" titre="Domiciliations importées" class="app-wizard__panneau">
-            <p class="m-0">{{ r.aRenseigner }} renseignée(s) · {{ r.misAJour }} mise(s) à jour · {{ r.inchanges }} déjà à jour@if (r.differents && !r.misAJour) { · {{ r.differents }} différente(s) laissée(s) inchangée(s)}</p>
+            <p class="m-0">{{ r.aRenseigner }} renseignée(s)@if (r.misAJour > r.aRenseigner) { · {{ r.misAJour - r.aRenseigner }} remplacée(s)} · {{ r.inchanges }} déjà à jour@if (r.differents && !r.misAJour) { · {{ r.differents }} différente(s) laissée(s) inchangée(s)}</p>
             @if (r.ignores) {
               <p class="m-0">{{ r.ignores }} ligne(s) ignorée(s) : corrigez le fichier ou créez la banque, puis réimportez-le.</p>
             }

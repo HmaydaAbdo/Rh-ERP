@@ -69,6 +69,28 @@ describe('DomiciliationSalaireComponent', () => {
     expect((page.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('pré-remplit le destinataire par la banque et l’envoie avec la lettre', async () => {
+    const { fixture, page } = afficher({ ...DOMICILIE, banque: { ...DOMICILIE.banque!, genreDirecteur: 'MADAME' } });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    service.domiciliationSalaire.mockReturnValue(of(new Blob()));
+
+    expect(page.textContent).not.toContain('Votre choix sera retenu');
+    (page.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    expect(service.domiciliationSalaire).toHaveBeenCalledWith(9, 'MONSIEUR', 'MADAME');
+  });
+
+  it('propose de choisir le destinataire sur place quand la banque ne le connaît pas', async () => {
+    const { fixture, page } = afficher(DOMICILIE);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(page.textContent).toContain('Votre choix sera retenu pour Banque de test.');
+    expect(page.querySelector('#domiciliation-destinataire, [inputid="domiciliation-destinataire"]')).not.toBeNull();
+  });
+
   it('avertit pour un employé sorti et grise le bouton', async () => {
     const { fixture, page } = afficher({ ...DOMICILIE, statut: 'INACTIF' });
     await fixture.whenStable();

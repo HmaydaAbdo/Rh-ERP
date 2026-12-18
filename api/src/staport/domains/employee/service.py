@@ -163,10 +163,10 @@ async def reponses(s: AsyncSession, employes: list[Employee]) -> list[EmployeeRe
         ).all()
     }
     banques = {
-        i: BanqueResume(id=i, nom=nom, sigle=sigle)
-        for i, nom, sigle in (
+        i: BanqueResume(id=i, nom=nom, sigle=sigle, genre_directeur=genre)
+        for i, nom, sigle, genre in (
             await s.execute(
-                select(Banque.id, Banque.nom, Banque.sigle).where(
+                select(Banque.id, Banque.nom, Banque.sigle, Banque.genre_directeur).where(
                     Banque.id.in_({x.banque_id for x in employes if x.banque_id is not None})
                 )
             )

@@ -297,6 +297,31 @@ def test_la_lettre_est_refusee_sans_banque_rib_ou_genre_du_directeur(jeu: _Jeu) 
         assert reponse.status_code == 400, reponse.text
 
 
+def test_le_destinataire_se_choisit_a_l_impression_et_reste_sur_la_banque(jeu: _Jeu) -> None:
+    """Une banque sans genre du directeur ne bloque plus la lettre : le destinataire se choisit sur place."""
+    banque = jeu.banque(None)
+    employe = jeu.employe("A", banqueId=banque["id"], rib=_rib_unique())
+    fiche = jeu.client.get(f"/employees/{employe['id']}", headers=jeu.entetes).json()
+    assert fiche["banque"]["genreDirecteur"] is None
+
+    lettre = jeu.client.post(
+        f"/employees/{employe['id']}/domiciliation-salaire",
+        headers=jeu.entetes,
+        json={"civilite": "MONSIEUR", "genreDirecteur": "MADAME"},
+    )
+    assert lettre.status_code == 200, lettre.text
+    assert "MADAME LA DIRECTRICE" in _texte(lettre.content).upper()
+    assert jeu.client.get(f"/banks/{banque['id']}", headers=jeu.entetes).json()["genreDirecteur"] == "MADAME"
+    fiche = jeu.client.get(f"/employees/{employe['id']}", headers=jeu.entetes).json()
+    assert fiche["banque"]["genreDirecteur"] == "MADAME"
+
+    suivante = jeu.client.post(
+        f"/employees/{employe['id']}/domiciliation-salaire", headers=jeu.entetes, json={"civilite": "MONSIEUR"}
+    )
+    assert suivante.status_code == 200, suivante.text
+    assert "MADAME LA DIRECTRICE" in _texte(suivante.content).upper()
+
+
 def test_l_effectif_se_regroupe_par_banque_avec_les_sans_banque(
     jeu: _Jeu, plateforme: Plateforme, connecter: Callable[..., dict[str, Any]], creer_utilisateur: Any
 ) -> None:

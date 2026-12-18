@@ -13,6 +13,7 @@ import { LazySelectComponent } from '../../../shared/ui/lazy-select/lazy-select.
 import { MessageComponent } from '../../../shared/ui/message/message.component';
 import { SelectComponent } from '../../../shared/ui/select/select.component';
 import { telechargerFichier } from '../../../shared/utils/telecharger-fichier';
+import { GenreDirecteur } from '../../banque/models/banque.model';
 import { Civilite, CIVILITE_OPTIONS, Employee } from '../../employee/models/employee.model';
 import { ribLisible } from '../../employee/models/rib';
 import { EmployeeService } from '../../employee/services/employee.service';
@@ -20,7 +21,14 @@ import { EmployeeService } from '../../employee/services/employee.service';
 interface DemandeDomiciliation {
   employeeId: number | null;
   civilite: Civilite | null;
+  genreDirecteur: GenreDirecteur | null;
 }
+
+/** Le destinataire de la lettre, tel qu'il s'imprime ; le choix reste sur la banque pour la lettre suivante. */
+export const DESTINATAIRE_OPTIONS: { label: string; value: GenreDirecteur }[] = [
+  { label: 'Monsieur le Directeur', value: 'MONSIEUR' },
+  { label: 'Madame la Directrice', value: 'MADAME' }
+];
 
 /** Ce qui empêche d'imprimer la lettre, dans les mots du serveur : un employé en poste, avec sa banque et son RIB. */
 export function raisonsDomiciliationImpossible(employe: Employee): string[] {
@@ -33,7 +41,8 @@ export function raisonsDomiciliationImpossible(employe: Employee): string[] {
 
 /**
  * Lettre de domiciliation irrévocable du salaire : l'employé se cherche par nom ou CIN, la fiche montre ce qui sera
- * imprimé ; un employé sorti, ou sans banque ou RIB, est signalé et le bouton reste grisé. Word, à retoucher puis imprimer.
+ * imprimé ; un employé sorti, ou sans banque ou RIB, est signalé et le bouton reste grisé. Le destinataire (directeur ou
+ * directrice de la banque) se choisit sur place, pré-rempli par la banque. Word, à retoucher puis imprimer.
  */
 @Component({
   selector: 'app-domiciliation-salaire',
@@ -47,15 +56,17 @@ export class DomiciliationSalaireComponent {
   private readonly notifications = inject(NotificationService);
 
   protected readonly civiliteOptions = CIVILITE_OPTIONS;
+  protected readonly destinataireOptions = DESTINATAIRE_OPTIONS;
   protected readonly generation = signal(false);
   protected readonly ribLisible = ribLisible;
 
-  private readonly modele = signal<DemandeDomiciliation>({ employeeId: null, civilite: null });
+  private readonly modele = signal<DemandeDomiciliation>({ employeeId: null, civilite: null, genreDirecteur: null });
   protected readonly form = form(
     this.modele,
     (chemin) => {
       required(chemin.employeeId, { message: 'Choisissez un employé.' });
       required(chemin.civilite, { message: 'Choisissez la civilité.' });
+      required(chemin.genreDirecteur, { message: 'Choisissez le destinataire de la lettre.' });
     },
     { submission: { action: async () => this.imprimer(), onInvalid: (formulaire) => focaliserPremiereErreur(formulaire) } }
   );
@@ -75,27 +86,32 @@ export class DomiciliationSalaireComponent {
     effect(() => {
       const employe = this.fiche.value();
       if (employe) {
-        untracked(() => this.form.civilite().value.set(employe.civilite));
+        untracked(() => {
+          this.form.civilite().value.set(employe.civilite);
+          this.form.genreDirecteur().value.set(employe.banque?.genreDirecteur ?? null);
+        });
       }
     });
   }
 
   private imprimer(): void {
-    const { employeeId, civilite } = this.modele();
+    const { employeeId, civilite, genreDirecteur } = this.modele();
     const employe = this.fiche.value();
-    if (employeeId === null || civilite === null || !employe || this.raisons().length > 0) {
+    if (employeeId === null || civilite === null || genreDirecteur === null || !employe || this.raisons().length > 0) {
       return;
     }
     this.generation.set(true);
     this.employeeService
-      .domiciliationSalaire(employeeId, civilite)
+      .domiciliationSalaire(employeeId, civilite, genreDirecteur)
       .pipe(finalize(() => this.generation.set(false)))
       .subscribe({
         next: (document) => {
           telechargerFichier(document, `Domiciliation_de_salaire_${employe.cin}.docx`);
           this.notifications.add({ severity: 'success', summary: 'Lettre de domiciliation prête', detail: employe.nomPrenom, life: 4000 });
+          this.fiche.reload();
         },
-        error: () => this.notifications.add({ severity: 'error', summary: 'La lettre n’a pas pu être générée (la banque a-t-elle un directeur ou une directrice renseigné ?).' })
+        // L'intercepteur (`core/interceptors`) affiche déjà la raison donnée par le serveur : un seul message.
+        error: () => undefined
       });
   }
 }

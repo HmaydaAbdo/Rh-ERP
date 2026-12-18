@@ -14,4 +14,9 @@ describe('moduleBanque', () => {
   it('décrit le module : dimension banque, fiches seules en Cartes et Analytique', () => {
     expect(module).toMatchObject({ cle: 'banque', dimension: 'BANQUE', route: '/banks', permission: 'BANQUE_READ', cartesFichesSeules: true });
   });
+
+  it('ne compte que les employés domiciliés, jamais les fiches sans banque', () => {
+    expect(module.critereEmployes({} as never, {})).toMatchObject({ ribManquant: false });
+    expect(module.critereEmployes({} as never, { banqueIds: [7] })).toMatchObject({ banqueIds: [7], ribManquant: false });
+  });
 });

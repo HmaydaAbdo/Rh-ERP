@@ -322,3 +322,14 @@ pris sa suite).
 `/banks` n'a été ajouté ni à `frontend/nginx.conf` ni à `frontend/proxy.conf.js` : l'écran Banques et le filtre restaient vides,
 alors que l'import des domiciliations (sous `/employees`) réussissait. Les tests simulent l'API et ne passent pas par le proxy.
 **Règle** : tout nouveau préfixe `APIRouter` se déclare dans les deux fichiers ; `api/tests/test_proxy_frontend.py` le vérifie.
+
+## 2026-12-18 : une règle bloquante sur une donnée facultative casse la fonctionnalité en production
+
+La lettre de domiciliation exigeait le genre du directeur de la banque, champ facultatif que la migration n'avait rempli
+que pour une banque sur dix : en production, 272 des 332 domiciliés n'avaient pas de lettre, et l'écran ne le disait qu'après
+le clic, par deux messages (un générique, un deviné), en renvoyant vers l'écran Banques. Les tests créaient toujours une
+banque avec genre. Le même jour, l'Analytique des banques annonçait « employés domiciliés » mais comptait les 1 297 fiches.
+**Règle** : rejouer chaque nouvelle fonctionnalité sur une copie de la base de production avant de la clore (ici
+`prod_20261218`, fichier réel de l'import) ; une donnée facultative ne bloque pas une action, elle se complète sur place
+(`conventions/frontend.md`, « L'action se termine là où elle commence ») ; un téléchargement (Blob) en erreur doit montrer la
+raison du serveur (`error.interceptor.ts` relit le Blob).
