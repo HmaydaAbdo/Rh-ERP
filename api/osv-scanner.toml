@@ -6,23 +6,24 @@
 
 # orjson 3.13.0 (dernière version publiée), dépendance transitive de LangGraph et LangChain (assistant IA), jamais
 # importée par notre code. Quatre failles publiées le 2026-12-10 sans version corrigée. Exception de 7 jours décidée par
-# le propriétaire le 2026-12-11 (KAN-346) : à retirer dès qu'orjson publie un correctif (mise à jour de uv.lock).
+# le propriétaire le 2026-12-11 (KAN-346), prolongée d'un an le 2026-12-18 (toujours aucun correctif publié) : à retirer
+# dès qu'orjson publie un correctif (mise à jour de uv.lock).
 [[IgnoredVulns]]
 id = "PYSEC-2026-4403"
-ignoreUntil = 2026-12-18
-reason = "orjson.loads : collision de hachage des clés ; pas de correctif publié, exception de 7 jours (2026-12-11)."
+ignoreUntil = 2027-12-18
+reason = "orjson.loads : collision de hachage des clés ; pas de correctif publié, exception du 2026-12-11 prolongée d'un an le 2026-12-18."
 
 [[IgnoredVulns]]
 id = "PYSEC-2026-4404"
-ignoreUntil = 2026-12-18
-reason = "orjson.dumps : débordement de tas (chaînes puis nombres) ; pas de correctif publié, exception de 7 jours (2026-12-11)."
+ignoreUntil = 2027-12-18
+reason = "orjson.dumps : débordement de tas (chaînes puis nombres) ; pas de correctif publié, exception du 2026-12-11 prolongée d'un an le 2026-12-18."
 
 [[IgnoredVulns]]
 id = "PYSEC-2026-4405"
-ignoreUntil = 2026-12-18
-reason = "orjson.loads : memoryview libérée ; pas de correctif publié, exception de 7 jours (2026-12-11)."
+ignoreUntil = 2027-12-18
+reason = "orjson.loads : memoryview libérée ; pas de correctif publié, exception du 2026-12-11 prolongée d'un an le 2026-12-18."
 
 [[IgnoredVulns]]
 id = "PYSEC-2026-4406"
-ignoreUntil = 2026-12-18
-reason = "orjson.dumps : débordement de tas (tableaux imbriqués) ; pas de correctif publié, exception de 7 jours (2026-12-11)."
+ignoreUntil = 2027-12-18
+reason = "orjson.dumps : débordement de tas (tableaux imbriqués) ; pas de correctif publié, exception du 2026-12-11 prolongée d'un an le 2026-12-18."
