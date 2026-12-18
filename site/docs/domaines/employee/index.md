@@ -10,7 +10,7 @@ passe par l’application.
 
 ## Les couches du domaine
 
-La façade inter-domaines `IEmployeeService.findByCin` résout un CIN exact pour les imports métier ; elle ne remplace pas une
+La façade inter-domaines du service Employé (`service.py`) résout un CIN exact pour les imports métier ; elle ne remplace pas une
 recherche partielle paginée. Le salaire et son type sont fournis aux services consommateurs afin qu'ils figent leurs propres
 calculs au moment de l'import.
 
@@ -27,8 +27,8 @@ sections suivantes.
 ### Couche application
 
 - **Backend** (`api/src/staport/domains/employee/`) : `router.py` (`/employees`), import Excel d'ajout
-  (`/employees/import`), `service.py` (façade lue par Paie, Chantier, Équipe et l'assistant), règle de masquage du salaire
-  et du type sans `PAIE_READ`, **partagée** par l'API REST et les outils MCP.
+  (`/employees/import`), `service.py` (façade lue par Paie, Chantier, Équipe et l'assistant), règle de masquage par groupe de champs
+  (salaire et type sans `EMPLOYEE_REMUNERATION_READ` ; voir [droits](droits.md)), **partagée** par l'API REST et les outils MCP.
 - **Écritures auditées** : `EMPLOYE_CREATION`, `EMPLOYE_MODIFICATION`, `EMPLOYE_SUPPRESSION`,
   `EMPLOYE_SORTIE` ; les entités employé et sortie sont historisées, avec verrou optimiste.
 - **Références.** Fonction, chantier et équipe sont résolus par les façades des domaines propriétaires
@@ -67,8 +67,8 @@ Employé a **deux** sources de chiffres, à ne pas confondre :
 ### Couche IA
 
 L'assistant RH n'accède aux employés que par des **outils MCP de lecture**, en plus de la permission
-`IA_UTILISER` ; il n'écrit rien et n'exécute aucun SQL. Le salaire et le type de salaire sont omis sans `PAIE_READ`
-(même projection que l'API REST).
+`IA_UTILISER` ; il n'écrit rien et n'exécute aucun SQL. Chaque groupe de champs (rémunération, CNSS, banque, données personnelles) est omis sans son droit de lecture
+(même projection que l'API REST, [droits](droits.md)).
 
 | Outil | Ce qu'il fait | Permission | Audit |
 |---|---|---|---|
@@ -76,7 +76,7 @@ L'assistant RH n'accède aux employés que par des **outils MCP de lecture**, en
 | `employe_fiche` | Fiche complète : CIN, dates, fonction, chantier, équipe, statut, départs enregistrés, périodes d'emploi | `EMPLOYEE_READ` | `MCP_EMPLOYE_FICHE` |
 | `employes_compter` | Effectif, en poste, sortis, âge et ancienneté moyens, embauches 12 mois, tranches (mêmes chiffres que l'Analytique, sans salaire) | `EMPLOYEE_READ` | `MCP_EMPLOYES_COMPTER` |
 | `employes_regrouper` | Tous les groupes par chantier, équipe ou fonction, triés par le critère demandé | `EMPLOYEE_READ` | `MCP_EMPLOYES_REGROUPER` |
-| `employes_sorties` | Tous les départs constatés par la paie d'un mois : total, par motif et employés concernés | `EMPLOYEE_READ` | `MCP_EMPLOYES_SORTIES` |
+| `employes_sorties` | Tous les départs constatés par la paie d'un mois : total, par motif et employés concernés | `SORTIE_READ` | `MCP_EMPLOYES_SORTIES` |
 | `employe_parcours` | Parcours complet depuis les bulletins : indicateurs, tous les mois et événements (entrée, mutation, salaire, départ, retour) | `PAIE_READ` | `MCP_EMPLOYE_PARCOURS` |
 
 - **Vocabulaire.** L'API parle de `ACTIF` / `INACTIF` ; les outils et l'assistant disent « en poste » (`EN_POSTE`) et
@@ -84,8 +84,8 @@ L'assistant RH n'accède aux employés que par des **outils MCP de lecture**, en
 - **Choix de l'outil.** Compter ou répartir : `employes_compter` / `employes_regrouper` ; liste nominative :
   `employes_rechercher` ; évolution mois par mois : les outils de la [paie](../paie/index.md#couche-ia) ; un départ
   confirmé par la paie : `employes_sorties`, à ne pas confondre avec les « plus payés » de `paie_mouvements`.
-- **Données personnelles.** Les outils rendent les mêmes champs que les écrans (CIN et dates de naissance compris) ; seul
-  le salaire dépend de `PAIE_READ`. Aucun périmètre par fiche de poste avant le jalon J2 de [ia.md](../../ia/vue-d-ensemble.md).
+- **Données personnelles.** Les outils rendent les mêmes champs que les écrans (CIN et dates de naissance compris) ; le
+  salaire, la CNSS, la banque et la date de naissance suivent leur groupe de champs. Aucun périmètre par fiche de poste avant le jalon J2 de [ia.md](../../ia/vue-d-ensemble.md).
 - **Exactitude.** Chaque nombre de la réponse doit venir d'un résultat d'outil du même tour ; sinon réécriture, puis abstention.
 - **Sur l'écran.** Sur `/employees`, l'assistant propose « Effectif en poste », « Effectif par chantier » et « Départs du mois ».
 
@@ -281,8 +281,9 @@ demande `EMPLOYEE_IMPORT` et les écritures de la création. L’historique exig
 
 Les outils de recherche, fiche, comptage, regroupement et départs réutilisent les façades Employé
 avec `EMPLOYEE_READ`, en plus de `IA_UTILISER` exigée par l’accès IA. Le parcours nécessite
-`PAIE_READ`. La projection du salaire est commune : sans `PAIE_READ`, les réponses REST renvoient
-les champs salariaux à `null` et les outils MCP les omettent. Le comptage et le regroupement
+`PAIE_READ`. La projection par groupe de champs est commune : sans `EMPLOYEE_REMUNERATION_READ`, les réponses REST
+renvoient les champs salariaux à `null` et les outils MCP les omettent (de même pour la CNSS, la banque et les données
+personnelles). Le comptage et le regroupement
 réutilisent les définitions du domaine, sans calcul parallèle. Les vues proposées ciblent les
 routes Employé existantes avec leur périmètre. Le catalogue, ses limites et ses contrôles sont
 décrits dans [le catalogue MCP](../../ia/etat-technique-et-catalogue-mcp.md#catalogue-mcp).
@@ -370,11 +371,28 @@ Le classeur `.xlsx` (première feuille) contient au moins les colonnes **CIN**, 
 **Date de déclaration**, dans n’importe quel ordre et parmi d’autres colonnes (N°, nom et prénom). Chaque
 ligne retrouve sa fiche par son CIN canonique ; une ligne sans matricule ni date est un employé non déclaré :
 elle est comptée et ne change rien. Une ligne qui répète exactement une ligne précédente (même CIN, même
-matricule, même date) est comptée comme doublon (`doublons`) et ne change rien. Comme l’import des fiches, il est
-atomique : une seule ligne refusée (CIN inconnu ou invalide, matricule invalide ou déjà porté par une autre fiche,
-date manquante, future ou antérieure à la date d'embauche (KAN-351), CIN ou matricule en doublon contradictoire dans le fichier) refuse tout le fichier, avec
-la raison de chaque ligne. Une fiche déjà à jour n’est pas réécrite. Menu « Importer les déclarations CNSS » du bouton « Importer »
+matricule, même date) est comptée comme doublon (`doublons`) et ne change rien. Une ligne refusée est ignorée avec sa raison, sans bloquer les autres
+(CIN inconnu ou invalide, matricule invalide ou déjà porté par une autre fiche,
+date manquante, future ou antérieure à la date d'embauche (KAN-351), CIN ou matricule en doublon contradictoire dans le fichier). L'import écrit dès l'envoi, sans étape de vérification
+(à corriger, KAN-353). Une fiche déjà à jour n’est pas réécrite. Menu « Importer les déclarations CNSS » du bouton « Importer »
 (écran Employés).
+
+## Liaisons avec les autres domaines
+
+Le [guide métier](guide-metier.md) les décrit pour le client ; ce tableau en donne le code. Vérifié sur la copie de
+production du 18/12/2026 : aucune incohérence entre fiche, sorties, bulletins et heures supplémentaires.
+
+| Sens | Domaine | Liaison | Où |
+|---|---|---|---|
+| Employé → | Paie | la sortie (création, correction, annulation) pose ou retire le motif du bulletin du mois | `employee/propagation.py` |
+| Employé → | Heures sup. | la sortie applique la règle STC à la ligne du mois ; le salaire de référence est figé à l'import | `heuresupp/ecouteur.py` |
+| Employé → | Chantier, Équipe, Fonction, Banque | effectifs lus en direct ; une référence utilisée ne se supprime pas ; un chantier clôturé se réactive à l'affectation, sur confirmation | services des domaines propriétaires |
+| Employé → | Comptes | sortie : comptes désactivés ; retour : réactivation proposée ; suppression : comptes détachés | `employee/comptes.py` |
+| Employé → | Documents | attestation de travail, lettre de domiciliation | `employee/attestation.py`, `employee/domiciliation.py` |
+| Employé → | IA | outils MCP de lecture, mêmes masques que l'API | `mcp/outils_employe.py` |
+| → Employé | Paie (import) | la fiche suit le dernier mois importé (fonction, chantier, équipe), création, retour en poste, départ proposé ou constaté | `paie/fiche_employe.py`, `paie/import_service.py` |
+| → Employé | Paie (suppression d'un mois) | retire les départs du mois importé, les rétablit à la restauration | `paie/fiche_employe.py` |
+| → Employé | Chantier, Équipe, Fonction, Banque | libellés lus en direct, aucune copie | façades |
 
 ## Propagation d'une sortie (cohérence des domaines)
 
@@ -512,9 +530,9 @@ repérer la couche touchée et vérifier ses points de contrôle.
 
 | Couche | Ce qu'elle contient | À vérifier quand on la modifie |
 |---|---|---|
-| **Application** | `router.py`, import d'ajout, `service.py`, projection du salaire (salaire masqué sans `PAIE_READ`, partagée REST et MCP), audit `EMPLOYE_*`, migrations `V22`, `V27`, `V29` à `V33` ; côté Angular `portail/employee/` | CIN normalisé et unique (service **et** base) ; une fiche sortie n'a ni chantier ni équipe ; références résolues par les façades ; version optimiste ; salaire conservé à l'écriture sans droit ; entrée d'audit pour chaque écriture |
+| **Application** | `router.py`, import d'ajout, `service.py`, projection par groupe de champs (salaire masqué sans `EMPLOYEE_REMUNERATION_READ`, partagée REST et MCP), audit `EMPLOYE_*`, migrations `V22`, `V27`, `V29` à `V33` ; côté Angular `portail/employee/` | CIN normalisé et unique (service **et** base) ; une fiche sortie n'a ni chantier ni équipe ; références résolues par les façades ; version optimiste ; salaire conservé à l'écriture sans droit ; entrée d'audit pour chaque écriture |
 | **Analytique** | `POST /employees/analytique` et `/employees/regroupements` (fiches courantes, sans salaire), croisés avec `POST /paie/analytique` (bulletins) | Ne pas confondre état courant des fiches et historique des bulletins ; mêmes définitions âge, ancienneté, tranches ; groupes `0` = sans rattachement ; douze plus grands groupes dans les graphiques seulement |
-| **IA** | `employes_rechercher`, `employe_fiche`, `employes_compter`, `employes_regrouper`, `employes_sorties` (`EMPLOYEE_READ`), `employe_parcours` (`PAIE_READ`) | Lecture seule ; salaire omis sans `PAIE_READ` ; vocabulaire `EN_POSTE` / `SORTI` ; descriptions d'outils à jour ; chaque nombre vérifié contre les outils ; pas de périmètre par fiche de poste avant J2 |
+| **IA** | `employes_rechercher`, `employe_fiche`, `employes_compter`, `employes_regrouper`, (`EMPLOYEE_READ`), `employes_sorties` (`SORTIE_READ`), `employe_parcours` (`PAIE_READ`) | Lecture seule ; salaire omis sans `EMPLOYEE_REMUNERATION_READ` ; vocabulaire `EN_POSTE` / `SORTI` ; descriptions d'outils à jour ; chaque nombre vérifié contre les outils ; pas de périmètre par fiche de poste avant J2 |
 
 ### Garde-fous
 
