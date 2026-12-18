@@ -35,6 +35,7 @@ ENTETES_EXPORT = (
     ("Équipe", 22),
     ("Fonction", 28),
     ("Situation", 14),
+    ("Déclaration CNSS", 18),
 )
 
 
@@ -72,7 +73,7 @@ def classeur(lignes: list[EmployeeCycleReponse]) -> BytesIO:
     feuille = cast(Worksheet, fichier.active)
     feuille.title = "Cycles d'emploi"
     feuille.append([nom for nom, _ in ENTETES_EXPORT])
-    for colonne, (_, largeur) in zip("ABCDEFGHIJK", ENTETES_EXPORT, strict=True):
+    for colonne, (_, largeur) in zip("ABCDEFGHIJKL", ENTETES_EXPORT, strict=True):
         feuille[f"{colonne}1"].font = Font(bold=True)
         feuille.column_dimensions[colonne].width = largeur
     for x in lignes:
@@ -89,6 +90,7 @@ def classeur(lignes: list[EmployeeCycleReponse]) -> BytesIO:
                 x.equipe,
                 x.fonction,
                 libelles[situation(x)],
+                x.date_declaration_cnss,
             ]
         )
         rangee = feuille.max_row
@@ -97,6 +99,7 @@ def classeur(lignes: list[EmployeeCycleReponse]) -> BytesIO:
                 feuille[f"{colonne}{rangee}"].data_type = "s"  # un texte commençant par « = » reste un texte
         feuille[f"D{rangee}"].number_format = "dd/mm/yyyy"
         feuille[f"E{rangee}"].number_format = "mm/yyyy"
+        feuille[f"L{rangee}"].number_format = "dd/mm/yyyy"
     feuille.freeze_panes = "A2"
     feuille.auto_filter.ref = feuille.dimensions
     sortie = BytesIO()
@@ -105,9 +108,11 @@ def classeur(lignes: list[EmployeeCycleReponse]) -> BytesIO:
     return sortie
 
 
-async def cycles(s: AsyncSession, employee_id: int | None = None) -> list[EmployeeCycleReponse]:
+async def cycles(
+    s: AsyncSession, employee_id: int | None = None, *, avec_cnss: bool = False
+) -> list[EmployeeCycleReponse]:
     """Une ligne par période d'emploi, par nom puis de la plus ancienne à la plus récente ; d'un seul employé si
-    `employee_id` est donné."""
+    `employee_id` est donné. `avec_cnss` : la déclaration CNSS de chaque période, pour qui lit la CNSS."""
     employes = select(
         Employee.id,
         Employee.nom_prenom,
@@ -117,6 +122,7 @@ async def cycles(s: AsyncSession, employee_id: int | None = None) -> list[Employ
         Employee.chantier_id,
         Employee.equipe_id,
         Employee.fonction_id,
+        Employee.date_declaration_cnss,
     ).order_by(Employee.nom_prenom, Employee.id)
     sorties = select(
         EmployeeSortie.employee_id,
@@ -125,6 +131,7 @@ async def cycles(s: AsyncSession, employee_id: int | None = None) -> list[Employ
         EmployeeSortie.date_embauche,
         EmployeeSortie.chantier_id,
         EmployeeSortie.equipe_id,
+        EmployeeSortie.date_declaration_cnss,
     )
     paies = select(Paie.employee_id, Paie.periode, Paie.chantier_id, Paie.equipe_id, Paie.fonction_id)
     if employee_id is not None:
@@ -133,8 +140,8 @@ async def cycles(s: AsyncSession, employee_id: int | None = None) -> list[Employ
         paies = paies.where(Paie.employee_id == employee_id)
 
     departs: dict[int, list[Depart]] = defaultdict(list)
-    for employe, periode, motif, embauche, chantier, equipe in (await s.execute(sorties)).all():
-        departs[employe].append(Depart(periode, motif.strip() or "NON_PRECISE", embauche, chantier, equipe))
+    for employe, periode, motif, embauche, chantier, equipe, cnss in (await s.execute(sorties)).all():
+        departs[employe].append(Depart(periode, motif.strip() or "NON_PRECISE", embauche, chantier, equipe, cnss))
     bulletins: dict[int, dict[int, Affectation]] = defaultdict(dict)
     for employe, periode, chantier, equipe, fonction in (await s.execute(paies)).all():
         bulletins[employe][periode] = Affectation(chantier, equipe, fonction)
@@ -144,13 +151,16 @@ async def cycles(s: AsyncSession, employee_id: int | None = None) -> list[Employ
 
     ce_mois = mois(date.today())
     lignes: list[EmployeeCycleReponse] = []
-    for employe, nom_prenom, cin, statut, embauche, chantier, equipe, fonction in (await s.execute(employes)).all():
+    for employe, nom_prenom, cin, statut, embauche, chantier, equipe, fonction, cnss in (
+        await s.execute(employes)
+    ).all():
         periodes = periodes_emploi(
             actif=statut == EmployeeStatut.ACTIF,
             embauche_fiche=embauche,
             fiche=Affectation(chantier, equipe, fonction),
             departs=departs.get(employe, []),
             bulletins=bulletins.get(employe, {}),
+            declaration_fiche=cnss,
         )
         for p in periodes:
             fin = ce_mois if p.en_cours else p.sortie
@@ -174,6 +184,7 @@ async def cycles(s: AsyncSession, employee_id: int | None = None) -> list[Employ
                     equipe=equipes.get(p.affectation.equipe_id or 0),
                     fonction_id=p.affectation.fonction_id,
                     fonction=fonctions.get(p.affectation.fonction_id or 0),
+                    date_declaration_cnss=p.declaration_cnss if avec_cnss else None,
                 )
             )
     return lignes

@@ -371,3 +371,16 @@ def test_un_employe_sorti_n_a_pas_d_attestation_de_travail(plateforme: Plateform
 
     assert reponse.status_code == 400
     assert reponse.json()["message"] == "Attestation impossible : l'employé n'est plus en poste."
+
+
+def test_l_import_cnss_refuse_une_declaration_anterieure_a_l_embauche(plateforme: Plateforme, jeu: Jeu) -> None:
+    """KAN-351 : on recrute d'abord, on déclare ensuite ; la ligne est ignorée avec la date d'embauche."""
+    employe = _employe(plateforme, jeu, "K")
+    contenu = _classeur([[1, "K", employe["cin"], _matricule(), datetime(2024, 5, 31)]])
+    reponse = _importer(plateforme, jeu, contenu)
+    assert reponse.status_code == 200, reponse.text
+    resultat = reponse.json()
+    assert (resultat["misAJour"], resultat["ignores"]) == (0, 1)
+    assert "précéder la date d'embauche (01/06/2024)" in resultat["lignesIgnorees"][0]["raison"]
+    fiche = plateforme.client.get(f"/employees/{employe['id']}", headers=jeu.entetes).json()
+    assert fiche["dateDeclarationCnss"] is None

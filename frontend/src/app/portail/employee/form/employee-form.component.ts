@@ -134,6 +134,8 @@ export class EmployeeFormComponent {
   private readonly datesEnregistrees = signal<{ naissance: string | null; embauche: string } | null>(null);
   private readonly chantierEnregistre = signal<number | null>(null);
   private readonly cinEnregistre = signal('');
+  /** Déclaration CNSS enregistrée : une ancienne date d'avant l'embauche ne bloque pas les autres corrections. */
+  private readonly declarationInitiale = signal<string | null>(null);
   private readonly matriculeEnregistre = signal('');
   private readonly cinPris = signal<Employee | null>(null);
   /** Créer avec le CIN d'un ancien employé : « Réembaucher » s'ouvre sur place (KAN-329). */
@@ -259,10 +261,20 @@ export class EmployeeFormComponent {
           ? undefined
           : { kind: 'matriculeCnss', message: 'Le matricule CNSS ne contient que des chiffres, 20 au plus.' }
       );
-      validate(chemin.dateDeclarationCnss, ({ value }) => {
+      // Mêmes règles que l'API : jamais future, jamais avant l'embauche (on recrute d'abord, on déclare ensuite).
+      validate(chemin.dateDeclarationCnss, ({ value, valueOf }) => {
         const declaration = value();
-        return declaration !== null && toIsoDate(declaration) > toIsoDate(new Date())
-          ? { kind: 'future', message: 'La date de déclaration CNSS ne peut pas être future.' }
+        if (declaration === null) {
+          return undefined;
+        }
+        if (toIsoDate(declaration) > toIsoDate(new Date())) {
+          return { kind: 'future', message: 'La date de déclaration CNSS ne peut pas être future.' };
+        }
+        const embauche = valueOf(chemin.dateEmbauche);
+        const initiale = this.declarationInitiale();
+        const inchangee = initiale !== null && toIsoDate(declaration) === initiale;
+        return embauche !== null && !inchangee && toIsoDate(declaration) < toIsoDate(embauche)
+          ? { kind: 'avantEmbauche', message: 'La déclaration CNSS ne peut pas précéder la date d’embauche.' }
           : undefined;
       });
       // Le type n'est pas demandé (vide, le serveur le déduit du montant) ; seul, sans salaire, il n'a pas de sens.
@@ -317,6 +329,7 @@ export class EmployeeFormComponent {
         this.salaireSuivi = employee.salaire; // le type enregistré (éventuellement choisi à la main) est conservé
         this.salaireEnregistre.set(employee.salaire);
         this.cinEnregistre.set(employee.cin);
+        this.declarationInitiale.set(employee.dateDeclarationCnss ?? null);
         this.matriculeEnregistre.set(employee.matriculeCnss ?? '');
         this.chantierEnregistre.set(employee.chantier?.id ?? null);
         this.datesEnregistrees.set({ naissance: employee.dateNaissance ?? null, embauche: employee.dateEmbauche });

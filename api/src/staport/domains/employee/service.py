@@ -27,7 +27,7 @@ from staport.domains.heuresupp.models import HeureSupp
 from staport.domains.paie.models import Paie
 
 from . import propagation, repository
-from .cnss import a_declarer, a_redeclarer
+from .cnss import a_declarer, a_redeclarer, archiver_declaration, avant_embauche
 from .comptes import ComptesEmploye
 from .cycles import cycles as lire_cycles
 from .cycles import filtrer, sans_employe
@@ -40,6 +40,7 @@ from .exceptions import (
     ChangementMatriculeNonConfirme,
     ChantierClotureNonReactive,
     DateEmbaucheIncoherente,
+    DeclarationAvantEmbauche,
     EmployeeDejaExistant,
     EmployeeIntrouvable,
     EmployeeUtilise,
@@ -189,8 +190,8 @@ async def reponses(s: AsyncSession, employes: list[Employee]) -> list[EmployeeRe
             statut=x.statut,
             matricule_cnss=x.matricule_cnss,
             date_declaration_cnss=x.date_declaration_cnss,
-            cnss_a_redeclarer=a_redeclarer(x.statut, x.date_declaration_cnss, sorties.get(x.id)),
-            cnss_a_declarer=a_declarer(x.statut, x.date_declaration_cnss, sorties.get(x.id)),
+            cnss_a_redeclarer=a_redeclarer(x.statut, x.date_declaration_cnss, sorties.get(x.id), x.date_embauche),
+            cnss_a_declarer=a_declarer(x.statut, x.date_declaration_cnss, sorties.get(x.id), x.date_embauche),
             civilite=x.civilite,
             banque=banques.get(x.banque_id) if x.banque_id is not None else None,
             rib=x.rib,
@@ -516,15 +517,18 @@ class ServiceEmployee:
         async with s.begin():
             return await repository.sorties(s, i)
 
-    async def cycles(self, s: AsyncSession, recherche: EmployeeCyclesRecherche) -> list[EmployeeCycleReponse]:
+    async def cycles(
+        self, s: AsyncSession, recherche: EmployeeCyclesRecherche, droits: DroitsEmploye
+    ) -> list[EmployeeCycleReponse]:
+        """La déclaration CNSS de chaque période ne sort que pour qui lit la CNSS."""
         async with s.begin():
             carte = await chantiers_sur_carte(s) if recherche.sur_carte is not None else None
-            return filtrer(await lire_cycles(s), recherche, carte)
+            return filtrer(await lire_cycles(s, avec_cnss=droits.lit(Groupe.CNSS)), recherche, carte)
 
-    async def periodes(self, s: AsyncSession, i: int) -> list[EmployeePeriodeReponse]:
+    async def periodes(self, s: AsyncSession, i: int, droits: DroitsEmploye) -> list[EmployeePeriodeReponse]:
         async with s.begin():
             await self._obtenir(s, i)
-            return [sans_employe(ligne) for ligne in await lire_cycles(s, i)]
+            return [sans_employe(ligne) for ligne in await lire_cycles(s, i, avec_cnss=droits.lit(Groupe.CNSS))]
 
     @staticmethod
     async def _verifier_references(
@@ -692,6 +696,16 @@ class ServiceEmployee:
                 )
             if "date_embauche" in changes:
                 await self._verifier_nouvelle_embauche(s, x, nouveau["date_embauche"])
+            if changes & {"date_embauche", "date_declaration_cnss"}:
+                # On recrute d'abord, on déclare ensuite (KAN-351). Une déclaration déjà antérieure à l'embauche (celle
+                # d'une période précédente, à refaire) ne bloque pas la correction de la date d'embauche.
+                embauche = nouveau.get("date_embauche", x.date_embauche)
+                declaration = nouveau.get("date_declaration_cnss", x.date_declaration_cnss)
+                etait_en_regle = not avant_embauche(x.date_declaration_cnss, x.date_embauche)
+                if avant_embauche(declaration, embauche) and ("date_declaration_cnss" in changes or etait_en_regle):
+                    raise DeclarationAvantEmbauche(embauche)
+            if "date_declaration_cnss" in changes and nouveau["date_declaration_cnss"] is not None:
+                await archiver_declaration(s, x, nouveau["date_declaration_cnss"])
             for champ in changes - {"salaire", "type_salaire"}:
                 setattr(x, champ, nouveau[champ])
             if "salaire" in changes:
@@ -900,6 +914,7 @@ class ServiceEmployee:
                         f"La nouvelle date de déclaration CNSS doit être après {_en_clair(dernier)} ; "
                         "si elle n'est pas encore connue, laissez le champ vide."
                     )
+                await archiver_declaration(s, x, r.date_declaration_cnss)
                 x.date_declaration_cnss = r.date_declaration_cnss
             await self._verifier_references(s, r.fonction_id, r.chantier_id, r.equipe_id)
             age = age_a_l_embauche(x.date_naissance, r.date_embauche)

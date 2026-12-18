@@ -77,3 +77,42 @@ def test_sorti_sans_depart_enregistre_garde_sa_periode_au_mois_inconnu() -> None
     assert _periodes(actif=False, fiche=date(2024, 1, 2), departs=[], bulletins={202403: 5}) == [
         (date(2024, 1, 2), None, False, 5)
     ]
+
+
+def _declarations(*, actif: bool, fiche: date, departs: list[Depart], declaration: date | None) -> list[date | None]:
+    calculees = periodes_emploi(
+        actif=actif,
+        embauche_fiche=fiche,
+        fiche=Affectation(7),
+        departs=departs,
+        bulletins={},
+        declaration_fiche=declaration,
+    )
+    return [p.declaration_cnss for p in calculees]
+
+
+def test_la_declaration_cnss_appartient_a_sa_periode() -> None:
+    """KAN-351 : chaque période d'emploi a sa déclaration ; vide, elle est à déclarer."""
+    premiere = Depart(202406, "STC", date(2024, 1, 2))
+    # Revenu sans nouvelle déclaration : celle de la fiche reste à la période close, la période en cours attend.
+    assert _declarations(actif=True, fiche=date(2024, 9, 1), departs=[premiere], declaration=date(2024, 1, 5)) == [
+        date(2024, 1, 5),
+        None,
+    ]
+    # Redéclaré : l'ancienne a été gardée sur le départ, la nouvelle est celle de la période en cours.
+    gardee = Depart(202406, "STC", date(2024, 1, 2), declaration_cnss=date(2024, 1, 5))
+    assert _declarations(actif=True, fiche=date(2024, 9, 1), departs=[gardee], declaration=date(2024, 9, 3)) == [
+        date(2024, 1, 5),
+        date(2024, 9, 3),
+    ]
+    # Une déclaration antérieure à l'embauche de la période en cours n'est pas la sienne.
+    assert _declarations(actif=True, fiche=date(2024, 9, 10), departs=[premiere], declaration=date(2024, 9, 3)) == [
+        None,
+        None,
+    ]
+    assert _declarations(actif=True, fiche=date(2024, 1, 2), departs=[], declaration=date(2024, 1, 5)) == [
+        date(2024, 1, 5)
+    ]
+    assert _declarations(actif=False, fiche=date(2024, 1, 2), departs=[premiere], declaration=date(2024, 1, 5)) == [
+        date(2024, 1, 5)
+    ]

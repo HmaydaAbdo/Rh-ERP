@@ -1,3 +1,4 @@
+from datetime import date
 from http import HTTPStatus
 
 from staport.platform.erreurs import ErreurMetier
@@ -201,3 +202,12 @@ class AffectationIncoherente(ErreurMetier):
 
     def __init__(self, message: str):
         super().__init__(message)
+
+
+class DeclarationAvantEmbauche(ErreurMetier):
+    """Déclaration CNSS antérieure à l'embauche : on recrute d'abord, on déclare ensuite (HTTP 400, KAN-351)."""
+
+    statut = HTTPStatus.BAD_REQUEST
+
+    def __init__(self, embauche: date):
+        super().__init__(f"La date de déclaration CNSS ne peut pas précéder la date d'embauche ({embauche:%d/%m/%Y}).")

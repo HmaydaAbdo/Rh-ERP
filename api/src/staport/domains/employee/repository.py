@@ -92,7 +92,11 @@ def _a_declarer() -> ColumnElement[bool]:
     declaree = extract("year", Employee.date_declaration_cnss) * 100 + extract("month", Employee.date_declaration_cnss)
     return and_(
         Employee.statut == EmployeeStatut.ACTIF,
-        or_(Employee.date_declaration_cnss.is_(None), and_(sortie.is_not(None), declaree <= sortie)),
+        or_(
+            Employee.date_declaration_cnss.is_(None),
+            Employee.date_declaration_cnss < Employee.date_embauche,
+            and_(sortie.is_not(None), declaree <= sortie),
+        ),
     )
 
 

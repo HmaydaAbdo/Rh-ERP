@@ -12,6 +12,8 @@ export interface PeriodeEmploi {
   enCours: boolean;
   dureeMois: number | null;
   chantier: string | null;
+  /** Déclaration CNSS de la période ; vide : à déclarer, ou non lisible sans le droit de la CNSS. */
+  dateDeclarationCnss?: string | null;
 }
 
 /** Une ligne de l'écran Cycles d'emploi : la période et son employé. */

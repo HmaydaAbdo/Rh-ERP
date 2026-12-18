@@ -8,6 +8,11 @@ Décision du propriétaire (2026-12-08) : un employé sorti puis revenu est à r
 seule la date de déclaration est à refaire. Rien n'est bloqué (réembauche, paie), sauf l'attestation de travail, qui
 imprime cette date. La règle se calcule : aucune date n'est effacée, et elle vaut quel que soit le chemin du retour
 (fenêtre « Réembaucher », import des employés, paie).
+
+Décision du propriétaire (2026-12-18, KAN-351) : on recrute d'abord, on déclare ensuite. Une déclaration n'est jamais
+antérieure à l'embauche, et elle appartient à sa période d'emploi : chaque retour a sa nouvelle date d'embauche et sa
+nouvelle déclaration. Une déclaration antérieure à l'embauche de la période en cours est donc « à refaire », et
+l'ancienne reste sur la période qu'elle concernait (`archiver_declaration`) quand la nouvelle la remplace.
 """
 
 from collections.abc import Sequence
@@ -18,8 +23,10 @@ from typing import cast
 from openpyxl import Workbook
 from openpyxl.styles import Font
 from openpyxl.worksheet.worksheet import Worksheet
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from .models import EmployeeStatut
+from .models import Employee, EmployeeSortie, EmployeeStatut
 from .periodes import mois
 from .schemas import EmployeeReponse
 
@@ -34,18 +41,54 @@ ENTETES: tuple[tuple[str, int], ...] = (
 )
 
 
-def a_redeclarer(statut: EmployeeStatut, declaration: date | None, derniere_sortie: int | None) -> bool:
-    """Vrai pour un employé en poste, déjà sorti une fois, sans déclaration d'un mois postérieur à cette sortie."""
-    if statut != EmployeeStatut.ACTIF or derniere_sortie is None:
+DECLARATION_AVANT_EMBAUCHE = "La date de déclaration CNSS ne peut pas précéder la date d'embauche"
+
+
+def avant_embauche(declaration: date | None, embauche: date) -> bool:
+    """Vrai si la déclaration précède l'embauche : elle n'est pas celle de cette période d'emploi."""
+    return declaration is not None and declaration < embauche
+
+
+def a_redeclarer(
+    statut: EmployeeStatut, declaration: date | None, derniere_sortie: int | None, embauche: date | None = None
+) -> bool:
+    """Vrai pour un employé en poste dont la déclaration n'est pas celle de la période en cours : déjà sorti une fois,
+    sans déclaration d'un mois postérieur à cette sortie, ou déclaré avant sa date d'embauche."""
+    if statut != EmployeeStatut.ACTIF:
+        return False
+    if embauche is not None and avant_embauche(declaration, embauche):
+        return True
+    if derniere_sortie is None:
         return False
     return declaration is None or mois(declaration) <= derniere_sortie
 
 
-def a_declarer(statut: EmployeeStatut, declaration: date | None, derniere_sortie: int | None) -> bool:
+def a_declarer(
+    statut: EmployeeStatut, declaration: date | None, derniere_sortie: int | None, embauche: date | None = None
+) -> bool:
     """Vrai pour un employé en poste jamais déclaré à la CNSS, ou revenu et à redéclarer (`a_redeclarer`)."""
     if statut != EmployeeStatut.ACTIF:
         return False
-    return declaration is None or a_redeclarer(statut, declaration, derniere_sortie)
+    return declaration is None or a_redeclarer(statut, declaration, derniere_sortie, embauche)
+
+
+async def archiver_declaration(s: AsyncSession, x: Employee, nouvelle: date) -> None:
+    """Avant qu'une nouvelle déclaration remplace celle de la fiche : si l'ancienne concernait une période close (la
+    première sortie à partir de son mois) et que la nouvelle est postérieure à cette sortie, elle y reste. Corriger la
+    date de la période en cours, ou celle d'un employé sorti, n'archive rien."""
+    ancienne = x.date_declaration_cnss
+    if ancienne is None or ancienne == nouvelle:
+        return
+    sortie = (
+        await s.execute(
+            select(EmployeeSortie)
+            .where(EmployeeSortie.employee_id == x.id, EmployeeSortie.periode >= mois(ancienne))
+            .order_by(EmployeeSortie.periode)
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if sortie is not None and sortie.date_declaration_cnss is None and mois(nouvelle) > sortie.periode:
+        sortie.date_declaration_cnss = ancienne
 
 
 def classeur(employes: Sequence[EmployeeReponse]) -> BytesIO:

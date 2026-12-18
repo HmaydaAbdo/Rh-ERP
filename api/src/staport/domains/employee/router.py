@@ -138,22 +138,28 @@ async def reembaucher(
 
 
 @employees.post("/cycles", dependencies=[Depends(exiger(Cycles.CONSULTER))])
-async def cycles(corps: EmployeeCyclesRecherche, session: Session, contexte: Contexte) -> list[EmployeeCycleReponse]:
-    return await contexte.employees.cycles(session, corps)
+async def cycles(
+    corps: EmployeeCyclesRecherche, session: Session, contexte: Contexte, droits: Droits
+) -> list[EmployeeCycleReponse]:
+    return await contexte.employees.cycles(session, corps, droits)
 
 
 @employees.post("/cycles/export", dependencies=[Depends(exiger(Cycles.EXPORTER))])
-async def exporter_cycles(corps: EmployeeCyclesRecherche, session: Session, contexte: Contexte) -> StreamingResponse:
+async def exporter_cycles(
+    corps: EmployeeCyclesRecherche, session: Session, contexte: Contexte, droits: Droits
+) -> StreamingResponse:
     return StreamingResponse(
-        classeur_cycles(await contexte.employees.cycles(session, corps)),
+        classeur_cycles(await contexte.employees.cycles(session, corps, droits)),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": "attachment; filename=Cycles_emploi.xlsx"},
     )
 
 
 @employees.get("/{identifiant}/periodes", dependencies=[Depends(exiger(Action.CONSULTER))])
-async def periodes(identifiant: int, session: Session, contexte: Contexte) -> list[EmployeePeriodeReponse]:
-    return await contexte.employees.periodes(session, identifiant)
+async def periodes(
+    identifiant: int, session: Session, contexte: Contexte, droits: Droits
+) -> list[EmployeePeriodeReponse]:
+    return await contexte.employees.periodes(session, identifiant, droits)
 
 
 @employees.get("/{identifiant}", dependencies=[Depends(exiger(Action.CONSULTER))])

@@ -107,6 +107,13 @@ L'assistant RH n'accède aux employés que par des **outils MCP de lecture**, en
   d’embauche non future ; 15 ans au moins à la date d’embauche ; de 15 à 17 ans, confirmation explicite exigée par
   le serveur. Un chantier clôturé peut être réactivé à l’embauche, sur confirmation, par qui a `CHANTIER_WRITE`.
   Créer demande `EMPLOYEE_CREATE` et l’écriture de l’Identité, de l’Emploi et des Données personnelles ([droits](droits.md)). La fiche porte la période d’emploi en cours.
+- **On recrute d'abord, on déclare ensuite (décision du 2026-12-18, KAN-351).** Une date de déclaration CNSS n'est
+  jamais antérieure à la date d'embauche : refus à la création, à la modification, à la réembauche (`400`) et dans
+  l'import des déclarations (ligne ignorée, avec la date d'embauche). La déclaration appartient à sa **période
+  d'emploi** : un retour a sa nouvelle date d'embauche et sa nouvelle déclaration. Quand la nouvelle remplace celle de
+  la fiche, l'ancienne reste sur le départ qui a clos sa période (`employe_sortie.date_declaration_cnss`,
+  `cnss.archiver_declaration`) ; rien n'est effacé au retour. Une fiche dont la déclaration précède l'embauche de la
+  période en cours est « CNSS à déclarer » et n'a pas d'attestation de travail.
 - Une fiche « En poste » (`ACTIF`) a un chantier et peut avoir une équipe. Une fiche « Sorti »
   (`INACTIF`) n’a ni chantier ni équipe courants. La fonction est conservée. Les bulletins gardent
   leurs affectations de période, même après une sortie ou une mutation. Le statut ne change que par les actions
@@ -148,7 +155,7 @@ Table `employe`, entité `Employee`, auditée et modifiable avec verrou optimist
 | `type_salaire` | `VARCHAR(20)` | Déduit du salaire (≤ 500 DH : `JOURNALIER`, sinon `MENSUEL`), modifiable à la main depuis le formulaire Employé ; `NULL` seulement sans salaire |
 | `statut` | `VARCHAR(20)` | Obligatoire; `ACTIF` à la création, ou `INACTIF` |
 | `matricule_cnss` | `VARCHAR(20)` | Facultatif; chiffres seulement (`ck_employe_matricule_cnss`), unique (`uk_employe_matricule_cnss`) ; révision `0012`, KAN-320 |
-| `date_declaration_cnss` | `DATE` | Facultative; non future ; « depuis le » de l’attestation de travail. Un employé en poste sans elle, ou revenu après une sortie sans déclaration postérieure, est « CNSS à déclarer » (`cnss.a_declarer`, décision du 2026-12-15) : filtre, export Excel et badge de la fiche (`cnssADeclarer`) ; l'attestation de travail garde `cnssARedeclarer` (le retour seul) |
+| `date_declaration_cnss` | `DATE` | Facultative; non future ; « depuis le » de l’attestation de travail. Jamais antérieure à `date_embauche` à l'écriture (KAN-351). Un employé en poste sans elle, revenu après une sortie sans déclaration postérieure, ou dont elle précède l'embauche en cours, est « CNSS à déclarer » (`cnss.a_declarer`, décisions du 2026-12-15 et du 2026-12-18) : filtre, export Excel et badge de la fiche (`cnssADeclarer`) ; l'attestation de travail garde `cnssARedeclarer` (le retour seul) |
 | `civilite` | `VARCHAR(12)` | Facultative; `MONSIEUR` ou `MADAME` (`ck_employe_civilite`, « Mademoiselle » retirée par la révision 0013) ; choisie à l’impression d’une attestation et conservée |
 
 Les relations, statut et date d’embauche sont indexés. Les contraintes de base protègent les
@@ -171,6 +178,7 @@ Table `employe_sortie`, entité `EmployeeSortie`, auditée :
 | `chantier_id` | `BIGINT` | FK vers `chantier` : chantier de la période close, celui de la fiche au moment de la sortie (le dernier bulletin pour une sortie constatée par la paie ; révision `0025` pour les anciennes sorties) |
 | `equipe_id` | `BIGINT` | FK vers `equipe` : équipe de la période close, même source |
 | `import_paie` | `BOOLEAN` | Vrai pour un départ confirmé par l'import de paie (retiré si le mois importé est supprimé) |
+| `date_declaration_cnss` | `DATE` | Déclaration CNSS de la période close ; posée quand une nouvelle déclaration la remplace sur la fiche, vide tant que la fiche la porte encore (révision `0029`, KAN-351) |
 
 L’unicité `(employee_id, periode)` permet plusieurs départs à des mois différents pour une personne
 qui revient puis repart. Les bulletins et départs sont les sources du parcours historique.
@@ -288,9 +296,14 @@ départs et les bulletins (`periodes.py`, KAN-339). La fiche les montre, de la p
 
 | Vue | Contenu |
 |---|---|
-| Tabulaire (`/cycles`) | une ligne par période : employé, rang, situation, embauche, sortie, motif, durée, chantier |
+| Tabulaire (`/cycles`) | une ligne par période : employé, rang, situation, embauche, déclaration CNSS, sortie, motif, durée, chantier |
 | Cartes (`/cycles/cartes`) | une carte par chantier, équipe, fonction ou situation : nombre de périodes, part du total, « Voir la liste » |
 | Analytique (`/cycles/analytique`) | indicateurs, puis répartition par chantier, équipe et fonction, empilée par situation, chaque graphique avec son tableau de données |
+
+**Déclaration CNSS de la période (KAN-351).** Une période close montre la déclaration gardée sur son départ, sinon
+celle de la fiche si elle tombe dans ses mois ; la période en cours montre celle de la fiche si elle ne précède ni son
+embauche ni le dernier départ. Vide : à déclarer. La date ne sort (écran, fiche, export Excel, MCP) que pour qui lit le
+groupe CNSS ([droits](droits.md)).
 
 Indicateurs (calculés sur les périodes filtrées) : périodes ; chantiers et équipes concernés ; employés concernés ;
 réembauchés (employés ayant plus d'une période) ; durée moyenne des périodes terminées, en mois arrondis (les périodes
@@ -359,7 +372,7 @@ ligne retrouve sa fiche par son CIN canonique ; une ligne sans matricule ni date
 elle est comptée et ne change rien. Une ligne qui répète exactement une ligne précédente (même CIN, même
 matricule, même date) est comptée comme doublon (`doublons`) et ne change rien. Comme l’import des fiches, il est
 atomique : une seule ligne refusée (CIN inconnu ou invalide, matricule invalide ou déjà porté par une autre fiche,
-date manquante ou future, CIN ou matricule en doublon contradictoire dans le fichier) refuse tout le fichier, avec
+date manquante, future ou antérieure à la date d'embauche (KAN-351), CIN ou matricule en doublon contradictoire dans le fichier) refuse tout le fichier, avec
 la raison de chaque ligne. Une fiche déjà à jour n’est pas réécrite. Menu « Importer les déclarations CNSS » du bouton « Importer »
 (écran Employés).
 

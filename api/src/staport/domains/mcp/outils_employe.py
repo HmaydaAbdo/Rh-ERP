@@ -317,7 +317,7 @@ def enregistrer(
         async with fabrique()() as session:
             employe = await contexte().employees.lire(session, id, droits)
             departs = await contexte().employees.departs(session, id)
-            periodes = await contexte().employees.periodes(session, id)
+            periodes = await contexte().employees.periodes(session, id, droits)
         return {
             "employe": _fiche(employe, droits),
             "departs": [{"periode": afficher_periode(p), "motif": m.strip() or "NON_PRECISE"} for _, p, m in departs],
@@ -327,6 +327,9 @@ def enregistrer(
                     "sortie": None if p.sortie is None else afficher_periode(p.sortie),
                     "enCours": p.en_cours,
                     "dureeMois": p.duree_mois,
+                    "dateDeclarationCnss": (
+                        None if p.date_declaration_cnss is None else p.date_declaration_cnss.isoformat()
+                    ),
                 }
                 for p in periodes
             ],

@@ -25,6 +25,7 @@ from staport.domains.common.audit_contexte import Auditeur, TypeOperation
 from staport.domains.common.cles import CIN_REGLE, cin_canonique, cin_valide
 from staport.domains.common.fichier import decrire_fichier
 
+from .cnss import DECLARATION_AVANT_EMBAUCHE, archiver_declaration
 from .exceptions import ErreurImportEmployee
 from .models import Employee
 from .schemas import CNSS_REGLE, MATRICULE_MAX, CnssImportReponse, EmployeeLigneIgnoree, matricule_cnss_canonique
@@ -149,6 +150,8 @@ async def importer_cnss(
                 raison = "Date de déclaration manquante ou invalide"
             elif declaration > date.today():
                 raison = "La date de déclaration ne peut pas être future"
+            elif declaration < employes[cin].date_embauche:
+                raison = f"{DECLARATION_AVANT_EMBAUCHE} ({employes[cin].date_embauche:%d/%m/%Y})"
             elif matricule in vus_matricule:
                 raison = f"Matricule CNSS en doublon dans le fichier (CIN {vus_matricule[matricule]})"
             elif porteurs.get(matricule, cin) != cin:
@@ -169,6 +172,7 @@ async def importer_cnss(
         cible.perimetre["lignesIgnorees"] = len(erreurs)
         # Un matricule déjà porté par une autre fiche est refusé plus haut : l'unicité tient à chaque écriture.
         for fiche, matricule, declaration in a_ecrire:
+            await archiver_declaration(s, fiche, declaration)
             fiche.matricule_cnss, fiche.date_declaration_cnss = matricule, declaration
         await s.flush()
         cible.nombre_elements = len(a_ecrire)

@@ -69,11 +69,17 @@ def age_a_l_embauche(naissance: date, embauche: date) -> int:
     return embauche.year - naissance.year - ((embauche.month, embauche.day) < (naissance.month, naissance.day))
 
 
-def _coherence_des_dates(naissance: date | None, declaration_cnss: date | None) -> None:
+DECLARATION_AVANT_EMBAUCHE = "la date de déclaration CNSS ne peut pas précéder la date d'embauche"
+
+
+def _coherence_des_dates(naissance: date | None, declaration_cnss: date | None, embauche: date | None = None) -> None:
+    """`embauche` donnée : on recrute d'abord, on déclare ensuite (KAN-351)."""
     if naissance is not None and naissance >= date.today():
         raise regle_metier("dateNaissance", "la date de naissance doit être passée")
     if declaration_cnss is not None and declaration_cnss > date.today():
         raise regle_metier("dateDeclarationCnss", "la date de déclaration CNSS ne peut pas être future")
+    if declaration_cnss is not None and embauche is not None and declaration_cnss < embauche:
+        raise regle_metier("dateDeclarationCnss", DECLARATION_AVANT_EMBAUCHE)
 
 
 def verifier_embauche(naissance: date, embauche: date) -> None:
@@ -115,7 +121,7 @@ class EmployeeCreationRequete(ModeleApi):
     @model_validator(mode="after")
     def embauche(self):
         verifier_embauche(self.date_naissance, self.date_embauche)
-        _coherence_des_dates(None, self.date_declaration_cnss)
+        _coherence_des_dates(None, self.date_declaration_cnss, self.date_embauche)
         verifier_banque_et_rib(self.banque_id, self.rib)
         if self.salaire is None and self.type_salaire is not None:
             raise regle_metier("typeSansSalaire", "un type de salaire exige un salaire")
@@ -168,7 +174,7 @@ class EmployeeReembaucheRequete(ModeleApi):
     def embauche(self):
         if self.date_embauche > date.today():
             raise regle_metier("dateEmbauche", EMBAUCHE_FUTURE)
-        _coherence_des_dates(None, self.date_declaration_cnss)
+        _coherence_des_dates(None, self.date_declaration_cnss, self.date_embauche)
         return self
 
 
@@ -447,6 +453,8 @@ class EmployeePeriodeReponse(ModeleApi):
     en_cours: bool
     duree_mois: int | None = None
     chantier: str | None = None
+    # Déclaration CNSS de la période (KAN-351) ; vide : à déclarer, ou non lisible sans le droit de la CNSS.
+    date_declaration_cnss: date | None = None
 
 
 class EmployeeCycleReponse(EmployeePeriodeReponse):

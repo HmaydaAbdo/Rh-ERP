@@ -83,6 +83,7 @@ employee_sortie_aud = Table(
     Column("chantier_id", BigInteger),
     Column("equipe_id", BigInteger),
     Column("import_paie", Boolean),
+    Column("date_declaration_cnss", Date),
 )
 Index("idx_employe_sortie_aud_rev", employee_sortie_aud.c.rev)
 registre.enregistrer(
@@ -93,7 +94,16 @@ registre.enregistrer(
         table_aud=employee_sortie_aud,
         champs=tuple(
             ChampAudite(c, c, c)
-            for c in ("employee_id", "periode", "motif", "date_embauche", "chantier_id", "equipe_id", "import_paie")
+            for c in (
+                "employee_id",
+                "periode",
+                "motif",
+                "date_embauche",
+                "chantier_id",
+                "equipe_id",
+                "import_paie",
+                "date_declaration_cnss",
+            )
         ),
     )
 )

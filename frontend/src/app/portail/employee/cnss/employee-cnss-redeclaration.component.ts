@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { finalize } from 'rxjs';
 
@@ -21,7 +22,7 @@ function toIsoDate(date: Date): string {
  */
 @Component({
   selector: 'app-employee-cnss-redeclaration',
-  imports: [BadgeComponent, ButtonComponent, DateInputComponent, DialogComponent],
+  imports: [BadgeComponent, ButtonComponent, DateInputComponent, DatePipe, DialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (employee().cnssADeclarer) {
@@ -32,17 +33,21 @@ function toIsoDate(date: Date): string {
         }
       </div>
       <stp-dialog header="Nouvelle déclaration CNSS" width="420px" [(open)]="ouvert">
-        <p>{{ employee().nomPrenom }} est revenu(e) après une sortie. Le numéro CNSS est gardé.</p>
+        <p>La déclaration enregistrée date d’avant l’embauche en cours de {{ employee().nomPrenom }}. Le numéro CNSS est gardé.</p>
         <div class="field">
           <label for="redeclarationDate">Date de la nouvelle déclaration</label>
           <stp-date-input inputId="redeclarationDate" [(value)]="date" />
           @if (future()) {
             <small role="alert" class="field__error">La date de déclaration CNSS ne peut pas être future.</small>
+          } @else if (avantEmbauche()) {
+            <small role="alert" class="field__error">
+              La déclaration ne peut pas précéder la date d’embauche ({{ employee().dateEmbauche | date: 'dd/MM/yyyy' }}).
+            </small>
           }
         </div>
         <div class="flex justify-end gap-2 mt-4">
           <button stp-button type="button" variant="secondary" (click)="ouvert.set(false)">Annuler</button>
-          <button stp-button type="button" [disabled]="date() === null || future()" [loading]="enCours()" (click)="enregistrer()">Enregistrer</button>
+          <button stp-button type="button" [disabled]="date() === null || future() || avantEmbauche()" [loading]="enCours()" (click)="enregistrer()">Enregistrer</button>
         </div>
       </stp-dialog>
     }
@@ -65,6 +70,11 @@ export class EmployeeCnssRedeclarationComponent {
     return date !== null && toIsoDate(date) > toIsoDate(new Date());
   });
 
+  protected readonly avantEmbauche = computed(() => {
+    const date = this.date();
+    return date !== null && toIsoDate(date) < this.employee().dateEmbauche;
+  });
+
   protected ouvrir(): void {
     this.date.set(null);
     this.ouvert.set(true);
@@ -72,7 +82,7 @@ export class EmployeeCnssRedeclarationComponent {
 
   protected enregistrer(): void {
     const date = this.date();
-    if (date === null || this.future()) {
+    if (date === null || this.future() || this.avantEmbauche()) {
       return;
     }
     const employe = this.employee();

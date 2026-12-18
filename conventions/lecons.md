@@ -333,3 +333,12 @@ banque avec genre. Le même jour, l'Analytique des banques annonçait « employ�
 `prod_20261218`, fichier réel de l'import) ; une donnée facultative ne bloque pas une action, elle se complète sur place
 (`conventions/frontend.md`, « L'action se termine là où elle commence ») ; un téléchargement (Blob) en erreur doit montrer la
 raison du serveur (`error.interceptor.ts` relit le Blob).
+
+## 2026-12-18 : une règle métier absente de l'écriture laisse des centaines de fiches incohérentes
+
+« On recrute d'abord, on déclare ensuite » n'était vérifiée nulle part : en production, 424 fiches sur 1 297 portaient une
+déclaration CNSS antérieure à leur date d'embauche (écart médian de 12 jours, jusqu'à plusieurs années), entrées par le
+formulaire, la réembauche et l'import CNSS. L'audit dans l'application ne l'a montré qu'en saisissant exprès une date fausse.
+**Règle** : une règle entre deux champs se pose à chaque écriture (création, modification, action métier, chaque import),
+se teste par un refus, et sa première mise en place vient avec la reprise auditée des données existantes, rejouée sur une
+copie de la production (KAN-351, révision `0029`).

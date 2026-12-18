@@ -178,7 +178,11 @@ export class EmployeeReembaucheComponent {
       return 'La date de déclaration CNSS ne peut pas être future.';
     }
     const minimale = this.preparation()?.dateEmbaucheMinimale;
-    return minimale && iso < minimale ? 'Cette date est d’avant le départ : saisissez la nouvelle ou laissez vide.' : null;
+    if (minimale && iso < minimale) {
+      return 'Cette date est d’avant le départ : saisissez la nouvelle ou laissez vide.';
+    }
+    const embauche = this.dateEmbauche();
+    return embauche !== null && iso < toIsoDate(embauche) ? 'La déclaration CNSS ne peut pas précéder la nouvelle date d’embauche.' : null;
   });
 
   protected readonly ageMineur = computed(() => {

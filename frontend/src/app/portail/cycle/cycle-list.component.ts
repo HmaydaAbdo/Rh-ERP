@@ -54,6 +54,9 @@ import { situationDe, SITUATIONS } from './cycle.model';
             @case ('dateEmbauche') {
               {{ ligne.dateEmbauche ? (ligne.dateEmbauche | date: 'dd/MM/yyyy') : '—' }}
             }
+            @case ('dateDeclarationCnss') {
+              {{ ligne.dateDeclarationCnss ? (ligne.dateDeclarationCnss | date: 'dd/MM/yyyy') : '—' }}
+            }
             @case ('sortie') {
               @if (ligne.sortie) {
                 <span class="app-capitalize">{{ libellePeriode(ligne.sortie) }}</span>
@@ -98,6 +101,7 @@ export class CycleListComponent {
     { field: 'numero', header: 'Période', minWidth: 90, align: 'text-center' },
     { field: 'situation', header: 'Situation', minWidth: 120 },
     { field: 'dateEmbauche', header: 'Date d’embauche', shortHeader: 'Embauche', minWidth: 120 },
+    { field: 'dateDeclarationCnss', header: 'Déclaration CNSS', shortHeader: 'CNSS', minWidth: 130 },
     { field: 'sortie', header: 'Mois de sortie', shortHeader: 'Sortie', minWidth: 140 },
     { field: 'motif', header: 'Motif', minWidth: 130 },
     { field: 'dureeMois', header: 'Durée', minWidth: 120 },

@@ -109,8 +109,10 @@ def manques(x: Employee, derniere_sortie: int | None = None) -> list[str]:
         raisons.append("le matricule CNSS n'est pas renseigné")
     if x.date_declaration_cnss is None:
         raisons.append("la date de déclaration CNSS n'est pas renseignée")
-    elif a_redeclarer(x.statut, x.date_declaration_cnss, derniere_sortie):
-        raisons.append("la date de déclaration CNSS date d'avant son retour : saisissez la nouvelle")
+    elif a_redeclarer(x.statut, x.date_declaration_cnss, derniere_sortie, x.date_embauche):
+        raisons.append(
+            "la date de déclaration CNSS date d'avant son embauche ou avant son retour : saisissez la nouvelle"
+        )
     return raisons
 
 

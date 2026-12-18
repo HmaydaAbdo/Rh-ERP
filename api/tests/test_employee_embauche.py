@@ -417,7 +417,8 @@ def test_au_retour_la_cnss_est_a_redeclarer_sans_bloquer_la_reembauche(plateform
     perimee = plateforme.client.post(
         f"{url}/reembauche", headers=entetes, json=retour | {"dateDeclarationCnss": "2024-06-30"}
     )
-    assert perimee.status_code == 400 and "06/2024" in perimee.json()["message"], perimee.text
+    # KAN-351 : une déclaration d'avant la nouvelle embauche (donc d'avant le départ) est refusée.
+    assert perimee.status_code == 400 and "précéder la date d'embauche" in perimee.json()["message"], perimee.text
 
     revenu = plateforme.client.post(f"{url}/reembauche", headers=entetes, json=retour).json()["employe"]
     assert (revenu["cnssARedeclarer"], revenu["matriculeCnss"], revenu["dateDeclarationCnss"]) == (
@@ -438,6 +439,53 @@ def test_au_retour_la_cnss_est_a_redeclarer_sans_bloquer_la_reembauche(plateform
     assert declare.status_code == 200, declare.text
     assert (declare.json()["cnssARedeclarer"], liste()) == (False, [])
     assert attester().status_code == 200
+    # KAN-351 : chaque période garde sa déclaration ; la première reste sur le départ qui l'a close.
+    periodes = plateforme.client.get(f"{url}/periodes", headers=entetes).json()
+    assert [p["dateDeclarationCnss"] for p in periodes] == ["2024-01-05", "2024-09-03"]
+    cycles = plateforme.client.post("/employees/cycles", headers=entetes, json={"cin": cree["cin"]}).json()
+    assert [c["dateDeclarationCnss"] for c in cycles] == ["2024-01-05", "2024-09-03"]
+    with plateforme.moteur.connect() as c:
+        gardee = c.execute(
+            text("SELECT date_declaration_cnss FROM employe_sortie WHERE employee_id = :i"), {"i": cree["id"]}
+        ).scalar_one()
+    assert gardee == date(2024, 1, 5)
+
+
+def test_une_declaration_cnss_ne_precede_jamais_l_embauche(plateforme: Plateforme, connecter: Any) -> None:
+    """KAN-351 : on recrute d'abord, on déclare ensuite, à la création, à la modification et au retour."""
+    entetes, fonction, chantier, marque = _jeu(plateforme, connecter)
+    matricule = f"6{uuid4().int % 10**8}"
+    avant = _corps(fonction, chantier, marque, matriculeCnss=matricule, dateDeclarationCnss="2024-01-01")
+    refus = plateforme.client.post("/employees", headers=entetes, json=avant)
+    assert refus.status_code == 400 and "précéder la date d'embauche" in refus.text, refus.text
+
+    cree = plateforme.client.post("/employees", headers=entetes, json=avant | {"dateDeclarationCnss": "2024-01-02"})
+    assert cree.status_code == 201, cree.text
+    fiche = cree.json()
+    url = f"/employees/{fiche['id']}"
+    assert (fiche["cnssADeclarer"], fiche["cnssARedeclarer"]) == (False, False)
+
+    for corps in ({"dateDeclarationCnss": "2023-12-31"}, {"dateEmbauche": "2024-01-10"}):
+        refus = plateforme.client.put(url, headers=entetes, json={"version": fiche["version"]} | corps)
+        assert refus.status_code == 400 and "précéder la date d'embauche" in refus.text, refus.text
+    ensemble = {"version": fiche["version"], "dateEmbauche": "2024-01-10", "dateDeclarationCnss": "2024-01-12"}
+    accepte = plateforme.client.put(url, headers=entetes, json=ensemble)
+    assert accepte.status_code == 200, accepte.text
+
+    sorti = plateforme.client.post(
+        f"{url}/sortie",
+        headers=entetes,
+        json={"version": accepte.json()["version"], "periode": "2024-06", "motif": "STC"},
+    ).json()["employe"]
+    retour = {
+        "version": sorti["version"],
+        "dateEmbauche": "2024-09-10",
+        "fonctionId": fonction["id"],
+        "chantierId": chantier["id"],
+        "dateDeclarationCnss": "2024-09-03",
+    }
+    refus = plateforme.client.post(f"{url}/reembauche", headers=entetes, json=retour)
+    assert refus.status_code == 400 and "précéder la date d'embauche" in refus.text, refus.text
 
 
 def test_jamais_declare_a_la_cnss_est_a_declarer(plateforme: Plateforme, connecter: Any) -> None:

@@ -22,7 +22,7 @@ RACINE = Path(__file__).resolve().parent.parent
 SCRIPTS_V44 = list((RACINE / "src" / "staport" / "migrations" / "base_v44").glob("V*.sql"))
 
 COMPTE_APP = "staport_app"
-TETE = "0028_fusion_salaire_zero_accepte"
+TETE = "0029_declaration_cnss_par_cycle"
 MOT_DE_PASSE_APP = "mdp-app-essai"
 
 
@@ -1179,4 +1179,105 @@ def test_la_revision_0027_cree_les_banques_les_droits_et_les_garde_fous_du_rib(
     with moteur.connect() as c:
         assert c.execute(text("SELECT to_regclass('banque')")).scalar_one() is None
         assert c.execute(text("SELECT count(*) FROM permission WHERE code LIKE '%BANQUE%'")).scalar_one() == 0
+    moteur.dispose()
+
+
+def test_la_revision_0029_aligne_l_embauche_sur_la_declaration_cnss_et_range_celle_d_un_cycle_precedent(
+    creer_base: Callable[[str], str],
+) -> None:
+    url = creer_base("declaration_cnss_par_cycle")
+    command.upgrade(_config(url), "0028_fusion_salaire_zero_accepte")
+    moteur = create_engine(url)
+    with moteur.begin() as c:
+        fonction = c.execute(text("INSERT INTO fonction (abreviation) VALUES ('MACON') RETURNING id")).scalar_one()
+        chantier = c.execute(text("INSERT INTO chantier (code) VALUES ('C001') RETURNING id")).scalar_one()
+
+        def employe(identifiant: int, embauche: str, declaration: str | None, statut: str = "ACTIF") -> None:
+            c.execute(
+                text(
+                    "INSERT INTO employe (id, nom_prenom, cin, date_naissance, date_embauche, fonction_id, "
+                    "chantier_id, statut, matricule_cnss, date_declaration_cnss) OVERRIDING SYSTEM VALUE VALUES "
+                    "(:i, 'X ESSAI', :cin, '1990-01-01', :d, :f, CASE WHEN :s = 'ACTIF' THEN :c END, :s, :m, :cnss)"
+                ),
+                {
+                    "i": identifiant,
+                    "cin": f"CN{identifiant}",
+                    "d": embauche,
+                    "f": fonction,
+                    "c": chantier,
+                    "s": statut,
+                    "m": None if declaration is None else str(identifiant),
+                    "cnss": declaration,
+                },
+            )
+
+        def bulletin(identifiant: int, periode: int) -> None:
+            c.execute(
+                text(
+                    "INSERT INTO paie (employee_id, periode, fonction_id, chantier_id, nombre_jours_travailles, "
+                    "salaire_mensuel, salaire_total) VALUES (:e, :p, :f, :c, 20, 4000, 4000)"
+                ),
+                {"e": identifiant, "p": periode, "f": fonction, "c": chantier},
+            )
+
+        def sortie(identifiant: int, periode: int, embauche: str) -> None:
+            c.execute(
+                text(
+                    "INSERT INTO employe_sortie (employee_id, periode, motif, date_embauche) VALUES (:e, :p, 'STC', :d)"
+                ),
+                {"e": identifiant, "p": periode, "d": embauche},
+            )
+
+        # 901 : déclaré douze jours avant l'embauche. 902 : en règle. 903 : un bulletin précède le mois de déclaration.
+        employe(901, "2026-09-20", "2026-09-08")
+        employe(902, "2026-09-01", "2026-09-08")
+        employe(903, "2026-11-15", "2026-10-05")
+        bulletin(903, 202609)
+        # 904 : sorti, déclaré avant l'embauche de la période que sa sortie a close.
+        employe(904, "2026-08-20", "2026-08-03", "INACTIF")
+        sortie(904, 202610, "2026-08-20")
+        # 905 : réembauché, la déclaration date de sa première période, elle-même antérieure à sa première embauche.
+        employe(905, "2026-11-02", "2026-03-10")
+        sortie(905, 202609, "2026-03-25")
+        # 906 : jamais déclaré.
+        employe(906, "2026-09-20", None)
+
+    command.upgrade(_config(url), "head")
+
+    with moteur.connect() as c:
+        fiches = {
+            i: (embauche, declaration)
+            for i, embauche, declaration in c.execute(
+                text("SELECT id, date_embauche, date_declaration_cnss FROM employe WHERE id BETWEEN 901 AND 906")
+            ).all()
+        }
+        assert fiches == {
+            901: (date(2026, 9, 8), date(2026, 9, 8)),
+            902: (date(2026, 9, 1), date(2026, 9, 8)),
+            903: (date(2026, 9, 1), date(2026, 10, 5)),
+            904: (date(2026, 8, 3), date(2026, 8, 3)),
+            905: (date(2026, 11, 2), date(2026, 3, 10)),  # la période en cours reste « CNSS à déclarer »
+            906: (date(2026, 9, 20), None),
+        }
+        sorties = {
+            i: (embauche, declaration)
+            for i, embauche, declaration in c.execute(
+                text("SELECT employee_id, date_embauche, date_declaration_cnss FROM employe_sortie")
+            ).all()
+        }
+        assert sorties == {904: (date(2026, 8, 3), None), 905: (date(2026, 3, 10), date(2026, 3, 10))}
+        assert c.execute(text("SELECT count(*) FROM employe_aud WHERE revtype = 1")).scalar_one() == 3
+        assert c.execute(text("SELECT count(*) FROM employe_sortie_aud WHERE revtype = 1")).scalar_one() == 2
+        journal = c.execute(
+            text(
+                "SELECT action, nombre_elements FROM audit_journal "
+                "WHERE perimetre ->> 'migration' = '0029_declaration_cnss_par_cycle'"
+            )
+        ).all()
+        assert [tuple(ligne) for ligne in journal] == [("EMPLOYE_MODIFICATION", 5)]
+    command.downgrade(_config(url), "0028_fusion_salaire_zero_accepte")
+    command.upgrade(_config(url), "head")
+    with moteur.connect() as c:
+        # Rejouée sur une base déjà reprise, la révision ne touche plus aucune fiche.
+        assert c.execute(text("SELECT count(*) FROM employe_aud WHERE revtype = 1")).scalar_one() == 3
     moteur.dispose()

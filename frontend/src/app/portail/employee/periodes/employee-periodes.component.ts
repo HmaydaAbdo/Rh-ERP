@@ -32,6 +32,9 @@ import { EmployeeService } from '../services/employee.service';
                 } @else {
                   Date d’embauche à vérifier
                 }
+                @if (periode.dateDeclarationCnss) {
+                  <small>Déclaré à la CNSS le {{ periode.dateDeclarationCnss | date: 'dd/MM/yyyy' }}</small>
+                }
                 @if (periode.sortie) {
                   <small>Sortie en {{ libellePeriode(periode.sortie) }} : {{ libelleMotif(periode.motif ?? '') }}</small>
                 }

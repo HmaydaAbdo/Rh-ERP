@@ -79,3 +79,6 @@ class EmployeeSortie(Base):
     equipe_id: Mapped[int | None] = mapped_column(ForeignKey("equipe.id", ondelete="SET NULL"))
     # Départ enregistré par un import de paie (révision 0018) : la suppression du mois l'efface avec lui (KAN-340).
     import_paie: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    # Déclaration CNSS de la période close (révision 0029, KAN-351) : posée quand une nouvelle déclaration la remplace
+    # sur la fiche ; vide tant que la fiche porte encore celle de cette période.
+    date_declaration_cnss: Mapped[date | None] = mapped_column(Date)
