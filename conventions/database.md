@@ -79,6 +79,8 @@ backfill sûr et sa stratégie de déploiement.
 - Un identifiant de révision n'est jamais réutilisé.
 - Un fichier de migration poussé sur la branche principale **ne se supprime jamais** : des bases peuvent porter son
   identifiant. Pour abandonner son effet, le vider et corriger par une nouvelle révision.
+  Garde-fou : `api/tests/test_revisions_publiees.py` (sans base) échoue si une révision publiée disparaît ; toute
+  nouvelle révision s'inscrit dans `REVISIONS_PUBLIEES`.
 - Une migration ne doit faire qu'une chose cohérente (une table, une évolution logique) — pas de
   fichier fourre-tout accumulant plusieurs changements sans rapport.
 
