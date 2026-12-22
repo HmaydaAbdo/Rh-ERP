@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from staport.domains.employee.periodes import Affectation, Depart, bornes_embauche, periodes_emploi
+from staport.domains.employee.periodes import Affectation, Depart, bornes_embauche, embauche_attendue, periodes_emploi
 
 AUCUN: set[int] = set()
 
@@ -23,6 +23,30 @@ AUCUN: set[int] = set()
 )
 def test_bornes_de_la_periode(departs: set[int], bulletins: set[int], actif: bool, attendu: object) -> None:
     assert bornes_embauche(departs, bulletins, actif=actif) == attendu
+
+
+RETOUR = date(2024, 9, 15)
+PREMIERE = date(2024, 2, 10)
+
+
+@pytest.mark.parametrize(
+    ("periode", "actif", "departs", "attendue"),
+    [
+        (202408, True, [], RETOUR),  # jamais sorti : avant l'embauche
+        (202409, True, [], None),  # le mois de l'embauche, même commencé
+        (202406, True, [(202406, PREMIERE)], None),  # période close : le mois de la sortie
+        (202402, True, [(202406, PREMIERE)], None),
+        (202401, True, [(202406, PREMIERE)], PREMIERE),  # avant la première embauche
+        (202401, True, [(202406, None)], None),  # embauche de la période close inconnue : accepté
+        (202408, True, [(202406, PREMIERE)], RETOUR),  # entre la sortie et le retour
+        (202412, False, [(202410, RETOUR)], None),  # après la dernière sortie : relève de la réembauche
+        (202408, False, [], RETOUR),  # sorti sans départ enregistré
+    ],
+)
+def test_un_mois_sans_emploi_nomme_l_embauche_qu_il_precede(
+    periode: int, actif: bool, departs: list[tuple[int, date | None]], attendue: date | None
+) -> None:
+    assert embauche_attendue(periode, embauche=RETOUR, actif=actif, departs=departs) == attendue
 
 
 def _periodes(

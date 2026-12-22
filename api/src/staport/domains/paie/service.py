@@ -18,6 +18,7 @@ from staport.domains.employee.assistants import autoriser_depart_par_bulletin
 from staport.domains.employee.droits import DroitsEmploye
 from staport.domains.employee.exceptions import EmployeeIntrouvable
 from staport.domains.employee.models import Employee, EmployeeSortie, EmployeeStatut
+from staport.domains.employee.periodes import embauche_attendue
 from staport.domains.equipe.models import Equipe
 from staport.domains.function.models import Fonction
 from staport.domains.heuresupp import ecouteur as ecouteur_heures_supp
@@ -28,6 +29,7 @@ from .analytique import Ligne, construire_analytique
 from .cartes import chantiers as construire_chantiers
 from .cartes import periodes as construire_periodes
 from .exceptions import (
+    BulletinAvantEmbauche,
     PaieDejaExistante,
     PaieGroupeModifie,
     PaieGroupeRestaurationConflit,
@@ -343,6 +345,7 @@ class ServicePaie:
             if await repository.existe(s, r.employee_id, r.periode):
                 raise PaieDejaExistante(r.employee_id, r.periode)
             await self._verifier_retour(s, employe, r.periode)
+            await self._verifier_embauche(s, employe, r.periode)
             await self._verifier_references(s, r.equipe_id, r.fonction_id, r.chantier_id)
             x = Paie(**r.model_dump())
             s.add(x)
@@ -382,6 +385,26 @@ class ServicePaie:
             borne = (await s.execute(select(func.max(Paie.periode)).where(Paie.employee_id == employe.id))).scalar()
         if borne is not None and periode > borne:
             raise ReembaucheRequise(employe.nom_prenom, depart)
+
+    @staticmethod
+    async def _verifier_embauche(s: AsyncSession, employe: Employee, periode: int) -> None:
+        """Un bulletin d'un mois antérieur à l'embauche est refusé (KAN-354) ; celui d'une période d'emploi close reste
+        accepté."""
+        departs = (
+            await s.execute(
+                select(EmployeeSortie.periode, EmployeeSortie.date_embauche).where(
+                    EmployeeSortie.employee_id == employe.id
+                )
+            )
+        ).all()
+        embauche = embauche_attendue(
+            periode,
+            embauche=employe.date_embauche,
+            actif=employe.statut == EmployeeStatut.ACTIF,
+            departs=[(d.periode, d.date_embauche) for d in departs],
+        )
+        if embauche is not None:
+            raise BulletinAvantEmbauche(employe.nom_prenom, periode, embauche)
 
     async def _verifier_references(
         self, s: AsyncSession, equipe_id: int | None, fonction_id: int, chantier_id: int

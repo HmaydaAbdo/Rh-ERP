@@ -22,10 +22,12 @@ from staport.domains.employee.assistants import (
 from staport.domains.employee.comptes import ComptesEmploye
 from staport.domains.employee.droits import DroitsEmploye, Groupe
 from staport.domains.employee.models import Employee, EmployeeSortie, EmployeeStatut
+from staport.domains.employee.periodes import embauche_attendue
+from staport.domains.employee.periodes import mois as mois_du_jour
 from staport.domains.equipe.models import Equipe
 from staport.domains.function.models import Fonction
 
-from .exceptions import ErreurImportPaie
+from .exceptions import ErreurImportPaie, raison_avant_embauche
 from .models import Paie
 from .observation import MOTIF_ABANDON, MOTIFS_SORTIE, est_sortie, motif_de_observation, normaliser_observation
 from .periode import afficher_periode, mois_precedent, mois_suivant
@@ -407,15 +409,14 @@ class ServiceImportPaie:
                     await session.execute(select(EmployeeSortie.employee_id).where(EmployeeSortie.periode == periode))
                 ).scalars()
             )
-            derniers_departs: dict[int, int] = dict(
-                (
-                    await session.execute(
-                        select(EmployeeSortie.employee_id, func.max(EmployeeSortie.periode)).group_by(
-                            EmployeeSortie.employee_id
-                        )
-                    )
-                ).all()
-            )
+            departs_connus: dict[int, list[tuple[int, date | None]]] = {}
+            for d in (
+                await session.execute(
+                    select(EmployeeSortie.employee_id, EmployeeSortie.periode, EmployeeSortie.date_embauche)
+                )
+            ).all():
+                departs_connus.setdefault(d.employee_id, []).append((d.periode, d.date_embauche))
+            derniers_departs = {i: max(mois_sortie for mois_sortie, _ in d) for i, d in departs_connus.items()}
             payes_le_mois_precedent = frozenset(
                 (
                     await session.execute(select(Paie.employee_id).where(Paie.periode == mois_precedent(periode)))
@@ -585,6 +586,23 @@ class ServiceImportPaie:
                 )
             if cin and cin.upper() in employees:
                 employe = employees[cin.upper()]
+                embauche = embauche_attendue(
+                    periode,
+                    embauche=employe.date_embauche,
+                    actif=employe.statut == EmployeeStatut.ACTIF,
+                    departs=departs_connus.get(employe.id, []),
+                )
+                if embauche is not None:
+                    erreurs.append(
+                        PaieImportErreur(
+                            numero_ligne=numero,
+                            cin=cin,
+                            nom_prenom=nom,
+                            champ="dateEmbauche",
+                            valeur=f"{embauche:%d/%m/%Y}",
+                            raison=raison_avant_embauche(periode, embauche),
+                        )
+                    )
                 champs: list[PaieImportChamp] = []
                 # Nom, fonction, chantier et équipe du fichier s'appliquent seuls à l'import (la fiche suit le dernier
                 # bulletin) : aucune confirmation. Seule une révision de salaire demande un choix.
@@ -1124,6 +1142,11 @@ class ServiceImportPaie:
                         if fonction is None or chantier is None or (ligne[12] and equipe is None):
                             raise ErreurImportPaie(
                                 "La création référence une Fonction, un Chantier ou une Équipe absente."
+                            )
+                        if mois_du_jour(correction.date_embauche) > periode:
+                            raise ErreurImportPaie(
+                                f"Ligne {correction.numero_ligne} : la date d'embauche ne peut pas dépasser "
+                                f"{afficher_periode(periode)}, le mois importé."
                             )
                         autoriser_creation(
                             droits,

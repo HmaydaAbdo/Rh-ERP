@@ -580,6 +580,38 @@ def test_un_inactif_marque_stc_garde_son_bulletin_sans_depart_ni_retour(
     assert _bulletins(plateforme, jeu) == 3
 
 
+def test_un_bulletin_anterieur_a_l_embauche_bloque_l_import(
+    plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
+) -> None:
+    """KAN-354 : la ligne est signalée à l'analyse, et l'import est refusé tant qu'elle reste."""
+    entetes = _entetes(connecter)
+    contenu = _classeur_mois(jeu, [("A", 26, 1000, None)])
+    with plateforme.moteur.begin() as c:
+        c.execute(text("UPDATE employe SET date_embauche = '2999-12-01' WHERE id = :e"), {"e": jeu.present})
+
+    analyse = _analyser(plateforme, entetes, jeu, contenu).json()
+
+    assert [(e["champ"], e["valeur"]) for e in analyse["erreurs"]] == [("dateEmbauche", "01/12/2999")]
+    assert "antérieure à l'embauche" in analyse["erreurs"][0]["raison"]
+    assert _importer(plateforme, entetes, jeu, contenu, [], retour=False).status_code == 400
+    assert _bulletins(plateforme, jeu) == 0
+
+
+def test_creer_une_fiche_inconnue_demande_une_embauche_au_plus_tard_dans_le_mois_importe(
+    plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
+) -> None:
+    creation = {"numeroLigne": 4, "dateNaissance": "1990-01-01", "dateEmbauche": "2024-02-01"}
+    reponse = plateforme.client.post(
+        "/paie/import/corrections",
+        headers=_entetes(connecter),
+        data={"periode": "2024-01", "corrections": json.dumps({"creer": [creation]})},
+        files={"file": ("paie.xlsx", _classeur_mois(jeu, [("Z", 26, 1000, None)]), TYPE_XLSX)},
+    )
+
+    assert reponse.status_code == 400, reponse.text
+    assert "la date d'embauche ne peut pas dépasser 2024-01" in reponse.json()["message"]
+
+
 def test_aligner_la_fiche_d_un_inactif_ne_lui_donne_pas_de_chantier(
     plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
 ) -> None:

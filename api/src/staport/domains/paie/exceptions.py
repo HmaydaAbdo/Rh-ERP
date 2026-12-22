@@ -1,3 +1,4 @@
+from datetime import date
 from http import HTTPStatus
 
 from staport.platform.erreurs import ErreurMetier
@@ -33,6 +34,20 @@ class ReembaucheRequise(ErreurMetier):
     def __init__(self, nom: str, periode_sortie: int | None):
         quand = f" en {afficher_periode(periode_sortie)}" if periode_sortie is not None else ""
         super().__init__(f"{nom} est sorti(e){quand} : réembauchez-le/la avant d'enregistrer ce bulletin.")
+
+
+def raison_avant_embauche(periode: int, embauche: date) -> str:
+    return (
+        f"la paie de {afficher_periode(periode)} est antérieure à l'embauche du {embauche:%d/%m/%Y} : corrigez la date "
+        "d'embauche de la fiche, ou retirez ce bulletin"
+    )
+
+
+class BulletinAvantEmbauche(ErreurMetier):
+    """Bulletin d'un mois où la personne n'était pas encore employée (HTTP 400, KAN-354)."""
+
+    def __init__(self, nom: str, periode: int, embauche: date) -> None:
+        super().__init__(f"{nom} : {raison_avant_embauche(periode, embauche)}.")
 
 
 class PeriodeObligatoire(ErreurMetier):

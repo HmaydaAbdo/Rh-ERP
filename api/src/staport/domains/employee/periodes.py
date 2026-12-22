@@ -30,6 +30,23 @@ def bornes_embauche(
     return apres, min(suivants, default=None)
 
 
+def embauche_attendue(
+    periode: int, *, embauche: date, actif: bool, departs: Collection[tuple[int, date | None]]
+) -> date | None:
+    """La date d'embauche que ce mois précède, si la personne n'était pas employée ce mois-là ; `None` s'il est couvert.
+
+    `departs` : le mois de chaque départ et la date d'embauche de la période qu'il a close (vide : inconnue, le mois est
+    alors accepté). Un mois postérieur au dernier départ d'un employé sorti n'est pas jugé ici : il relève de la
+    réembauche."""
+    apres = 0
+    for fin, debut in sorted(departs, key=lambda d: d[0]):
+        if periode <= fin:
+            return debut if debut is not None and apres < mois(debut) <= fin and periode < mois(debut) else None
+        apres = fin
+    ouverte = actif or not departs
+    return embauche if ouverte and apres < mois(embauche) and periode < mois(embauche) else None
+
+
 @dataclass(frozen=True, slots=True)
 class Affectation:
     chantier_id: int | None = None

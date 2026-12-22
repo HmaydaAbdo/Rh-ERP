@@ -139,6 +139,7 @@ async def test_analyse_signale_un_bulletin_deja_present_avant_import(
                 [
                     Ligne(
                         id=7,
+                        date_embauche=date(2020, 1, 1),
                         cin="AA1",
                         nom_prenom="Alice",
                         fonction_id=1,

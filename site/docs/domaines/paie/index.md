@@ -216,6 +216,13 @@ n'altèrent pas les affectations déjà conservées dans les bulletins.
 - `employeeId` et `periode` sont **immuables après création** : `PaieUpdateRequestDto` ne les
   expose pas. Un bulletin est un document historique — le corriger reviendrait à en créer un autre
   pour un employé/mois différent, jamais à réassigner un bulletin existant.
+- **Un bulletin n'est jamais antérieur à l'embauche** (KAN-354, `embauche_attendue`) : le mois doit tomber dans une période
+  d'emploi, celle en cours ou une période close par une sortie. Sinon la saisie est refusée (`400`), et l'analyse de
+  l'import signale la ligne (`dateEmbauche`), ce qui bloque l'import jusqu'à la correction de la date d'embauche ou du
+  fichier. Une période close dont la date d'embauche est inconnue n'est pas contrôlée. À l'import, une fiche créée sur
+  place a une date d'embauche au plus tard dans le mois importé. Modifier un bulletin existant ou restaurer un groupe
+  supprimé n'est pas concerné. Vérifié sur la copie de production du 18/12/2026 : 3 967 bulletins, aucun refusé.
+- Plus de 31 jours travaillés et un total sans rapport avec le salaire sont acceptés (décision du 2026-12-18).
 - `fonction`/`chantier` restent modifiables après création (correction d'une erreur de saisie),
   `equipe` aussi (`equipeId`, facultatif : `null` = sans équipe ; un id inconnu est rejeté). Le sélecteur propose
   « Orphelins (sans équipe) » et traduit ce choix en `null`, sans envoyer l'identifiant de filtre `0`.
@@ -314,7 +321,8 @@ date d'embauche (période close) ne changent plus la fiche. Le salaire de la fic
 
 | Sorte | Exemples | Se règle |
 |---|---|---|
-| **Erreur du fichier** | Champ obligatoire manquant ; valeur négative ; **salaire à 0** (une ligne porte toujours le salaire de l'employé ; un employé sans paie ce mois-ci n'est pas dans le fichier) ; jours dépassant la capacité entière après arrondi ; observation de plus de 255 caractères ; nom de plus de 150 ; CIN en double ; chantier introuvable ; équipe introuvable ; fonction introuvable pour qui n'a pas `FUNCTION_WRITE` | Dans le fichier, puis réimport. Les groupes d'erreurs disent le problème exact (« Chantier introuvable », « Chantier clôturé », « Fonction introuvable ») |
+| **Erreur du fichier** | Champ obligatoire manquant ; valeur négative ; **mois antérieur à la date d'embauche** (corriger la date sur la fiche, ou retirer la ligne) ; jours dépassant la capacité entière après arrondi ; observation de plus de 255 caractères ; nom de plus de 150 ; CIN en double ; chantier introuvable ; équipe introuvable ; fonction introuvable pour qui n'a pas `FUNCTION_WRITE` | Dans le fichier, puis réimport. Les groupes d'erreurs disent le problème exact (« Chantier introuvable », « Chantier clôturé », « Fonction introuvable ») |
+| **Salaire à 0** | La personne est payée hors paie ce mois-ci | Avertissement `SALAIRE_ZERO`, à confirmer (« Ignorer et conserver 0 ») |
 | **Chantier clôturé** | Une ou plusieurs lignes citent un chantier clôturé (le message liste les lignes). **Avec `CHANTIER_WRITE`, ce n'est plus un problème** : l'analyse l'annonce (`chantiersARouvrir`) et l'import le rouvre dans sa transaction | Sans `CHANTIER_WRITE` : « Rouvrir le chantier » ici (droits `CHANTIER_READ` et `CHANTIER_WRITE`), le fichier est réanalysé tel quel — ou corriger le chantier dans le fichier |
 | **CIN inconnu** | Le CIN n'a pas de fiche | Ici : créer l'employé avec les valeurs du fichier et ce qu'il n'a pas (date de naissance, date d'embauche, type de salaire) — ou corriger le CIN dans le fichier |
 | **Écart avec la fiche** | Nom (comparé sans casse et avec un seul espace entre les mots), fonction, chantier, équipe ou salaire différents | Ici : « Mettre à jour la fiche » (une à une ou toutes), la ligne disparaît — ou corriger le fichier |

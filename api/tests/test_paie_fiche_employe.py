@@ -201,6 +201,21 @@ def test_bulletin_apres_la_sortie_demande_la_reembauche(
     assert bulletins == 1
 
 
+def test_un_bulletin_anterieur_a_l_embauche_est_refuse(
+    plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
+) -> None:
+    """KAN-354 : la fiche est embauchée le 01/01/2020 ; son mois d'embauche est accepté, celui d'avant est refusé."""
+    entetes = _entetes(connecter)
+    corps = _corps(jeu, 1)
+
+    refus = plateforme.client.post("/paie", headers=entetes, json={**corps, "periode": "2019-12"})
+
+    assert refus.status_code == 400, refus.text
+    assert "2019-12 est antérieure à l'embauche du 01/01/2020" in refus.json()["message"]
+    accepte = plateforme.client.post("/paie", headers=entetes, json={**corps, "periode": "2020-01"})
+    assert accepte.status_code in (200, 201), accepte.text
+
+
 def test_sorties_du_mois_detaillent_le_dernier_bulletin_et_taisent_la_paie_sans_droit(
     plateforme: Plateforme,
     connecter: Callable[[str, str], dict[str, Any]],
