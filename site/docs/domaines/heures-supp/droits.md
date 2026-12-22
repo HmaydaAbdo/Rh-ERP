@@ -25,6 +25,9 @@ sidebar_position: 3
 La lecture exige `PAIE_READ`, car les réponses exposent un taux horaire dérivé du salaire et des montants dus.
 Le serveur revérifie chaque permission ; masquer un bouton Angular ne constitue pas un contrôle d'accès.
 
+Compléter le salaire manquant d'une fiche (`salaireDh`, `corrections.salaires`) demande en plus `EMPLOYEE_UPDATE` et
+`EMPLOYEE_REMUNERATION_WRITE` ; sans eux, l'utilisateur peut seulement confirmer l'enregistrement à 0 DH.
+
 ## Interface
 
 - Le menu et les routes Tabulaire, Cartes et Analytique exigent `HEURES_SUP_READ` et `PAIE_READ`.

@@ -14,7 +14,8 @@ import { NumberInputComponent } from '../../../shared/ui/number-input/number-inp
 import { arrondirDemiBas } from '../../../shared/utils/arrondi-nombre';
 import { ChantierReferenceService } from '../../../shared/reference-data/chantier-reference.service';
 import { EmployeeReferenceService } from '../../../shared/reference-data/employee-reference.service';
-import { HeuresSupp } from '../models/heures-supp.model';
+import { EmployeeDroits } from '../../employee/models/employee-droits';
+import { HeuresSupp, HeuresSuppReponseMontantNul } from '../models/heures-supp.model';
 import { HeuresSuppService } from '../services/heures-supp.service';
 
 interface SaisieHeuresSupp {
@@ -48,6 +49,15 @@ export class HeuresSuppFormComponent {
   protected readonly erreur = signal<string | null>(null);
   protected readonly ligne = signal<HeuresSupp | null>(null);
   protected readonly id = signal<number | null>(null);
+  private readonly droits = inject(EmployeeDroits);
+  protected readonly peutCompleterSalaire = computed(() => this.droits.peutModifier() && this.droits.ecrit('REMUNERATION'));
+  protected readonly salaire = signal<number | null>(null);
+  private readonly avertissement = signal<{ message: string; saisie: SaisieHeuresSupp } | null>(null);
+  /** L'avertissement ne vaut que pour la saisie qui l'a provoqué : changer d'employé ou d'heures le retire. */
+  protected readonly montantNul = computed(() => {
+    const avertissement = this.avertissement();
+    return avertissement && avertissement.saisie === this.modele() ? avertissement.message : null;
+  });
   protected readonly edition = computed(() => this.id() !== null);
 
   private readonly modele = signal<SaisieHeuresSupp>({
@@ -89,7 +99,13 @@ export class HeuresSuppFormComponent {
     });
   }
 
-  protected enregistrer(): void {
+  protected completerEtEnregistrer(): void {
+    const salaire = this.salaire();
+    if (salaire === null || salaire <= 0) return;
+    this.enregistrer({ salaireDh: salaire });
+  }
+
+  protected enregistrer(reponse: HeuresSuppReponseMontantNul = {}): void {
     if (this.modele().heuresSupplementaires === null && this.modele().forfaitDh === null) {
       this.erreur.set('Saisissez des heures supplémentaires ou un forfait.');
       return;
@@ -101,18 +117,27 @@ export class HeuresSuppFormComponent {
     const saisie = this.modele();
     const periode = periodeTexte(saisie.periode);
     if (!periode || saisie.employeeId === null || saisie.chantierId === null) return;
+    this.erreur.set(null);
     this.saving.set(true);
     const heuresSupplementaires = saisie.heuresSupplementaires === null ? null : arrondirDemiBas(saisie.heuresSupplementaires);
     const forfaitDh = saisie.forfaitDh === null ? null : arrondirDemiBas(saisie.forfaitDh);
     const requete = this.ligne()
-      ? this.service.modifier(this.ligne()!.id, { version: this.ligne()!.version, heuresSupplementaires, forfaitDh })
-      : this.service.creer({ employeeId: saisie.employeeId, periode, chantierId: saisie.chantierId, heuresSupplementaires, forfaitDh });
+      ? this.service.modifier(this.ligne()!.id, { version: this.ligne()!.version, heuresSupplementaires, forfaitDh, ...reponse })
+      : this.service.creer({ employeeId: saisie.employeeId, periode, chantierId: saisie.chantierId, heuresSupplementaires, forfaitDh, ...reponse });
     requete.pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => {
         this.form().reset();
         void this.router.navigate(['/heures-supp'], { queryParams: { periode } });
       },
-      error: (e: { error?: { message?: string } }) => this.erreur.set(e.error?.message ?? 'La ligne n’a pas pu être enregistrée. Vérifiez la paie du mois, les doublons et les valeurs saisies.')
+      error: (e: { status?: number; error?: { message?: string } }) => {
+        const message = e.error?.message;
+        if (e.status === 409 && message?.includes('salaire à compléter')) {
+          this.salaire.set(null);
+          this.avertissement.set({ message, saisie });
+          return;
+        }
+        this.erreur.set(message ?? 'La ligne n’a pas pu être enregistrée. Vérifiez la paie du mois, les doublons et les valeurs saisies.');
+      }
     });
   }
 }

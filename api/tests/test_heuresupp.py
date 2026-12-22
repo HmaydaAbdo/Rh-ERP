@@ -10,9 +10,12 @@ import pytest
 from conftest import ADMIN, Plateforme
 from sqlalchemy import text
 
-from staport.domains.employee.models import TypeSalaire
+from staport.domains.employee.droits import DroitsEmploye
+from staport.domains.employee.exceptions import ActionNonAutorisee
+from staport.domains.employee.models import Employee, TypeSalaire
 from staport.domains.heuresupp import calcul
-from staport.domains.heuresupp.service import MESSAGE_DOUBLON, MESSAGE_SANS_PAIE
+from staport.domains.heuresupp.salaire import completer
+from staport.domains.heuresupp.service import MESSAGE_DOUBLON, MESSAGE_MONTANT_NUL, MESSAGE_SANS_PAIE
 
 PERIODE = 209807
 MOIS = "2098-07"
@@ -284,6 +287,81 @@ def test_modification_recalcule_avec_le_taux_enregistre_et_controle_la_version(
     )
     assert _journal(plateforme, "HEURES_SUP_MODIFICATION")["type_operation"] == "UPDATE"
     assert _revisions(plateforme, ligne["id"]) == [0, 1, 1]
+
+
+def fixer_salaire(p: Plateforme, employe: int, salaire: int | None) -> None:
+    with p.moteur.begin() as c:
+        c.execute(
+            text("UPDATE employe SET salaire = :s, type_salaire = :t WHERE id = :i"),
+            {"s": salaire, "t": None if salaire is None else "JOURNALIER", "i": employe},
+        )
+
+
+def _salaire(p: Plateforme, employe: int) -> tuple[Any, Any]:
+    with p.moteur.connect() as c:
+        ligne = c.execute(text("SELECT salaire, type_salaire FROM employe WHERE id = :i"), {"i": employe}).one()
+        return ligne[0], ligne[1]
+
+
+@pytest.mark.parametrize("salaire", [None, 0, 5])  # vide, à 0, ou trop bas pour un taux d'au moins 1 DH/h
+def test_des_heures_a_zero_dirham_se_completent_ou_se_confirment(
+    plateforme: Plateforme, entetes: dict[str, str], jeu: Jeu, salaire: int | None
+) -> None:
+    fixer_salaire(plateforme, jeu.employes[0], salaire)
+
+    avertie = _creer(plateforme, entetes, jeu, 0, heuresSupplementaires="3")
+    assert (avertie.status_code, avertie.json()["message"]) == (409, MESSAGE_MONTANT_NUL)
+    with plateforme.moteur.connect() as c:
+        assert (
+            c.execute(text("SELECT count(*) FROM heures_supp WHERE paie_id = :i"), {"i": jeu.bulletins[0]}).scalar()
+            == 0
+        )
+
+    confirmee = _creer(plateforme, entetes, jeu, 0, heuresSupplementaires="3", confirmerMontantNul=True)
+    assert confirmee.status_code == 200, confirmee.text
+    ligne = confirmee.json()
+    assert (ligne["salaireHoraireDh"], ligne["montantDh"], ligne["netAPayerDh"]) == (0.0, 0.0, 0.0)
+    assert _salaire(plateforme, jeu.employes[0])[0] == salaire  # confirmer ne touche pas la fiche
+
+    # Rouvrir la ligne : même avertissement, puis le salaire complété sur place corrige la fiche et la ligne.
+    chemin = f"/heures-supp/{ligne['id']}"
+    corps = {"version": ligne["version"], "heuresSupplementaires": "3"}
+    assert plateforme.client.put(chemin, headers=entetes, json=corps).status_code == 409
+    corrigee = plateforme.client.put(chemin, headers=entetes, json=corps | {"salaireDh": 2600})
+    assert corrigee.status_code == 200, corrigee.text
+    assert (corrigee.json()["salaireReferenceDh"], corrigee.json()["netAPayerDh"]) == (2600.0, 30.0)
+    assert _salaire(plateforme, jeu.employes[0]) == (2600, "MENSUEL")
+
+
+def test_une_ligne_a_zero_heure_ou_un_forfait_seul_n_avertit_pas(
+    plateforme: Plateforme, entetes: dict[str, str], jeu: Jeu
+) -> None:
+    for rang in (0, 1):
+        fixer_salaire(plateforme, jeu.employes[rang], None)
+    assert _creer(plateforme, entetes, jeu, 0, heuresSupplementaires="0").status_code == 200
+    assert _creer(plateforme, entetes, jeu, 1, forfaitDh="50").status_code == 200
+
+
+def test_completer_le_salaire_a_la_creation_ne_remplace_jamais_un_salaire_utilisable(
+    plateforme: Plateforme, entetes: dict[str, str], jeu: Jeu
+) -> None:
+    refus = _creer(plateforme, entetes, jeu, 0, heuresSupplementaires="1", salaireDh=9000)
+    assert refus.status_code == 400
+    assert "est déjà renseigné" in refus.json()["message"]
+    assert _salaire(plateforme, jeu.employes[0]) == (2600, "MENSUEL")
+
+    fixer_salaire(plateforme, jeu.employes[0], 0)
+    creee = _creer(plateforme, entetes, jeu, 0, heuresSupplementaires="2", salaireDh=100)
+    assert creee.status_code == 200, creee.text
+    assert (creee.json()["salaireHoraireDh"], creee.json()["netAPayerDh"]) == (10.0, 20.0)
+    assert _salaire(plateforme, jeu.employes[0]) == (100, "JOURNALIER")
+
+
+def test_completer_un_salaire_exige_l_ecriture_de_la_remuneration() -> None:
+    employe = Employee(cin="HS0", salaire=None)
+    with pytest.raises(ActionNonAutorisee):
+        completer(employe, Decimal(2600), DroitsEmploye.de({"EMPLOYEE_READ", "EMPLOYEE_UPDATE"}))
+    assert employe.salaire is None
 
 
 def test_recherche_filtres_tri_et_pagination(plateforme: Plateforme, entetes: dict[str, str], jeu: Jeu) -> None:

@@ -22,6 +22,19 @@ class LigneIntrouvable(HeuresSuppInvalide):
         super().__init__("La ligne d'heures supplémentaires demandée n'existe pas.")
 
 
+class SalaireDejaRenseigne(HeuresSuppInvalide):
+    def __init__(self, cin: str) -> None:
+        super().__init__(
+            f"Le salaire du CIN {cin} est déjà renseigné : il ne se remplace pas depuis les heures supplémentaires."
+        )
+
+
+class MontantNulNonConfirme(ErreurMetier):
+    """Des heures vaudraient 0 DH faute de salaire, sans confirmation explicite (HTTP 409)."""
+
+    statut = HTTPStatus.CONFLICT
+
+
 class InvalidHeuresSuppPeriode(ErreurMetier):
     def __init__(self, periode: str) -> None:
         super().__init__(f"Période invalide, format attendu aaaa-MM (ex. 2026-10) : {periode}")

@@ -90,6 +90,8 @@ export interface HeuresSuppImportLigne {
   stcDh: number;
   forfaitDh: number | null;
   netAPayerDh: number;
+  /** Des heures sans taux, donc à 0 DH : salaire à compléter, ou import à 0 DH à confirmer. */
+  salaireACompleter: boolean;
   erreurs: string[];
 }
 
@@ -99,6 +101,7 @@ export interface HeuresSuppImportAnalyse {
   totalLignes: number;
   lignesZero: number;
   lignes: HeuresSuppImportLigne[];
+  salairesACompleter: number;
   erreurs: string[];
   pret: boolean;
 }
@@ -135,4 +138,11 @@ export interface HeuresSuppCreationEmploye {
 export interface HeuresSuppImportCorrections {
   aligner: { employeId: number }[];
   creer: HeuresSuppCreationEmploye[];
+  /** Salaires manquants de fiches existantes, complétés depuis l'étape de contrôle. */
+  salaires?: { employeId: number; salaireDh: number }[];
+}
+/** Réponse de l'utilisateur à l'avertissement « net 0 DH, salaire à compléter » : le salaire, ou la confirmation. */
+export interface HeuresSuppReponseMontantNul {
+  salaireDh?: number;
+  confirmerMontantNul?: boolean;
 }

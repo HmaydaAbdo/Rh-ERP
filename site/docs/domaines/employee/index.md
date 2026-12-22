@@ -395,6 +395,7 @@ production du 18/12/2026 : aucune incohérence entre fiche, sorties, bulletins e
 |---|---|---|---|
 | Employé → | Paie | la sortie (création, correction, annulation) pose ou retire le motif du bulletin du mois | `employee/propagation.py` |
 | Employé → | Heures sup. | la sortie applique la règle STC à la ligne du mois ; le salaire de référence est figé à l'import | `heuresupp/ecouteur.py` |
+| Heures sup. → | Employé | un salaire vide ou inutilisable se complète depuis la saisie ou l'import des heures sup., avec les droits d'Employés ; un salaire utilisable n'est jamais remplacé (KAN-355) | `heuresupp/salaire.py` |
 | Employé → | Chantier, Équipe, Fonction, Banque | effectifs lus en direct ; une référence utilisée ne se supprime pas ; un chantier clôturé se réactive à l'affectation, sur confirmation | services des domaines propriétaires |
 | Employé → | Comptes | sortie : comptes désactivés ; retour : réactivation proposée ; suppression : comptes détachés | `employee/comptes.py` |
 | Employé → | Documents | attestation de travail, lettre de domiciliation | `employee/attestation.py`, `employee/domiciliation.py` |

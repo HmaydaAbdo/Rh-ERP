@@ -10,7 +10,7 @@ from typing import Any
 from conftest import Plateforme
 from openpyxl import Workbook
 from sqlalchemy import text
-from test_heuresupp import MOIS, Jeu, entetes, jeu  # noqa: F401  # pyright: ignore[reportUnusedImport]
+from test_heuresupp import MOIS, Jeu, entetes, fixer_salaire, jeu  # noqa: F401  # pyright: ignore[reportUnusedImport]
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 BLOQUE = "L'import est bloqué : "
@@ -377,6 +377,65 @@ def test_les_corrections_alignent_un_nom_et_creent_une_fiche_manquante(
     finally:
         with plateforme.moteur.begin() as c:
             c.execute(text("DELETE FROM employe WHERE cin = 'ZZ9999'"))
+
+
+def test_l_import_annonce_les_heures_a_zero_dirham_et_complete_le_salaire_sur_place(
+    plateforme: Plateforme, entetes: dict[str, str], jeu: Jeu
+) -> None:
+    fixer_salaire(plateforme, jeu.employes[0], None)
+    fixer_salaire(plateforme, jeu.employes[1], 0)
+    cins = _cins(plateforme, jeu)
+    # Deux employés sans salaire : l'un a des heures, l'autre est pointé à 0 et n'appelle aucun avertissement.
+    contenu = _classeur([["Heures 0", cins[0], 4], ["Heures 1", cins[1], 0]])
+
+    analyse = _appel(plateforme, entetes, "/analyse", contenu, jeu).json()
+    assert (analyse["pret"], analyse["salairesACompleter"], analyse["erreurs"]) == (True, 1, [])
+    assert [ligne["salaireACompleter"] for ligne in analyse["lignes"]] == [True, False]
+
+    averti = _appel(plateforme, entetes, "", contenu, jeu)
+    assert averti.status_code == 409
+    assert averti.json()["message"].startswith("Net 0 DH, salaire à compléter pour 1 employé(s)")
+    assert _lignes_en_base(plateforme, jeu) == 0
+
+    hors_fichier = _appel(
+        plateforme,
+        entetes,
+        "/corrections",
+        contenu,
+        jeu,
+        corrections={"salaires": [{"employeId": jeu.employes[2], "salaireDh": 2600}]},
+    )
+    assert hors_fichier.status_code == 400
+    corrigee = _appel(
+        plateforme,
+        entetes,
+        "/corrections",
+        contenu,
+        jeu,
+        corrections={"salaires": [{"employeId": jeu.employes[0], "salaireDh": 2600}]},
+    )
+    assert corrigee.status_code == 200, corrigee.text
+    assert (corrigee.json()["salairesACompleter"], corrigee.json()["lignes"][0]["netAPayerDh"]) == (0, 40.0)
+    assert _journal(plateforme, "HEURES_SUP_IMPORT_CORRECTION")["perimetre"]["salairesCompletes"] == 1
+    importe = _appel(plateforme, entetes, "", contenu, jeu)
+    assert importe.status_code == 200, importe.text
+    assert importe.json()["netTotalDh"] == 40.0
+
+
+def test_l_import_a_zero_dirham_passe_une_fois_confirme(
+    plateforme: Plateforme, entetes: dict[str, str], jeu: Jeu
+) -> None:
+    fixer_salaire(plateforme, jeu.employes[0], None)
+    contenu = _classeur([["Heures 0", _cins(plateforme, jeu)[0], 4]])
+    reponse = plateforme.client.post(
+        "/heures-supp/import",
+        headers=entetes,
+        params={"periode": MOIS, "chantierId": jeu.chantier, "confirmerMontantsNuls": True},
+        files={"file": ("heures.xlsx", contenu, XLSX)},
+    )
+    assert reponse.status_code == 200, reponse.text
+    assert (reponse.json()["lignesHeures"], reponse.json()["netTotalDh"]) == (1, 0.0)
+    assert _journal(plateforme, "HEURES_SUP_IMPORT")["perimetre"]["montantsNulsConfirmes"] == 1
 
 
 def test_le_modele_est_un_classeur_a_trois_colonnes(plateforme: Plateforme, entetes: dict[str, str]) -> None:

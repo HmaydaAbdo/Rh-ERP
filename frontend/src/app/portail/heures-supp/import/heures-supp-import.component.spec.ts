@@ -60,15 +60,19 @@ interface ImportApi {
   analyser(): void;
   corriger(): void;
   importer(): void;
+  importPossible(): boolean;
+  montantsNulsConfirmes: WritableSignal<boolean>;
+  saisirSalaireFiche(id: number, valeur: number | null): void;
+  completerSalaires(): void;
   basculerAlignement(id: number): void;
 }
 
 const ANALYSE: HeuresSuppImportAnalyse = {
-  periode: '2026-10', chantierId: 4, totalLignes: 1, lignesZero: 0, pret: true, erreurs: [],
+  periode: '2026-10', chantierId: 4, totalLignes: 1, lignesZero: 0, salairesACompleter: 0, pret: true, erreurs: [],
   lignes: [{ numeroLigne: 2, cin: 'AB123', nomPrenom: 'Salma Alaoui', fonction: 'Chauffeur', employeId: 7,
     nomFichier: 'Salma Alaoui', fonctionFichier: 'Chauffeur', identiteEcart: false, fonctionEcart: false,
     forfaitSeul: false, heuresSupplementaires: 2, salaireHoraireDh: 10, montantDh: 20, stcOuSortie: false,
-    stcDh: 0, forfaitDh: null, netAPayerDh: 20, erreurs: [] }]
+    stcDh: 0, forfaitDh: null, netAPayerDh: 20, salaireACompleter: false, erreurs: [] }]
 };
 
 describe('HeuresSuppImportComponent', () => {
@@ -112,6 +116,33 @@ describe('HeuresSuppImportComponent', () => {
     expect(document.body.textContent).toContain('Continuer');
     expect(document.body.textContent).not.toContain('Retour aux heures supplémentaires');
     expect(document.body.querySelector('stp-month-input')).toBeNull();
+  });
+
+  it('retient l’import à 0 DH jusqu’au salaire complété ou à la confirmation', () => {
+    const sansSalaire: HeuresSuppImportAnalyse = { ...ANALYSE, salairesACompleter: 1,
+      lignes: [{ ...ANALYSE.lignes[0], salaireHoraireDh: 0, montantDh: 0, netAPayerDh: 0, salaireACompleter: true }] };
+    api.chantierId.set(4);
+    api.fichier.set(new File(['xlsx'], 'heures.xlsx'));
+    service['analyserImport'].mockReturnValue(of(sansSalaire));
+    api.analyser();
+    fixture.detectChanges();
+    expect(document.body.textContent).toContain('Net 0 DH, salaire à compléter');
+    expect(api.importPossible()).toBe(false);
+    api.importer();
+    expect(service['importer']).not.toHaveBeenCalled();
+
+    api.completerSalaires();
+    expect(api.erreur()).toContain('au moins un salaire');
+    service['corrigerImport'].mockReturnValueOnce(of(sansSalaire)).mockReturnValueOnce(of(ANALYSE));
+    api.montantsNulsConfirmes.set(true);
+    api.saisirSalaireFiche(7, 5);
+    api.completerSalaires();
+    expect(api.importPossible()).toBe(false); // une nouvelle analyse remet la confirmation à zéro
+
+    api.saisirSalaireFiche(7, 2600);
+    api.completerSalaires();
+    expect(service['corrigerImport']).toHaveBeenLastCalledWith(expect.any(File), '2026-10', 4, { aligner: [], creer: [], salaires: [{ employeId: 7, salaireDh: 2600 }] }, []);
+    expect(api.importPossible()).toBe(true);
   });
 
   it('revient à la liste quand le dialogue se ferme', () => {

@@ -44,6 +44,10 @@ heures_supp = APIRouter(prefix="/heures-supp", tags=["Heures supplémentaires"])
 LECTURE = (Depends(exiger("HEURES_SUP_READ")), Depends(exiger("PAIE_READ")))
 
 
+def _droits(acces: Authentifie) -> DroitsEmploye:
+    return DroitsEmploye.de(acces.permissions | acces.roles)
+
+
 @heures_supp.post("/search", dependencies=list(LECTURE))
 async def rechercher(
     page: PageHeures, session: Session, contexte: Contexte, corps: HeuresSuppRecherche | None = None
@@ -94,9 +98,9 @@ async def exporter_repartition_pdf(
 
 @heures_supp.put("/{identifiant}", dependencies=[Depends(exiger("HEURES_SUP_IMPORT")), Depends(exiger("PAIE_READ"))])
 async def modifier(
-    identifiant: int, corps: HeuresSuppModificationRequete, session: Session, contexte: Contexte
+    identifiant: int, corps: HeuresSuppModificationRequete, session: Session, contexte: Contexte, acces: Authentifie
 ) -> HeureSuppReponse:
-    return await contexte.heures_supp.modifier(session, identifiant, corps)
+    return await contexte.heures_supp.modifier(session, identifiant, corps, _droits(acces))
 
 
 @heures_supp.post(
@@ -108,8 +112,10 @@ async def modifier(
         Depends(exiger("CHANTIER_READ")),
     ],
 )
-async def creer(corps: HeuresSuppCreationRequete, session: Session, contexte: Contexte) -> HeureSuppReponse:
-    return await contexte.heures_supp.creer(session, corps)
+async def creer(
+    corps: HeuresSuppCreationRequete, session: Session, contexte: Contexte, acces: Authentifie
+) -> HeureSuppReponse:
+    return await contexte.heures_supp.creer(session, corps, _droits(acces))
 
 
 @heures_supp.delete(
@@ -247,7 +253,7 @@ async def corriger(
         cible.chantier_id,
         _partie(ImportCorrections, corrections) or ImportCorrections(),
         _partie(ImportForfaits, forfaits),
-        DroitsEmploye.de(acces.permissions | acces.roles),
+        _droits(acces),
     )
 
 
@@ -261,6 +267,7 @@ async def importer(
     session: Session,
     contexte: Contexte,
     forfaits: Annotated[str | None, Form()] = None,
+    confirmer_montants_nuls: Annotated[bool, Query(alias="confirmerMontantsNuls")] = False,
 ) -> ImportResultat:
     return await contexte.import_heures_supp.importer(
         session,
@@ -269,6 +276,7 @@ async def importer(
         _periode(cible.periode),
         cible.chantier_id,
         _partie(ImportForfaits, forfaits),
+        confirmer_montants_nuls=confirmer_montants_nuls,
     )
 
 

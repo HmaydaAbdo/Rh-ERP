@@ -15,6 +15,7 @@ from staport.domains.paie.periode import PeriodePaie
 
 Heures = Annotated[Decimal, BeforeValidator(arrondir_si_nombre), Field(ge=0, max_digits=8, decimal_places=0)]
 Forfait = Annotated[Decimal, BeforeValidator(arrondir_si_nombre), Field(ge=0, max_digits=14, decimal_places=0)]
+Salaire = Annotated[Decimal, BeforeValidator(arrondir_si_nombre), Field(gt=0, max_digits=10, decimal_places=0)]
 
 
 class HeuresSuppCreationRequete(ModeleApi):
@@ -23,12 +24,17 @@ class HeuresSuppCreationRequete(ModeleApi):
     chantier_id: int
     heures_supplementaires: Heures | None = None
     forfait_dh: Forfait | None = None
+    # Salaire manquant de la fiche, complété sur place ; sinon le montant nul des heures est à confirmer (KAN-355).
+    salaire_dh: Salaire | None = None
+    confirmer_montant_nul: bool = False
 
 
 class HeuresSuppModificationRequete(ModeleApi):
     version: int
     heures_supplementaires: Heures | None = None
     forfait_dh: Forfait | None = None
+    salaire_dh: Salaire | None = None
+    confirmer_montant_nul: bool = False
 
 
 class HeuresSuppRecherche(ModeleApi):
@@ -160,6 +166,8 @@ class ImportLigne(ModeleApi):
     stc_dh: Nombre
     forfait_dh: Nombre | None
     net_a_payer_dh: Nombre
+    # Des heures sans taux, donc à 0 DH : avertissement, à compléter ou à confirmer avant l'import.
+    salaire_a_completer: bool
     erreurs: list[str]
 
 
@@ -169,6 +177,7 @@ class ImportAnalyse(ModeleApi):
     total_lignes: int
     lignes_zero: int
     lignes: list[ImportLigne]
+    salaires_a_completer: int
     erreurs: list[str]
     pret: bool
 
@@ -206,7 +215,7 @@ class ImportCreation(ModeleApi):
     date_naissance: date
     date_embauche: date
     fonction_id: int
-    salaire: Annotated[Decimal, BeforeValidator(arrondir_si_nombre), Field(gt=0, max_digits=10, decimal_places=0)]
+    salaire: Salaire
     confirmer_mineur: bool = False
 
     @model_validator(mode="after")
@@ -215,9 +224,15 @@ class ImportCreation(ModeleApi):
         return self
 
 
+class ImportSalaire(ModeleApi):
+    employe_id: int
+    salaire_dh: Salaire
+
+
 class ImportCorrections(ModeleApi):
     aligner: Annotated[list[ImportAlignement], Field(max_length=500)] = Field(default_factory=list[ImportAlignement])
     creer: Annotated[list[ImportCreation], Field(max_length=500)] = Field(default_factory=list[ImportCreation])
+    salaires: Annotated[list[ImportSalaire], Field(max_length=500)] = Field(default_factory=list[ImportSalaire])
 
 
 class HeuresSuppExportRequete(HeuresSuppRecherche):

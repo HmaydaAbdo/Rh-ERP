@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { Page } from '../../../shared/models/page.model';
-import { HeuresSupp, HeuresSuppAnalytique, HeuresSuppImportAnalyse, HeuresSuppImportCorrections, HeuresSuppExportMode, HeuresSuppForfaitPrecedent, HeuresSuppRepartitionDimension, HeuresSuppRepartitionFormat, HeuresSuppImportForfait, HeuresSuppImportPrerequis, HeuresSuppImportResult, HeuresSuppSearchCriteria } from '../models/heures-supp.model';
+import { HeuresSupp, HeuresSuppAnalytique, HeuresSuppImportAnalyse, HeuresSuppImportCorrections, HeuresSuppExportMode, HeuresSuppForfaitPrecedent, HeuresSuppRepartitionDimension, HeuresSuppRepartitionFormat, HeuresSuppImportForfait, HeuresSuppImportPrerequis, HeuresSuppImportResult, HeuresSuppReponseMontantNul, HeuresSuppSearchCriteria } from '../models/heures-supp.model';
 
 @Injectable({ providedIn: 'root' })
 export class HeuresSuppService {
@@ -17,11 +17,11 @@ export class HeuresSuppService {
 
   get(id: number): Observable<HeuresSupp> { return this.http.get<HeuresSupp>(`${this.baseUrl}/${id}`); }
 
-  modifier(id: number, modification: { version: number; heuresSupplementaires: number | null; forfaitDh: number | null }): Observable<HeuresSupp> {
+  modifier(id: number, modification: { version: number; heuresSupplementaires: number | null; forfaitDh: number | null } & HeuresSuppReponseMontantNul): Observable<HeuresSupp> {
     return this.http.put<HeuresSupp>(`${this.baseUrl}/${id}`, modification);
   }
 
-  creer(ligne: { employeeId: number; periode: string; chantierId: number; heuresSupplementaires: number | null; forfaitDh: number | null }): Observable<HeuresSupp> {
+  creer(ligne: { employeeId: number; periode: string; chantierId: number; heuresSupplementaires: number | null; forfaitDh: number | null } & HeuresSuppReponseMontantNul): Observable<HeuresSupp> {
     return this.http.post<HeuresSupp>(this.baseUrl, ligne);
   }
 
@@ -75,9 +75,11 @@ export class HeuresSuppService {
     return this.http.post<HeuresSuppImportAnalyse>(`${this.baseUrl}/import/corrections`, data, { params: { periode, chantierId } });
   }
 
-  importer(file: File, periode: string, chantierId: number, forfaits: HeuresSuppImportForfait[] = []): Observable<HeuresSuppImportResult> {
+  /** `confirmerMontantsNuls` : l'utilisateur accepte des heures à 0 DH pour les fiches sans salaire. */
+  importer(file: File, periode: string, chantierId: number, forfaits: HeuresSuppImportForfait[] = [], confirmerMontantsNuls = false): Observable<HeuresSuppImportResult> {
     const data = this.importForm(file, forfaits);
-    return this.http.post<HeuresSuppImportResult>(`${this.baseUrl}/import`, data, { params: { periode, chantierId } });
+    const params = { periode, chantierId, ...(confirmerMontantsNuls ? { confirmerMontantsNuls } : {}) };
+    return this.http.post<HeuresSuppImportResult>(`${this.baseUrl}/import`, data, { params });
   }
 
   private importForm(file: File, forfaits: HeuresSuppImportForfait[]): FormData {

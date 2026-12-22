@@ -9,12 +9,14 @@ from staport.domains.chantier.models import Chantier
 from staport.domains.common.audit_contexte import Auditeur, TypeOperation
 from staport.domains.common.pagination import Pagination
 from staport.domains.common.schemas import Page, creer_page
+from staport.domains.employee.droits import DroitsEmploye
 from staport.domains.employee.exceptions import EmployeeIntrouvable
 from staport.domains.employee.models import Employee, TypeSalaire
 from staport.domains.paie.periode import afficher_periode
 
 from . import calcul, repository
-from .exceptions import HeuresSuppGroupeModifie, HeuresSuppInvalide, LigneIntrouvable
+from . import salaire as salaires
+from .exceptions import HeuresSuppGroupeModifie, HeuresSuppInvalide, LigneIntrouvable, MontantNulNonConfirme
 from .models import HeureSupp
 from .repository import Fiche, FicheEquipe
 from .schemas import (
@@ -37,6 +39,10 @@ MESSAGE_DOUBLON = (
 MESSAGE_SANS_PAIE = (
     "Aucun bulletin de paie pour cet employé ce mois-là : importez d'abord sa paie du mois, "
     "puis saisissez ses heures supplémentaires."
+)
+MESSAGE_MONTANT_NUL = (
+    "Net 0 DH, salaire à compléter : sans salaire utilisable sur la fiche, ces heures supplémentaires valent 0 DH. "
+    "Complétez le salaire, ou confirmez l'enregistrement à 0 DH."
 )
 DEFINITIONS = Definitions(
     heures="Somme des P/H du mois, en heures décimales.",
@@ -179,7 +185,7 @@ class ServiceHeuresSupp:
             definitions=DEFINITIONS,
         )
 
-    async def creer(self, s: AsyncSession, r: HeuresSuppCreationRequete) -> HeureSuppReponse:
+    async def creer(self, s: AsyncSession, r: HeuresSuppCreationRequete, droits: DroitsEmploye) -> HeureSuppReponse:
         action = self._auditeur.auditer(s, "HEURES_SUP_CREATION_UNITAIRE", TypeOperation.CREATE, ENTITE)
         async with s.begin(), action as cible:
             if r.heures_supplementaires is None and r.forfait_dh is None:
@@ -195,12 +201,8 @@ class ServiceHeuresSupp:
             if await repository.existe(s, r.employee_id, r.periode):
                 raise HeuresSuppInvalide(MESSAGE_DOUBLON)
             stc = await repository.est_stc_du_mois(s, r.employee_id, r.periode, bulletin.observation)
-            avec_heures = r.heures_supplementaires is not None
-            taux: Decimal | None = None
-            if avec_heures:
-                if employe.salaire is None or employe.type_salaire is None:
-                    raise HeuresSuppInvalide("Le salaire et son type sont nécessaires au calcul de S/H.")
-                taux = calcul.salaire_horaire(employe.salaire, TypeSalaire(employe.type_salaire))
+            reference = None if r.heures_supplementaires is None else self._reference(employe, r, droits)
+            taux = None if reference is None else reference[2]
             montant = calcul.montant(taux, r.heures_supplementaires)
             stc_dh = calcul.stc_dh(montant, stc)
             ligne = HeureSupp(
@@ -210,8 +212,8 @@ class ServiceHeuresSupp:
                 chantier_id=r.chantier_id,
                 periode=r.periode,
                 heures=r.heures_supplementaires,
-                salaire_reference=employe.salaire if avec_heures else None,
-                type_salaire_reference=employe.type_salaire if avec_heures else None,
+                salaire_reference=None if reference is None else reference[0],
+                type_salaire_reference=None if reference is None else reference[1],
                 salaire_horaire=taux,
                 montant=montant,
                 est_stc_ou_sortie=stc,
@@ -230,7 +232,21 @@ class ServiceHeuresSupp:
                 raise LigneIntrouvable
             return rep(fiche)
 
-    async def modifier(self, s: AsyncSession, identifiant: int, r: HeuresSuppModificationRequete) -> HeureSuppReponse:
+    @staticmethod
+    def _reference(
+        employe: Employee, r: HeuresSuppCreationRequete | HeuresSuppModificationRequete, droits: DroitsEmploye
+    ) -> tuple[Decimal, TypeSalaire, Decimal]:
+        """Salaire, type et taux de la fiche, complétée si la requête le demande ; des heures à 0 DH se confirment."""
+        if r.salaire_dh is not None:
+            salaires.completer(employe, r.salaire_dh, droits)
+        reference = salaires.reference(employe)
+        if salaires.a_completer(reference[2], r.heures_supplementaires) and not r.confirmer_montant_nul:
+            raise MontantNulNonConfirme(MESSAGE_MONTANT_NUL)
+        return reference
+
+    async def modifier(
+        self, s: AsyncSession, identifiant: int, r: HeuresSuppModificationRequete, droits: DroitsEmploye
+    ) -> HeureSuppReponse:
         action = self._auditeur.auditer(s, "HEURES_SUP_MODIFICATION", TypeOperation.UPDATE, ENTITE, identifiant)
         async with s.begin(), action:
             ligne = await repository.par_id(s, identifiant)
@@ -240,9 +256,13 @@ class ServiceHeuresSupp:
                 raise HeuresSuppInvalide("Cette ligne a été modifiée entre-temps. Actualisez-la avant de réessayer.")
             if r.heures_supplementaires is None and r.forfait_dh is None:
                 raise HeuresSuppInvalide("Saisissez des heures supplémentaires ou un forfait.")
+            if r.heures_supplementaires is not None and not ligne.salaire_horaire:
+                # Un taux enregistré reste figé ; une ligne sans taux (ou à 0) prend celui de la fiche.
+                employe = await s.get_one(Employee, ligne.employee_id)
+                ligne.salaire_reference, ligne.type_salaire_reference, ligne.salaire_horaire = self._reference(
+                    employe, r, droits
+                )
             taux = ligne.salaire_horaire
-            if r.heures_supplementaires is not None and taux is None:
-                raise HeuresSuppInvalide("Aucun taux horaire n'est enregistré pour cette ligne.")
             montant = calcul.montant(taux, r.heures_supplementaires)
             stc_dh = calcul.stc_dh(montant, ligne.est_stc_ou_sortie)
             ligne.heures = r.heures_supplementaires

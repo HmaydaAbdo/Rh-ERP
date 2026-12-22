@@ -23,7 +23,8 @@ from staport.domains.paie.models import Paie
 from staport.domains.paie.periode import afficher_periode
 
 from . import calcul, import_fichier, repository
-from .exceptions import HeuresSuppInvalide
+from . import salaire as salaires
+from .exceptions import HeuresSuppInvalide, MontantNulNonConfirme
 from .import_fichier import Fichier, LigneFichier
 from .models import HeureSupp
 from .schemas import (
@@ -48,6 +49,8 @@ class _Dossier:
     erreurs: list[str] = field(default_factory=list[str])
     employe: Employee | None = None
     paie_id: int | None = None
+    salaire_reference: Decimal | None = None
+    type_salaire: TypeSalaire | None = None
     salaire_horaire: Decimal | None = None
     forfait: Decimal | None = None
     stc_ou_sortie: bool = False
@@ -121,12 +124,7 @@ async def _charger(s: AsyncSession, d: _Dossier, periode: int, chantier_id: int)
         d.paie_id = bulletin.id
         d.stc_ou_sortie = await repository.est_stc_du_mois(s, employe.id, periode, bulletin.observation)
     if d.heures is not None:
-        if employe.salaire is None or employe.type_salaire is None:
-            d.erreurs.append(
-                "salaire ou type de salaire manquant sur la fiche employé ; complétez la paie avant l'import."
-            )
-        else:
-            d.salaire_horaire = calcul.salaire_horaire(employe.salaire, TypeSalaire(employe.type_salaire))
+        d.salaire_reference, d.type_salaire, d.salaire_horaire = salaires.reference(employe)
     if await repository.existe(s, employe.id, periode):
         d.erreurs.append(
             "une ligne existe déjà pour cet employé ce mois-là (un seul enregistrement par employé et par mois, sur un "
@@ -210,6 +208,7 @@ async def _analyser(
                 stc_dh=stc,
                 forfait_dh=d.forfait,
                 net_a_payer_dh=net,
+                salaire_a_completer=d.employe is not None and salaires.a_completer(d.salaire_horaire, d.heures),
                 erreurs=list(d.erreurs),
             )
         )
@@ -219,6 +218,7 @@ async def _analyser(
         total_lignes=total_lignes,
         lignes_zero=lignes_zero,
         lignes=resultats,
+        salaires_a_completer=sum(1 for ligne in resultats if ligne.salaire_a_completer),
         erreurs=erreurs,
         pret=not erreurs,
     )
@@ -285,16 +285,20 @@ class ServiceImportHeuresSupp:
         async with s.begin(), action as cible:
             cible.perimetre.update(_description(nom, contenu, periode, chantier_id))
             cible.perimetre["employesCrees"] = len(corrections.creer)
-            cible.nombre_elements = len(corrections.creer)
+            cible.perimetre["salairesCompletes"] = len(corrections.salaires)
+            cible.nombre_elements = len(corrections.creer) + len(corrections.salaires)
             await _prerequis_ou_echec(s, periode, chantier_id)
             fichier = import_fichier.lire(nom, contenu)
             ecarts: dict[int, tuple[Employee, LigneFichier]] = {}
             inconnus: dict[int, LigneFichier] = {}
+            pointes: dict[int, Employee] = {}
             for ligne in fichier.lignes:
                 employe = await _employe_par_cin(s, ligne.cin)
                 if employe is None:
                     inconnus[ligne.numero_ligne] = ligne
-                elif _ecart(employe.nom_prenom, ligne.nom_prenom):
+                    continue
+                pointes[employe.id] = employe
+                if _ecart(employe.nom_prenom, ligne.nom_prenom):
                     ecarts[employe.id] = (employe, ligne)
             alignes: set[int] = set()
             for alignement in corrections.aligner:
@@ -308,6 +312,13 @@ class ServiceImportHeuresSupp:
                 employe, ligne = ecarts[alignement.employe_id]
                 autoriser_mise_a_jour(droits, [Groupe.IDENTITE] if employe.nom_prenom != ligne.nom_prenom else [])
                 employe.nom_prenom = ligne.nom_prenom
+            for complement in corrections.salaires:
+                if complement.employe_id not in pointes:
+                    raise HeuresSuppInvalide(
+                        f"L'employé {complement.employe_id} n'est pas dans le fichier : son salaire ne se complète "
+                        "pas ici."
+                    )
+                salaires.completer(pointes[complement.employe_id], complement.salaire_dh, droits)
             traitees: set[int] = set()
             for creation in corrections.creer:
                 ligne_inconnue = inconnus.get(creation.numero_ligne)
@@ -356,6 +367,8 @@ class ServiceImportHeuresSupp:
         periode: int,
         chantier_id: int,
         forfaits: ImportForfaits | None,
+        *,
+        confirmer_montants_nuls: bool = False,
     ) -> ImportResultat:
         action = self._auditeur.auditer(s, "HEURES_SUP_IMPORT", TypeOperation.CREATE, "HeureSupp")
         async with s.begin(), action as cible:
@@ -379,6 +392,12 @@ class ServiceImportHeuresSupp:
                     + " ".join(analyse.erreurs)
                     + " Corrigez les lignes puis relancez l'analyse."
                 )
+            if analyse.salaires_a_completer and not confirmer_montants_nuls:
+                raise MontantNulNonConfirme(
+                    f"Net 0 DH, salaire à compléter pour {analyse.salaires_a_completer} employé(s) avec des heures : "
+                    "complétez leur salaire, ou confirmez l'import à 0 DH."
+                )
+            cible.perimetre["montantsNulsConfirmes"] = analyse.salaires_a_completer
             resultat = await self._ecrire(s, fichier, periode, chantier_id, par_cin)
             cible.perimetre.update(
                 {
@@ -418,7 +437,6 @@ class ServiceImportHeuresSupp:
             )
             stc = calcul.stc_dh(montant, d.stc_ou_sortie)
             net = calcul.net_a_payer(montant, stc, d.forfait)
-            avec_heures = d.heures is not None
             nouvelles.append(
                 HeureSupp(
                     employee_id=employe.id,
@@ -427,9 +445,9 @@ class ServiceImportHeuresSupp:
                     chantier_id=chantier_id,
                     periode=periode,
                     heures=d.heures,
-                    salaire_reference=employe.salaire if avec_heures else None,
-                    type_salaire_reference=employe.type_salaire if avec_heures else None,
-                    salaire_horaire=d.salaire_horaire if avec_heures else None,
+                    salaire_reference=d.salaire_reference,
+                    type_salaire_reference=d.type_salaire,
+                    salaire_horaire=d.salaire_horaire,
                     montant=montant,
                     est_stc_ou_sortie=d.stc_ou_sortie,
                     stc_dh=stc,

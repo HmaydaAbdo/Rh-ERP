@@ -60,6 +60,11 @@ export class HeuresSuppListComponent {
   protected canDelete(): boolean { return this.auth.hasPermission('HEURES_SUP_DELETE'); }
   protected canPurge(): boolean { return this.auth.hasPermission('HEURES_SUP_PURGE'); }
   protected canWrite(): boolean { return this.auth.hasPermission('HEURES_SUP_IMPORT') && this.auth.hasPermission('EMPLOYEE_READ') && this.auth.hasPermission('CHANTIER_READ'); }
+  /** « Supprimer tout le mois » ignore les autres filtres : le bouton n'apparaît donc que si le mois est le seul filtre. */
+  protected moisSeul(): boolean {
+    const { periode, chantierIds, equipeIds, fonctionIds, surCarte, cin, nomPrenom } = this.criteres;
+    return !!periode && !chantierIds?.length && !equipeIds?.length && !fonctionIds?.length && surCarte === undefined && !cin?.trim() && !nomPrenom?.trim();
+  }
   protected purgeConfirme(): boolean { const nombre = this.purgeNombre(); return nombre !== null && this.purgeSaisie() === nombre; }
   protected fermerPurge(): void { this.purgeDialogueOuvert.set(false); this.purgeNombre.set(null); this.purgeSaisie.set(null); }
   protected modifier(ligne: HeuresSupp): void { void this.router.navigate(['/heures-supp', ligne.id, 'edit']); }

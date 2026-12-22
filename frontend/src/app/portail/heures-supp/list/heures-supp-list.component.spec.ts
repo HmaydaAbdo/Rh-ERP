@@ -22,9 +22,10 @@ describe('HeuresSuppListComponent', () => {
   let component: {
     charger(event: { first: number; rows: number; sortField: string | null; sortOrder: 1 | -1 }): void;
     lignes(): HeuresSupp[]; total(): number; totalNetAPayer(): number | null; erreur(): string | null;
-    criteres: { periode?: string; chantierIds?: number[]; equipeIds?: number[]; fonctionIds?: number[]; cin?: string; nomPrenom?: string };
+    criteres: { periode?: string; chantierIds?: number[]; equipeIds?: number[]; fonctionIds?: number[]; cin?: string; nomPrenom?: string; surCarte?: boolean };
     supprimer(ligne: HeuresSupp): void; preparerPurge(): void; purgerMois(): void;
     purgeNombre(): number | null; purgeSaisie: { set(value: number | null): void };
+    moisSeul(): boolean;
   };
 
   beforeEach(() => {
@@ -89,5 +90,16 @@ describe('HeuresSuppListComponent', () => {
     component.purgeSaisie.set(1);
     component.purgerMois();
     expect(service['supprimerMois']).toHaveBeenCalledWith('2026-10', 1);
+  });
+
+  it('ne propose de supprimer tout le mois que si le mois est le seul filtre', () => {
+    component.criteres = { periode: '2026-10' };
+    expect(component.moisSeul()).toBe(true);
+    for (const filtre of [{ cin: 'AB123' }, { nomPrenom: 'Salma' }, { chantierIds: [4] }, { equipeIds: [1] }, { fonctionIds: [1] }, { surCarte: false }]) {
+      component.criteres = { periode: '2026-10', ...filtre };
+      expect(component.moisSeul()).toBe(false);
+    }
+    component.criteres = {};
+    expect(component.moisSeul()).toBe(false);
   });
 });

@@ -65,7 +65,7 @@
                   }
                 </ul>
               } @else {
-                <p class="app-wizard__legende">Aucun forfait pour l’instant. Le forfait est refusé si la paie du mois de l’employé est marquée STC ou Abandon.</p>
+                <p class="app-wizard__legende">Aucun forfait pour l’instant. Il reste permis quand la paie du mois de l’employé est marquée STC ou Abandon.</p>
               }
             </section>
           }
@@ -81,6 +81,26 @@
                   <div><dt>Import</dt><dd>{{ a.pret ? 'prêt' : 'bloqué' }}</dd></div>
                 </dl>
                 @if (a.erreurs.length) { <stp-message severity="error"><p>Corrigez les éléments suivants avant l’import :</p><ul>@for (message of a.erreurs; track $index) { <li>{{ message }}</li> }</ul></stp-message> }
+                @if (lignesSansSalaire().length) {
+                  <stp-message severity="warn" [text]="'Net 0 DH, salaire à compléter : ' + lignesSansSalaire().length + ' employé(s) ont des heures mais aucun salaire utilisable sur leur fiche.'" />
+                  @for (ligne of lignesSansSalaire(); track ligne.cin) {
+                    <article class="app-wizard__correction">
+                      <div><strong>{{ ligne.nomPrenom }}</strong><span>{{ ligne.cin }} · {{ ligne.heuresSupplementaires | number:'1.0-0' }} h</span></div>
+                      @if (peutCompleterSalaire() && ligne.employeId !== null) {
+                        <label class="field" for="hs-salaire-fiche-{{ ligne.employeId }}">Salaire de la fiche (DH) <stp-number-input inputId="hs-salaire-fiche-{{ ligne.employeId }}" [ariaLabel]="'Salaire à compléter de ' + ligne.nomPrenom" [value]="salaires()[ligne.employeId] ?? null" [min]="1" [minFractionDigits]="0" [maxFractionDigits]="0" (valueChange)="saisirSalaireFiche(ligne.employeId, $event)" /></label>
+                      }
+                    </article>
+                  }
+                  @if (peutCompleterSalaire()) {
+                    <div><button stp-button variant="secondary" type="button" [loading]="chargement()" (click)="completerSalaires()">Enregistrer les salaires puis réanalyser</button></div>
+                  } @else {
+                    <p class="app-wizard__legende">Compléter un salaire demande le droit de modifier la rémunération.</p>
+                  }
+                  <label class="app-check">
+                    <input type="checkbox" class="stp-checkbox" [checked]="montantsNulsConfirmes()" (change)="montantsNulsConfirmes.set(!montantsNulsConfirmes())" />
+                    <span>J’importe quand même ces heures à 0 DH</span>
+                  </label>
+                }
                 @for (ligne of a.lignes; track ligne.cin) {
                   @if (ligne.employeId === null && !peutCreer) {
                     <stp-message severity="warn" [text]="'CIN ' + ligne.cin + ' sans fiche. Vous ne pouvez pas créer d’employé : corrigez le fichier, ou demandez la création de la fiche.'" />
@@ -151,7 +171,7 @@
             @if (analyse(); as a) {
               <span class="app-wizard__boutons-fin">
                 @if (!a.pret) { <button stp-button variant="secondary" type="button" [loading]="chargement()" (click)="corriger()">Enregistrer les corrections puis réanalyser</button> }
-                <button stp-button icon="upload" type="button" [disabled]="!a.pret" [loading]="chargement()" (click)="importer()">Confirmer l’import</button>
+                <button stp-button icon="upload" type="button" [disabled]="!importPossible()" [loading]="chargement()" (click)="importer()">Confirmer l’import</button>
               </span>
             }
           }

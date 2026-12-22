@@ -1,6 +1,6 @@
 
     <div class="app-page__actions app-page__actions--liste">
-      @if (canPurge() && criteres.periode) { <button stp-button variant="danger" type="button" (click)="preparerPurge()">Supprimer tout le mois {{ criteres.periode }}</button> }
+      @if (canPurge() && moisSeul()) { <button stp-button variant="danger" type="button" (click)="preparerPurge()">Supprimer tout le mois {{ criteres.periode }}</button> }
     </div>
     @if (purgeNombre() !== null) {
       <stp-dialog [header]="'Supprimer toutes les lignes du mois ' + criteres.periode + ' ?'" width="34rem" [(open)]="purgeDialogueOuvert" (closed)="fermerPurge()">
@@ -23,7 +23,7 @@
           @case ('cin') { {{ ligne.cin }} }
           @case ('fonction') { {{ ligne.fonction }} }
           @case ('salaireReferenceDh') { {{ ligne.salaireReferenceDh === null ? '—' : (ligne.salaireReferenceDh | number:'1.0-0') + ' DH' }} }
-          @case ('salaireHoraireDh') { {{ ligne.salaireHoraireDh === null ? '—' : (ligne.salaireHoraireDh | number:'1.0-0') + ' DH/h' }} }
+          @case ('salaireHoraireDh') { {{ ligne.salaireHoraireDh === null ? '—' : (ligne.salaireHoraireDh | number:'1.0-0') + ' DH/h' }}@if (ligne.salaireHoraireDh === 0 && ligne.heuresSupplementaires) { <small class="block text-muted">Salaire à compléter</small> } }
           @case ('heuresSupplementaires') { {{ ligne.heuresSupplementaires === null ? '—' : (ligne.heuresSupplementaires | number:'1.0-0') + ' h' }} }
           @case ('montantDh') { {{ ligne.montantDh | number:'1.0-0' }} DH }
           @case ('stcDh') { {{ ligne.stcDh | number:'1.0-0' }} DH }

@@ -9,6 +9,7 @@ import { LazySelectComponent } from '../../../shared/ui/lazy-select/lazy-select.
 import { EmployeeReferenceService } from '../../../shared/reference-data/employee-reference.service';
 import { ChantierReferenceService } from '../../../shared/reference-data/chantier-reference.service';
 import { HeuresSupp } from '../models/heures-supp.model';
+import { AuthService } from '../../../core/auth/services/auth.service';
 import { HeuresSuppService } from '../services/heures-supp.service';
 import { HeuresSuppFormComponent } from './heures-supp-form.component';
 
@@ -33,6 +34,7 @@ describe('HeuresSuppFormComponent', () => {
   let fixture: ComponentFixture<HeuresSuppFormComponent>;
   let service: Record<string, ReturnType<typeof vi.fn>>;
   let router: Router;
+  let permissions: string[];
   const formulaire = () => fixture.componentInstance['form'];
 
   async function stabiliser(): Promise<void> {
@@ -51,6 +53,7 @@ describe('HeuresSuppFormComponent', () => {
     TestBed.configureTestingModule({ providers: [
       provideRouter([]), fournirSignalForms(), fournirRoute(id ? { id } : {}),
       { provide: HeuresSuppService, useValue: service },
+      { provide: AuthService, useValue: { hasPermission: (code: string) => permissions.includes(code) } },
       { provide: EmployeeReferenceService, useValue: reference },
       { provide: ChantierReferenceService, useValue: reference }
     ] });
@@ -60,6 +63,52 @@ describe('HeuresSuppFormComponent', () => {
     fixture = TestBed.createComponent(HeuresSuppFormComponent);
     await stabiliser();
   }
+
+  beforeEach(() => { permissions = ['EMPLOYEE_READ', 'EMPLOYEE_UPDATE', 'EMPLOYEE_REMUNERATION_READ', 'EMPLOYEE_REMUNERATION_WRITE']; });
+
+  const AVERTI = { status: 409, error: { message: 'Net 0 DH, salaire à compléter : ces heures valent 0 DH.' } };
+  const bouton = (texte: string) => [...fixture.nativeElement.querySelectorAll('button')].find((b: HTMLButtonElement) => b.textContent.includes(texte)) as HTMLButtonElement | undefined;
+
+  async function saisirDesHeuresSansSalaire(): Promise<void> {
+    await afficher();
+    service['creer'].mockReturnValueOnce(throwError(() => AVERTI));
+    formulaire().employeeId().value.set(7);
+    formulaire().periode().value.set(new Date(2026, 9, 1));
+    formulaire().chantierId().value.set(4);
+    formulaire().heuresSupplementaires().value.set(2);
+    await stabiliser();
+    fixture.componentInstance['enregistrer']();
+    await stabiliser();
+  }
+
+  it('avertit avant d’enregistrer à 0 DH et complète le salaire sur place', async () => {
+    await saisirDesHeuresSansSalaire();
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Net 0 DH, salaire à compléter');
+    expect(bouton('Compléter le salaire et enregistrer')?.disabled).toBe(true);
+
+    fixture.componentInstance['salaire'].set(2600);
+    await stabiliser();
+    bouton('Compléter le salaire et enregistrer')?.click();
+    expect(service['creer']).toHaveBeenLastCalledWith({ employeeId: 7, periode: '2026-10', chantierId: 4, heuresSupplementaires: 2, forfaitDh: null, salaireDh: 2600 });
+    expect(router.navigate).toHaveBeenCalled();
+  });
+
+  it('enregistre à 0 DH sur confirmation, sans proposer le salaire à qui ne peut pas l’écrire', async () => {
+    permissions = ['EMPLOYEE_READ', 'EMPLOYEE_UPDATE'];
+    await saisirDesHeuresSansSalaire();
+    expect(bouton('Compléter le salaire')).toBeUndefined();
+    bouton('Enregistrer à 0 DH')?.click();
+    expect(service['creer']).toHaveBeenLastCalledWith(expect.objectContaining({ confirmerMontantNul: true }));
+  });
+
+  it('retire l’avertissement dès que la saisie change', async () => {
+    await saisirDesHeuresSansSalaire();
+    formulaire().employeeId().value.set(8);
+    await stabiliser();
+    expect(bouton('Enregistrer à 0 DH')).toBeUndefined();
+    expect(bouton('Ajouter')).toBeDefined();
+  });
 
   it('uses the dedicated create screen and validates the minimum data before creation', async () => {
     await afficher();
