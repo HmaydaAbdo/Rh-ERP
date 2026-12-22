@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, File, Query, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -314,8 +314,11 @@ async def importer(
     droits: Droits,
     file: UploadFile = File(...),  # noqa: B008
     confirmer_mineurs: Annotated[bool, Query(alias="confirmerMineurs")] = False,
+    creer_fonctions: Annotated[list[str] | None, Form(alias="creerFonctions")] = None,
+    creer_chantiers: Annotated[list[str] | None, Form(alias="creerChantiers")] = None,
 ) -> EmployeeImportReponse:
-    """Les lignes valides sont enregistrées, les autres ignorées avec leur raison (rapport dans la réponse)."""
+    """Les lignes valides sont enregistrées, les autres ignorées avec leur raison (rapport dans la réponse).
+    Une fonction ou un chantier inconnu n'est créé que s'il est nommé dans `creerFonctions` ou `creerChantiers`."""
     return await contexte.employees.importer(
         session,
         await file.read(),
@@ -323,6 +326,8 @@ async def importer(
         _permis_import(droits),
         nom_fichier=file.filename,
         confirmer_mineurs=confirmer_mineurs,
+        creer_fonctions=creer_fonctions or [],
+        creer_chantiers=creer_chantiers or [],
     )
 
 
@@ -335,6 +340,17 @@ async def modele_import_cnss() -> StreamingResponse:
     )
 
 
+@employees.post("/import/cnss/analyse", dependencies=[Depends(exiger(Action.IMPORTER_CNSS)), *ecrire(Groupe.CNSS)])
+async def analyser_declarations_cnss(
+    session: Session,
+    contexte: Contexte,
+    file: UploadFile = File(...),  # noqa: B008
+) -> CnssImportReponse:
+    """Vérification de l'assistant d'import des déclarations CNSS : ce qui sera enregistré, remplacé ou ignoré, sans
+    rien écrire."""
+    return await importer_cnss(contexte.audit, session, file.filename, await file.read(), ecrire=False)
+
+
 @employees.post("/import/cnss", dependencies=[Depends(exiger(Action.IMPORTER_CNSS)), *ecrire(Groupe.CNSS)])
 async def importer_declarations_cnss(
     session: Session,
@@ -343,7 +359,7 @@ async def importer_declarations_cnss(
 ) -> CnssImportReponse:
     """Déclarations CNSS (matricule, date) par CIN : les lignes valides sont enregistrées, les autres ignorées avec
     leur raison (CIN inconnu compris)."""
-    return await importer_cnss(contexte.audit, session, file.filename, await file.read())
+    return await importer_cnss(contexte.audit, session, file.filename, await file.read(), ecrire=True)
 
 
 @employees.get("/import/domiciliation/modele", dependencies=[Depends(exiger(Action.IMPORTER_BANQUE))])

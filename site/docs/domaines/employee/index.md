@@ -238,8 +238,9 @@ La recherche renvoie une page (`content`, `page.number`, `page.size`, `page.tota
 | `EmployeeRegroupementDto` | `id` (`entier`, `0` sans chantier/équipe), `code` et `libelle` (`texte`, code `null` pour le groupe sans rattachement), `effectif` et `actifs` (`entier`). Groupes triés par effectif décroissant, puis code. Aucun salaire. |
 | `EmployeeAnalytiqueDto` | `effectif`, `actifs`, `inactifs`, `embauchesDouzeMois` (`entier`); `ageMoyen`, `ancienneteMoyenne` (`décimal` ou `null` sans employé); `parAge`, `parAnciennete` (`liste de TrancheDto`). Aucun salaire. |
 | `TrancheDto` | `min` (`int` inclus), `max` (`entier` exclu, `null` pour « et plus »), `effectif` (`entier`); bornes en années pleines |
-| `EmployeeImportResultDto` | `totalLignes`, `crees`, `ignores` (`int`), `lignesIgnorees` (`liste de LigneIgnoreeDto`); en rejet atomique, `crees = 0` |
-| `LigneIgnoreeDto` | `numeroLigne` (`int`, numéro réel Excel à partir de 1), `cin`, `nomPrenom` (`texte` ou `null`), `raison` (`texte`), `code` (`MINEUR`, `CHANTIER_CLOTURE` ou `null` : rejet levable par confirmation) |
+| `EmployeeImportAnalyse` | Vérification, sans écriture : `nouveaux`, `retours`, `misesAJour`, `conserves`, `mineurs` (lignes, avec `fonctionACreer` et `chantierACreer` quand elles dépendent d’une référence inconnue), `inchanges`, `fonctionsACreer`, `chantiersACreer`, `chantiersAReactiver`, `lignesIgnorees` |
+| `EmployeeImportReponse` | `totalLignes`, `crees`, `reembauches`, `misAJour`, `inchanges`, `ignores` (`int`), `fonctionsCreees`, `chantiersCrees`, `chantiersReactives`, `lignesIgnorees` (`liste de EmployeeLigneIgnoree`) ; les lignes valides sont enregistrées même si d’autres sont ignorées |
+| `EmployeeLigneIgnoree` | `numeroLigne` (`int`, numéro réel Excel à partir de 1), `cin`, `nomPrenom` (`texte` ou `null`), `raison` (`texte`), `code` (`MINEUR`, `REFERENCE` ou `null` : rejet levable par confirmation) |
 | `EmployeeSortieDto` | Contrat de façade : `employeId` (`entier`), `periode` (`mois`, `aaaa-MM`), `motif` (`texte`); consommé par le parcours Paie |
 
 Âge et ancienneté moyens sont la moyenne des durées en jours divisée par 365,2425, arrondie à l'entier avec `HALF_DOWN`.
@@ -264,9 +265,9 @@ Les tranches sont : âge `<25`, `25–34`, `35–44`, `45–54`, `55+`; ancienne
 | `GET /employees/mouvements-mois/dernier` | `SORTIE_READ`, `ENTRANT_READ` ou `EMPLOYEE_EXPORT` | Le dernier mois qui a une paie (`{"periode": null}` sans aucune paie). Les pages **Entrants**, **STC / Sortie** et le PDF « Mouvements du mois » s'ouvrent dessus quand l'adresse ne nomme pas de mois |
 | `POST /employees/mouvements-mois/pdf` | `EMPLOYEE_EXPORT` | PDF combiné des entrées et sorties du mois : cartes de synthèse (entrants, sortants, solde net, effectif payé, chantiers concernés, masses), puis un tableau de sortants et un tableau d'entrants, triés par ordre alphabétique du nom. Entrée « Mouvements du mois (PDF) » du menu « Exporter » de la page Employés |
 | `DELETE /employees/{id}` | `EMPLOYEE_DELETE` | `204`; absent `404`, fiche utilisée `409` |
-| `POST /employees/import` | `EMPLOYEE_IMPORT` et les écritures de la création | Multipart `file`, paramètres `confirmerMineurs`, `reactiverChantiers`; résultat `200`, fichier ou lignes invalides `400`. Audité `EMPLOYE_IMPORT` (nom, taille et empreinte du fichier, lignes lues, fiches créées ; échec si des lignes sont rejetées) |
+| `POST /employees/import` | `EMPLOYEE_IMPORT` et les écritures de la création | Multipart `file`, `creerFonctions` et `creerChantiers` (répétables : références inconnues confirmées), paramètre `confirmerMineurs` ; `200` avec les lignes ignorées, fichier non conforme `400`. `POST /employees/import/analyse` donne la vérification sans écrire. Audité `EMPLOYE_IMPORT` (nom, taille et empreinte du fichier, lignes lues, fiches créées) |
 | `GET /employees/import/statuts/modele`, `POST /employees/import/statuts/analyse`, `POST /employees/import/statuts` | `EMPLOYEE_SORTIE` | Statuts de sortie en lot (voir [Import des statuts de sortie](#import-des-statuts-de-sortie)). Audité `EMPLOYE_SORTIE_IMPORT` à la confirmation |
-| `POST /employees/import/cnss` | `EMPLOYEE_IMPORT` | Multipart `file` : déclarations CNSS par CIN (voir [Import des déclarations CNSS](#import-des-déclarations-cnss)) ; `200` avec `misAJour`, `inchanges`, `sansDeclaration`, `doublons`, ou `400` avec les lignes refusées. Audité `EMPLOYE_IMPORT_CNSS` |
+| `POST /employees/import/cnss/analyse`, `POST /employees/import/cnss` | `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` | Multipart `file` : déclarations CNSS par CIN, vérifiées puis enregistrées (voir [Import des déclarations CNSS](#import-des-déclarations-cnss)) ; `200` avec `ecrit`, `misAJour`, `inchanges`, `sansDeclaration`, `doublons`, `remplacements`, `lignesIgnorees` ; fichier non conforme `400`. L’enregistrement est audité `EMPLOYE_IMPORT_CNSS` |
 | `POST /employees/{id}/attestation-travail` | `DOCUMENT_ADMIN_EDITER` | Corps `{ civilite }` ; attestation de travail en Word A4 (`.docx`), à retoucher puis imprimer (le PDF a été retiré le 2026-11-27). Bahnschrift Light, contenu en 14 pt, titre et signature en 16 pt ; raison sociale et données de l’employé en gras. En-tête : le logo seul ; pied de page : le bandeau des coordonnées légales, dont le capital social lu dans le paramètre `societe.capital-social`. `400` si l’employé est sorti ou si le matricule ou la date de déclaration CNSS manque ; la civilité choisie est enregistrée sur la fiche (`EMPLOYE_MODIFICATION`, périmètre `origine = ATTESTATION_TRAVAIL`) |
 | `GET /employees/import/modele` | `EMPLOYEE_IMPORT` | Modèle XLSX à remplir, avec les listes des fonctions et des chantiers ouverts |
 
@@ -327,22 +328,23 @@ celle de la période qu'il clôt. L'attestation de travail garde la date de déc
 
 ## Import Excel
 
-Le modèle téléchargeable comporte huit colonnes (six pour qui ne modifie pas la rémunération : sans les deux dernières), dans cet ordre : date d’embauche, nom et prénom,
-CIN, fonction (abréviation existante), chantier (code existant), date de naissance, salaire (facultatif), type
-de salaire (« Mensuel » ou « Journalier » ; vide, déduit du montant). Les en-têtes doivent être ceux du
+Le modèle téléchargeable comporte sept colonnes (six pour qui ne modifie pas la rémunération : sans la dernière), dans cet ordre : date d’embauche, nom et prénom,
+CIN, fonction (abréviation), chantier (code), date de naissance, salaire (facultatif). Le type de salaire n’est pas
+demandé : il se déduit toujours du montant (jusqu’à 500 DH, journalier ; KAN-352). Les en-têtes doivent être ceux du
 modèle téléchargé. Les dates
 sont des cellules de date Excel, pas du texte. La taille maximale du fichier est 20 Mo. Un salaire à décimales est
 arrondi au dirham, comme dans le formulaire (0,5 descend, au-delà monte).
 
 Le modèle porte trois feuilles : **Employés** (à remplir, la seule lue), **Mode d’emploi** (la règle de chaque colonne)
 et **Listes** (fonctions et chantiers ouverts). La feuille de saisie fige la ligne d’en-tête, met les dates, le CIN (en
-texte) et le salaire au bon format et propose la fonction, le chantier et le type de salaire en listes déroulantes ; un
-chantier hors liste n’y donne qu’un avertissement, puisqu’un chantier clôturé reste possible après confirmation.
+texte) et le salaire au bon format et propose la fonction et le chantier en listes déroulantes ; une
+valeur hors liste n’y donne qu’un avertissement, puisqu’elle peut être confirmée à l’étape « Vérification ».
 
 La première ligne doit porter **exactement les en-têtes du modèle, dans l’ordre** (casse, accents et espaces
-indifférents) : une colonne manquante, déplacée, renommée ou en trop refuse le fichier, avec la liste des écarts. Les
-deux dernières colonnes (salaire, type) peuvent être absentes pour tous : les salaires existants ne changent pas et les
-nouvelles fiches sont « Salaire à compléter ». Elles sont refusées à qui ne modifie pas la rémunération. Les lignes vides sont sautées; les numéros d’erreur
+indifférents) : une colonne manquante, déplacée, renommée ou en trop refuse le fichier, avec la liste des écarts. La
+colonne Salaire peut être absente pour tous : les nouvelles fiches sont alors « Salaire à compléter ». Elle est refusée à
+qui ne modifie pas la rémunération. La colonne « Type de salaire » des modèles d’avant KAN-352 est acceptée en dernier,
+mais jamais lue. Les lignes vides sont sautées; les numéros d’erreur
 restent ceux d’Excel, même après une ligne absente.
 
 L’assistant analyse d’abord le fichier sans rien écrire (`POST /employees/import/analyse`), puis l’import
@@ -351,9 +353,13 @@ L’assistant analyse d’abord le fichier sans rien écrire (`POST /employees/i
 - **CIN inconnu** : nouvelle fiche, en poste, sans équipe ;
 - **ancien employé (sorti)** : réembauché sur sa fiche, avec une date d’embauche postérieure à sa sortie ou à son
   dernier mois payé (droit « Réembaucher ») ;
-- **employé en poste** : fiche mise à jour si une valeur diffère (droit « Modifier »), sinon comptée inchangée ;
-- **fonction ou chantier absent** : créé (droits `FUNCTION_WRITE` et `CHANTIER_WRITE`) ; un chantier clôturé est
-  réactivé.
+- **employé en poste** : nom, dates et chantier mis à jour s’ils diffèrent (droit « Modifier »), sinon ligne comptée
+  inchangée. **La paie gagne** (KAN-352) : la fonction et le salaire de la fiche ne sont pas remplacés ; les valeurs
+  différentes du fichier sont listées dans `conserves`. Seul un salaire vide est complété ;
+- **fonction ou chantier inconnu** : créé seulement si l’utilisateur le confirme, un par un, à l’étape « Vérification »
+  (champs de formulaire `creerFonctions` et `creerChantiers`, droits `FUNCTION_WRITE` et `CHANTIER_WRITE`). Sans
+  confirmation, ses lignes sont ignorées (code `REFERENCE`) et rien n’est créé : une faute de frappe ne crée plus de
+  référence. Un chantier clôturé est réactivé.
 
 Une ligne invalide ou non permise est **ignorée avec sa raison**, sans bloquer les autres. Les moins de 18 ans à
 l’embauche ne sont enregistrés qu’après confirmation (`confirmerMineurs`).
@@ -373,8 +379,11 @@ ligne retrouve sa fiche par son CIN canonique ; une ligne sans matricule ni date
 elle est comptée et ne change rien. Une ligne qui répète exactement une ligne précédente (même CIN, même
 matricule, même date) est comptée comme doublon (`doublons`) et ne change rien. Une ligne refusée est ignorée avec sa raison, sans bloquer les autres
 (CIN inconnu ou invalide, matricule invalide ou déjà porté par une autre fiche,
-date manquante, future ou antérieure à la date d'embauche (KAN-351), CIN ou matricule en doublon contradictoire dans le fichier). L'import écrit dès l'envoi, sans étape de vérification
-(à corriger, KAN-353). Une fiche déjà à jour n’est pas réécrite. Menu « Importer les déclarations CNSS » du bouton « Importer »
+date manquante, future ou antérieure à la date d'embauche (KAN-351), CIN ou matricule en doublon contradictoire dans le fichier). Une fiche déjà à jour n’est pas réécrite.
+
+L’assistant vérifie d’abord le fichier sans rien écrire (`POST /employees/import/cnss/analyse`, KAN-353) : il montre le
+nombre de fiches à enregistrer, les déclarations déjà enregistrées que le fichier **remplace** (ancienne et nouvelle
+valeur) et les lignes ignorées. L’enregistrement (`POST /employees/import/cnss`) ne vient qu’après confirmation. Menu « Importer les déclarations CNSS » du bouton « Importer »
 (écran Employés).
 
 ## Liaisons avec les autres domaines

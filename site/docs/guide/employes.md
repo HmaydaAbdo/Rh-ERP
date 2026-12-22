@@ -78,11 +78,16 @@ analyse le fichier avant d'écrire :
 |---|---|
 | est inconnue | une fiche est créée |
 | est celle d'un ancien employé | il est réembauché |
-| est celle d'un employé en poste | sa fiche est mise à jour si une valeur diffère |
+| est celle d'un employé en poste | son nom, ses dates et son chantier sont mis à jour s'ils diffèrent ; sa fonction et son salaire restent, car la paie les tient (un salaire vide est complété) |
+
+Une fonction ou un chantier inconnu de l'application n'est créé que si vous **cochez sa création** à l'étape
+« Vérification ». Si c'est une faute de frappe, laissez la case vide et corrigez le fichier. Le type de salaire n'est pas
+demandé : jusqu'à 500 DH, c'est un tarif journalier ; au-delà, un salaire mensuel.
 
 Une ligne incorrecte est ignorée, avec sa raison ; les autres sont enregistrées.
 
-Les **déclarations CNSS** s'importent par le même bouton. Ici, une seule ligne refusée annule tout le fichier.
+Les **déclarations CNSS** s'importent par le même bouton. Le fichier est aussi vérifié avant l'enregistrement : vous voyez
+ce qui sera enregistré, les déclarations remplacées et les lignes ignorées avec leur raison.
 
 Les **statuts de sortie** aussi (type « Statuts de sortie », droit de sortie) : un fichier avec une colonne CIN et une
 colonne Statut, « sortie » (Abandon) ou « STC ». Les autres colonnes (nom, fonction) ne sont pas lues : votre fichier

@@ -30,6 +30,13 @@ import {
   MotifSortie
 } from '../models/employee.model';
 
+/** Ce que l'utilisateur confirme à l'étape « Vérification » de l'import des employés. */
+export interface ConfirmationsImport {
+  mineurs?: boolean;
+  fonctions?: string[];
+  chantiers?: string[];
+}
+
 export interface EmployeePageRequest {
   page: number;
   size: number;
@@ -110,19 +117,23 @@ export class EmployeeService {
     return this.http.post<EmployeeImportAnalyse>(`${this.baseUrl}/import/analyse`, formData);
   }
 
-  /** Enregistre les lignes valides ; les mineurs ne sont créés qu'avec `confirmerMineurs`. */
-  importer(file: File, confirmerMineurs = false): Observable<EmployeeImportResult> {
-    const formData = new FormData();
-    formData.append('file', file);
-    const params = new HttpParams({ fromObject: { confirmerMineurs } });
+  /** Enregistre les lignes valides ; les mineurs, fonctions et chantiers inconnus ne sont créés que confirmés. */
+  importer(file: File, { mineurs = false, fonctions = [], chantiers = [] }: ConfirmationsImport = {}): Observable<EmployeeImportResult> {
+    const formData = this.fichier(file);
+    fonctions.forEach((fonction) => formData.append('creerFonctions', fonction));
+    chantiers.forEach((chantier) => formData.append('creerChantiers', chantier));
+    const params = new HttpParams({ fromObject: { confirmerMineurs: mineurs } });
     return this.http.post<EmployeeImportResult>(`${this.baseUrl}/import`, formData, { params });
   }
 
   /** Déclarations CNSS (CIN, matricule, date de déclaration) : les lignes valides sont enregistrées, les autres listées (`EMPLOYEE_CNSS_IMPORT`). */
   importerCnss(file: File): Observable<CnssImportResult> {
-    const formData = new FormData();
-    formData.append('file', file);
-    return this.http.post<CnssImportResult>(`${this.baseUrl}/import/cnss`, formData);
+    return this.http.post<CnssImportResult>(`${this.baseUrl}/import/cnss`, this.fichier(file));
+  }
+
+  /** Ce que l'import des déclarations CNSS fera, sans rien écrire. */
+  analyserCnss(file: File): Observable<CnssImportResult> {
+    return this.http.post<CnssImportResult>(`${this.baseUrl}/import/cnss/analyse`, this.fichier(file));
   }
 
   telechargerModeleCnss(): Observable<Blob> {

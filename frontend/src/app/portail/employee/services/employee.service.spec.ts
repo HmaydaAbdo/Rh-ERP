@@ -47,11 +47,15 @@ describe('EmployeeService', () => {
   it('importe un fichier Excel en multipart', () => {
     const fichier = new File(['x'], 'employes.xlsx');
 
-    service.importer(fichier).subscribe();
+    service.importer(fichier, { mineurs: true, fonctions: ['Grutier', 'Soudeur'], chantiers: ['C1'] }).subscribe();
 
     const r = requete(http, 'POST', 'employees/import');
     r.flush({ totalLignes: 1, crees: 1, lignesIgnorees: [] });
-    expect((r.request.body as FormData).get('file')).toBe(fichier);
+    const corps = r.request.body as FormData;
+    expect(corps.get('file')).toBe(fichier);
+    expect(corps.getAll('creerFonctions')).toEqual(['Grutier', 'Soudeur']);
+    expect(corps.getAll('creerChantiers')).toEqual(['C1']);
+    expect(r.request.params.get('confirmerMineurs')).toBe('true');
   });
 
   it('vérifie un fichier d’import sans rien écrire', () => {
@@ -61,6 +65,16 @@ describe('EmployeeService', () => {
 
     const r = requete(http, 'POST', 'employees/import/analyse');
     r.flush({ totalLignes: 0, nouveaux: [], retours: [], misesAJour: [], inchanges: 0, mineurs: [], fonctionsACreer: [], chantiersACreer: [], chantiersAReactiver: [], lignesIgnorees: [] });
+    expect((r.request.body as FormData).get('file')).toBe(fichier);
+  });
+
+  it('vérifie les déclarations CNSS par une route qui n’écrit pas', () => {
+    const fichier = new File(['x'], 'cnss.xlsx');
+
+    service.analyserCnss(fichier).subscribe();
+
+    const r = requete(http, 'POST', 'employees/import/cnss/analyse');
+    r.flush({ ecrit: false, totalLignes: 0, misAJour: 0, inchanges: 0, sansDeclaration: 0, doublons: 0, remplacements: [], ignores: 0, lignesIgnorees: [] });
     expect((r.request.body as FormData).get('file')).toBe(fichier);
   });
 

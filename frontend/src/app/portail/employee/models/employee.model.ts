@@ -120,8 +120,8 @@ export interface EmployeeImportLigneIgnoree {
   cin: string | null;
   nomPrenom: string | null;
   raison: string;
-  /** Ligne ignorée faute de confirmation (un mineur non confirmé dans l'assistant). */
-  code?: 'MINEUR' | null;
+  /** Ligne ignorée faute de confirmation : un mineur, ou la création d'une fonction ou d'un chantier inconnu. */
+  code?: 'MINEUR' | 'REFERENCE' | null;
 }
 
 /** Une valeur de la fiche que la ligne du fichier remplace. */
@@ -142,6 +142,9 @@ export interface EmployeeImportLigne {
   periodeSortie?: number | null;
   /** Âge d'un mineur à l'embauche. */
   age?: number | null;
+  /** Références inconnues dont la ligne dépend : sans leur confirmation, elle est ignorée. */
+  fonctionACreer?: string | null;
+  chantierACreer?: string | null;
   changements: EmployeeImportChangement[];
 }
 
@@ -151,6 +154,8 @@ export interface EmployeeImportAnalyse {
   nouveaux: EmployeeImportLigne[];
   retours: EmployeeImportLigne[];
   misesAJour: EmployeeImportLigne[];
+  /** Employés en poste dont le fichier porte une autre fonction ou un autre salaire : la paie les tient, rien ne change. */
+  conserves: EmployeeImportLigne[];
   inchanges: number;
   mineurs: EmployeeImportLigne[];
   fonctionsACreer: string[];
@@ -204,13 +209,16 @@ export interface EmployeeAnalytique {
   parAnciennete: EmployeeTranche[];
 }
 
-/** Résultat de l'import des déclarations CNSS : atomique, une ligne refusée n'écrit rien. */
+/** Import des déclarations CNSS : l'analyse (`ecrit` faux) puis le résultat ; les lignes refusées n'empêchent pas les autres. */
 export interface CnssImportResult {
+  ecrit: boolean;
   totalLignes: number;
   misAJour: number;
   inchanges: number;
   sansDeclaration: number;
   doublons: number;
+  /** Fiches déjà déclarées dont le fichier change le matricule ou la date. */
+  remplacements: EmployeeImportLigne[];
   ignores: number;
   lignesIgnorees: EmployeeImportLigneIgnoree[];
 }

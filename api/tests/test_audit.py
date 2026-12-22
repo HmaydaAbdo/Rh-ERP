@@ -539,6 +539,7 @@ LECTURES_PAR_POST = {
     ("POST", "/paie/report/pdf"),
     ("POST", "/paie/import/analyse"),
     ("POST", "/employees/import/analyse"),
+    ("POST", "/employees/import/cnss/analyse"),
     ("POST", "/employees/import/domiciliation/analyse"),
     ("POST", "/employees/import/statuts/analyse"),
 }

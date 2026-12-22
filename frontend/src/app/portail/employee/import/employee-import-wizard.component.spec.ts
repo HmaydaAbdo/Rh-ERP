@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
 import { fournirPermissions } from '../../../shared/testing/ecrans';
-import { EmployeeImportAnalyse, EmployeeStatutsAnalyse } from '../models/employee.model';
+import { CnssImportResult, EmployeeImportAnalyse, EmployeeStatutsAnalyse } from '../models/employee.model';
 import { EmployeeService } from '../services/employee.service';
 import { EmployeeImportWizardComponent } from './employee-import-wizard.component';
 
@@ -13,15 +13,22 @@ const CNSS = ['EMPLOYEE_READ', 'EMPLOYEE_CNSS_IMPORT', 'EMPLOYEE_CNSS_READ', 'EM
 
 const ANALYSE: EmployeeImportAnalyse = {
   totalLignes: 3,
-  nouveaux: [{ numeroLigne: 2, cin: 'AB1', nomPrenom: 'Nouveau', age: 17, changements: [] }],
+  nouveaux: [{ numeroLigne: 2, cin: 'AB1', nomPrenom: 'Nouveau', age: 17, fonctionACreer: 'Grutier', changements: [] }],
   retours: [{ numeroLigne: 3, cin: 'AB2', nomPrenom: 'Ancien', employeId: 7, periodeSortie: 202406, dateEmbauche: '2024-08-01', changements: [] }],
   misesAJour: [],
+  conserves: [{ numeroLigne: 5, cin: 'AB5', nomPrenom: 'En Poste', employeId: 5, changements: [{ champ: 'Salaire', avant: '4 000', apres: '120' }] }],
   inchanges: 0,
   mineurs: [{ numeroLigne: 2, cin: 'AB1', nomPrenom: 'Nouveau', age: 17, changements: [] }],
   fonctionsACreer: ['Grutier'],
   chantiersACreer: [],
   chantiersAReactiver: ['C9'],
   lignesIgnorees: [{ numeroLigne: 4, cin: null, nomPrenom: null, raison: 'Champs obligatoires manquants' }]
+};
+
+const CNSS_ANALYSE: CnssImportResult = {
+  ecrit: false, totalLignes: 2, misAJour: 1, inchanges: 0, sansDeclaration: 0, doublons: 0, ignores: 1,
+  remplacements: [{ numeroLigne: 2, cin: 'AB1', nomPrenom: 'Déclaré', employeId: 1, changements: [{ champ: 'Matricule CNSS', avant: '111', apres: '222' }] }],
+  lignesIgnorees: [{ numeroLigne: 3, cin: 'ZZ9', nomPrenom: null, raison: 'Aucun employé avec ce CIN' }]
 };
 
 const STATUTS: EmployeeStatutsAnalyse = {
@@ -39,7 +46,7 @@ const STATUTS: EmployeeStatutsAnalyse = {
 describe('EmployeeImportWizardComponent', () => {
   let fixture: ComponentFixture<EmployeeImportWizardComponent>;
   let service: Record<
-    'analyserImport' | 'importer' | 'importerCnss' | 'telechargerModele' | 'telechargerModeleCnss' | 'analyserStatuts' | 'importerStatuts',
+    'analyserImport' | 'importer' | 'analyserCnss' | 'importerCnss' | 'telechargerModele' | 'telechargerModeleCnss' | 'analyserStatuts' | 'importerStatuts',
     ReturnType<typeof vi.fn>
   >;
   const racine = () => document.body;
@@ -51,6 +58,7 @@ describe('EmployeeImportWizardComponent', () => {
       suivant(): void;
       surFichier(e: Event): void;
       confirmerMineurs: { set(v: boolean): void };
+      confirmerFonction(nom: string, valeur: boolean): void;
       importer(): void;
       etat(): string;
       confirmerLot(lignes: unknown[], valeur: boolean): void;
@@ -62,7 +70,8 @@ describe('EmployeeImportWizardComponent', () => {
     service = {
       analyserImport: vi.fn().mockReturnValue(of(ANALYSE)),
       importer: vi.fn().mockReturnValue(of({ totalLignes: 3, crees: 1, reembauches: 1, misAJour: 0, inchanges: 0, fonctionsCreees: ['Grutier'], chantiersCrees: [], chantiersReactives: ['C9'], ignores: 1, lignesIgnorees: ANALYSE.lignesIgnorees })),
-      importerCnss: vi.fn().mockReturnValue(of({ totalLignes: 2, misAJour: 1, inchanges: 0, sansDeclaration: 0, doublons: 0, ignores: 1, lignesIgnorees: [] })),
+      analyserCnss: vi.fn().mockReturnValue(of(CNSS_ANALYSE)),
+      importerCnss: vi.fn().mockReturnValue(of({ ...CNSS_ANALYSE, ecrit: true })),
       telechargerModele: vi.fn(),
       telechargerModeleCnss: vi.fn(),
       analyserStatuts: vi.fn().mockReturnValue(of(STATUTS)),
@@ -98,7 +107,7 @@ describe('EmployeeImportWizardComponent', () => {
     expect(composant().etapes()).toEqual(['modele', 'fichier', 'verification']);
   });
 
-  it('vérifie le fichier, montre ce que l’import fera, puis importe avec la confirmation des mineurs', () => {
+  it('vérifie le fichier, montre ce que l’import fera, puis importe avec les confirmations cochées', () => {
     ouvrir(EMBAUCHE);
     const importe = vi.fn();
     fixture.componentInstance.importe.subscribe(importe);
@@ -107,28 +116,38 @@ describe('EmployeeImportWizardComponent', () => {
 
     expect(service.analyserImport).toHaveBeenCalledTimes(1);
     expect(composant().etape()).toBe('verification');
-    expect(racine().textContent).toContain('Fonctions créées : Grutier');
+    expect(racine().textContent).toContain('Créer la fonction « Grutier »');
+    expect(racine().textContent).toContain('Salaire : 4 000 sur la fiche, 120 dans le fichier');
+    // Rien n'est coché d'office : la ligne du mineur, à la fonction inconnue, ne compte pas encore.
+    expect(composant().aEnregistrer()).toBe(1);
     expect(racine().textContent).toContain('Chantiers clôturés réactivés : C9');
     expect(racine().textContent).toContain('sorti(e) en 06/2024');
 
     composant().confirmerMineurs.set(true);
+    expect(composant().aEnregistrer()).toBe(1);
+    composant().confirmerFonction('Grutier', true);
+    expect(composant().aEnregistrer()).toBe(2);
     composant().importer();
     fixture.detectChanges();
 
-    expect(service.importer).toHaveBeenCalledWith(expect.any(File), true);
+    expect(service.importer).toHaveBeenCalledWith(expect.any(File), { mineurs: true, fonctions: ['Grutier'], chantiers: [] });
     expect(composant().etat()).toBe('termine');
     expect(importe).toHaveBeenCalledTimes(1);
   });
 
-  it('importe les déclarations CNSS sans étape de vérification', () => {
+  it('vérifie les déclarations CNSS et n’enregistre qu’après confirmation', () => {
     ouvrir([...EMBAUCHE, ...CNSS]);
     composant().choisirType('cnss');
     fixture.detectChanges();
 
-    expect(composant().etapes()).toEqual(['type', 'modele', 'fichier']);
+    expect(composant().etapes()).toEqual(['type', 'modele', 'fichier', 'verification']);
     composant().suivant();
     composant().suivant();
     deposer();
+
+    expect(composant().etape()).toBe('verification');
+    expect(racine().textContent).toContain('Matricule CNSS : 111 → 222');
+    expect(service.importerCnss).not.toHaveBeenCalled();
     composant().importer();
     fixture.detectChanges();
 

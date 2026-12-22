@@ -41,7 +41,8 @@ def test_import_employee_xlsx_enregistre_les_lignes_valides(plateforme: Platefor
     )
     assert resultat.status_code == 200, resultat.text
     assert resultat.json()["crees"] == 1
-    # KAN-331 : un CIN connu met la fiche à jour, une fonction inconnue est créée, une ligne invalide est ignorée seule.
+    # KAN-331 : un CIN connu met la fiche à jour, une fonction inconnue confirmée est créée,
+    # une ligne invalide est ignorée seule.
     melange = _xlsx(
         [
             [date(2024, 1, 2), "Ali Import Modifie", "CINIMP1", "Conducteur import", "IMP-1", date(1990, 1, 2), 4000],
@@ -53,6 +54,7 @@ def test_import_employee_xlsx_enregistre_les_lignes_valides(plateforme: Platefor
         "/employees/import",
         headers=headers,
         files={"file": ("employes.xlsx", melange, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+        data={"creerFonctions": ["inconnue imp"]},
     )
     assert resultat.status_code == 200, resultat.text
     corps = resultat.json()
@@ -99,7 +101,7 @@ def test_modele_import_employes_a_ses_entetes(plateforme: Plateforme, connecter:
     assert classeur.sheetnames == ["Employés", "Mode d'emploi", "Listes"]
     feuille = classeur["Employés"]
     assert feuille.freeze_panes == "A2"
-    assert {str(v.sqref)[0] for v in feuille.data_validations.dataValidation} >= {"A", "F", "G", "H"}
+    assert {str(v.sqref)[0] for v in feuille.data_validations.dataValidation} >= {"A", "F", "G"}
     assert [[c.value for c in ligne] for ligne in feuille.iter_rows()] == [
         [
             "Date d'embauche",
@@ -109,7 +111,6 @@ def test_modele_import_employes_a_ses_entetes(plateforme: Plateforme, connecter:
             "Chantier",
             "Date de naissance",
             "Salaire",
-            "Type de salaire",
         ]
     ]
 

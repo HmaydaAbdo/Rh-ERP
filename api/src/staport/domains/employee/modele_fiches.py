@@ -1,9 +1,10 @@
 """Le fichier d'import des fiches : son modèle Excel et le contrôle de ses en-têtes (KAN-331).
 
 Le modèle porte trois feuilles : « Employés » (à remplir, la seule lue à l'import), « Mode d'emploi » (les règles de
-chaque colonne) et « Listes » (fonctions et chantiers ouverts, proposés en liste déroulante). Les colonnes Salaire et
-Type de salaire n'existent que pour qui peut modifier la rémunération : pour les autres, le modèle et le fichier attendu
-s'arrêtent à la date de naissance, et les fiches naissent « Salaire à compléter » (KAN-338).
+chaque colonne) et « Listes » (fonctions et chantiers ouverts, proposés en liste déroulante). La colonne Salaire
+n'existe que pour qui peut modifier la rémunération : pour les autres, le modèle et le fichier attendu s'arrêtent à la
+date de naissance, et les fiches naissent « Salaire à compléter » (KAN-338). Le type de salaire n'est pas demandé : il
+se déduit toujours du montant (KAN-352).
 """
 
 import unicodedata
@@ -32,19 +33,25 @@ _COLONNES: tuple[tuple[str, int, str | None, str], ...] = (
         "@",
         "Obligatoire. Lettres et chiffres. Personne connue : mise à jour, ou réembauchée si sortie.",
     ),
-    ("Fonction", 28, None, "Obligatoire. Choisie dans la liste ; une fonction absente est proposée à la création."),
+    ("Fonction", 28, None, "Obligatoire. Choisie dans la liste ; absente, elle n'est créée que si vous le confirmez."),
     (
         "Chantier",
         16,
         None,
-        "Obligatoire. Code d'un chantier ; clôturé, il est réactivé ; absent, il est proposé à la création.",
+        "Obligatoire. Code d'un chantier ; clôturé, il est réactivé ; absent, il n'est créé que si vous le confirmez.",
     ),
     ("Date de naissance", 18, "dd/mm/yyyy", "Obligatoire. 15 ans au moins à l'embauche ; confirmation avant 18 ans."),
-    ("Salaire", 14, "#,##0", "Facultatif ; saisi, supérieur à 0, arrondi au dirham. Vide : « Salaire à compléter »."),
-    ("Type de salaire", 18, None, "Facultatif : Mensuel ou Journalier. Vide, il se déduit du salaire."),
+    (
+        "Salaire",
+        14,
+        "#,##0",
+        "Facultatif ; saisi, supérieur à 0, arrondi au dirham. Vide : « Salaire à compléter ». "
+        "Jusqu'à 500 DH, c'est un tarif journalier ; au-delà, un salaire mensuel.",
+    ),
 )
 ENTETES_IMPORT = tuple(nom for nom, *_ in _COLONNES)
-_COLONNES_REMUNERATION = 2  # Salaire et Type de salaire, en dernier
+_COLONNES_REMUNERATION = 1  # Salaire, en dernier
+COLONNE_RETIREE = "Type de salaire"  # des modèles d'avant KAN-352 : acceptée en dernier, jamais lue
 
 
 def colonnes_import(avec_remuneration: bool) -> tuple[tuple[str, int, str | None, str], ...]:
@@ -62,6 +69,14 @@ def _cle_entete(valeur: Any) -> str:
     """Comparaison d'un en-tête sans tenir compte de la casse, des accents, des espaces ni du type d'apostrophe."""
     texte = unicodedata.normalize("NFKD", texte_canonique(valeur).replace("2019", "'"))
     return "".join(c for c in texte if not unicodedata.combining(c)).casefold()
+
+
+def sans_colonne_retiree(entete: Sequence[Any]) -> Sequence[Any]:
+    """L'en-tête sans le « Type de salaire » des anciens modèles : un fichier déjà préparé reste importable."""
+    rempli = [v for v in entete if texte_canonique(v)]
+    if rempli and _cle_entete(rempli[-1]) == _cle_entete(COLONNE_RETIREE):
+        return entete[: max(i for i, v in enumerate(entete) if texte_canonique(v))]
+    return entete
 
 
 def verifier_entetes(entete: Sequence[Any], attendus: Sequence[str] = ENTETES_IMPORT) -> None:
@@ -121,6 +136,12 @@ def generer_modele(fonctions: Sequence[str], chantiers: Sequence[str], *, avec_r
         aide.append([nom, regle])
     if not avec_remuneration:
         aide.append(["Salaire", "Pas de colonne : le gestionnaire de paie complète le salaire de chaque fiche créée."])
+    aide.append(
+        [
+            "Employé en poste",
+            "Sa fonction et son salaire ne changent pas : la paie les tient. Un salaire vide se complète.",
+        ]
+    )
     aide.append(["Tout le fichier", "Les lignes valides sont enregistrées ; les autres sont listées avec leur raison."])
     aide.column_dimensions["A"].width = 20
     aide.column_dimensions["B"].width = 90
@@ -140,14 +161,13 @@ def generer_modele(fonctions: Sequence[str], chantiers: Sequence[str], *, avec_r
     _controle(saisie, "F", "Date attendue, passée.", type="date", operator="lessThan", formula1="TODAY()")
     if avec_remuneration:
         _controle(saisie, "G", "Nombre supérieur à 0 attendu.", type="decimal", operator="greaterThan", formula1="0")
-        _controle(saisie, "H", "Mensuel ou Journalier.", type="list", formula1='"Mensuel,Journalier"')
     if fonctions:
         _controle(
-            saisie, "D", "Cette fonction n'est pas dans la liste : l'import proposera de la créer.",
+            saisie, "D", "Cette fonction n'est pas dans la liste : l'import demandera de confirmer sa création.",
             type="list", formula1=f"=Listes!$A$2:$A${len(fonctions) + 1}", errorStyle="warning",
         )  # fmt: skip
     if chantiers:
-        # Avertissement seulement : clôturé, le chantier est réactivé à l'import ; inconnu, sa création est proposée.
+        # Avertissement seulement : clôturé, le chantier est réactivé à l'import ; inconnu, sa création se confirme.
         _controle(
             saisie, "E", "Ce code n'est pas dans la liste des chantiers ouverts.",
             type="list", formula1=f"=Listes!$B$2:$B${len(chantiers) + 1}", errorStyle="warning",

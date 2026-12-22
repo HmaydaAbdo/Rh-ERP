@@ -32,7 +32,7 @@
             <section class="app-wizard__panneau">
               <p class="app-wizard__consigne">Partez du modèle Excel : ses colonnes sont celles que l’import attend.</p>
               @if (type() === 'employes') {
-                <p class="app-wizard__legende">Une personne déjà connue par son CIN est mise à jour, ou réembauchée si elle est sortie. Une fonction ou un chantier absent est proposé à la création ; un chantier clôturé est réactivé.</p>
+                <p class="app-wizard__legende">Une personne déjà connue par son CIN est mise à jour, ou réembauchée si elle est sortie. Pour un employé en poste, la fonction et le salaire restent ceux de la fiche : la paie les tient. Une fonction ou un chantier inconnu n’est créé que si vous le confirmez ; un chantier clôturé est réactivé.</p>
               } @else if (type() === 'statuts') {
                 <p class="app-wizard__legende">Seules deux colonnes sont lues : le CIN et le statut, « STC » ou « Abandon » (« sortie » est accepté comme Abandon). Votre fichier habituel convient s’il les contient. Toutes les sorties se posent au dernier mois de paie importé.</p>
               } @else if (type() === 'domiciliations') {
@@ -49,13 +49,48 @@
               <label class="app-wizard__depot" [class.app-wizard__depot--inactif]="occupe()">
                 <stp-icon name="file-spreadsheet" size="2rem" />
                 <strong>{{ occupe() ? 'Lecture du fichier…' : (fichier()?.name ?? 'Choisir le fichier Excel') }}</strong>
-                <span>{{ type() !== 'cnss' ? 'Le fichier est d’abord vérifié : vous verrez tout ce que l’import fera.' : 'Vous lancerez l’import une fois le fichier choisi.' }}</span>
+                <span>Le fichier est d’abord vérifié : vous verrez tout ce que l’import fera.</span>
                 <input type="file" accept=".xlsx" [disabled]="occupe()" (change)="surFichier($event)" />
               </label>
             </section>
           }
 
           @case ('verification') {
+            @if (analyseCnss(); as c) {
+              <section class="app-wizard__panneau">
+                <dl class="app-wizard__bilan">
+                  <div><dt>Lignes lues</dt><dd>{{ c.totalLignes }}</dd></div>
+                  <div><dt>À enregistrer</dt><dd>{{ c.misAJour }}</dd></div>
+                  <div><dt>Déjà à jour</dt><dd>{{ c.inchanges }}</dd></div>
+                  <div><dt>Sans déclaration</dt><dd>{{ c.sansDeclaration }}</dd></div>
+                  @if (c.doublons) {
+                    <div><dt>Doublons identiques</dt><dd>{{ c.doublons }}</dd></div>
+                  }
+                  <div><dt>Ignorées</dt><dd>{{ c.ignores }}</dd></div>
+                </dl>
+                @if (c.remplacements.length) {
+                  <h3 class="app-wizard__etiquette">Déclarations remplacées</h3>
+                  <p class="app-wizard__legende">Ces employés ont déjà une déclaration : le fichier la change.</p>
+                  <ul class="app-wizard__liste">
+                    @for (r of c.remplacements; track r.numeroLigne) {
+                      <li>
+                        <strong>{{ r.nomPrenom }}</strong> <small>CIN {{ r.cin }}</small>
+                        <ul>
+                          @for (ch of r.changements; track ch.champ) {
+                            <li>{{ ch.champ }} : {{ ch.avant }} → {{ ch.apres }}</li>
+                          }
+                        </ul>
+                      </li>
+                    }
+                  </ul>
+                }
+                @if (c.lignesIgnorees.length) {
+                  <h3 class="app-wizard__etiquette">Lignes ignorées</h3>
+                  <p class="app-wizard__legende">Elles ne bloquent pas l’import. Corrigez-les dans le fichier puis réimportez-le : les lignes déjà enregistrées seront « déjà à jour ».</p>
+                  <stp-table label="Lignes ignorées à l’import" [value]="c.lignesIgnorees" [columns]="colonnesIgnorees" [paginated]="false" [reorderable]="false" [rowActionsVisible]="false" />
+                }
+              </section>
+            }
             @if (analyseDomiciliations(); as d) {
               <section class="app-wizard__panneau">
                 <dl class="app-wizard__bilan">
@@ -128,19 +163,24 @@
                   <div><dt>Ignorées</dt><dd>{{ a.lignesIgnorees.length }}</dd></div>
                 </dl>
 
-                @if (a.fonctionsACreer.length || a.chantiersACreer.length || a.chantiersAReactiver.length) {
-                  <h3 class="app-wizard__etiquette">Références</h3>
-                  <ul class="app-wizard__liste">
-                    @if (a.fonctionsACreer.length) {
-                      <li>Fonctions créées : {{ a.fonctionsACreer.join(', ') }}</li>
-                    }
-                    @if (a.chantiersACreer.length) {
-                      <li>Chantiers créés : {{ a.chantiersACreer.join(', ') }} (à compléter ensuite dans Chantiers : désignation, localisation)</li>
-                    }
-                    @if (a.chantiersAReactiver.length) {
-                      <li>Chantiers clôturés réactivés : {{ a.chantiersAReactiver.join(', ') }}</li>
-                    }
-                  </ul>
+                @if (a.fonctionsACreer.length || a.chantiersACreer.length) {
+                  <h3 class="app-wizard__etiquette">Inconnus de l’application : à confirmer</h3>
+                  <p class="app-wizard__legende">Cochez ceux à créer. Sans confirmation, leurs lignes sont ignorées : si c’est une faute de frappe, corrigez le fichier.</p>
+                  @for (nom of a.fonctionsACreer; track nom) {
+                    <label class="app-wizard__option">
+                      <input type="checkbox" [checked]="fonctionsConfirmees().includes(nom)" (change)="confirmerFonction(nom, coche($event))" />
+                      <span>Créer la fonction « {{ nom }} »</span>
+                    </label>
+                  }
+                  @for (code of a.chantiersACreer; track code) {
+                    <label class="app-wizard__option">
+                      <input type="checkbox" [checked]="chantiersConfirmes().includes(code)" (change)="confirmerChantier(code, coche($event))" />
+                      <span>Créer le chantier « {{ code }} » <small>À compléter ensuite dans Chantiers : désignation, localisation.</small></span>
+                    </label>
+                  }
+                }
+                @if (a.chantiersAReactiver.length) {
+                  <p class="app-wizard__consigne">Chantiers clôturés réactivés : {{ a.chantiersAReactiver.join(', ') }}</p>
                 }
 
                 @if (a.retours.length) {
@@ -163,6 +203,23 @@
                         <ul>
                           @for (c of m.changements; track c.champ) {
                             <li>{{ c.champ }} : {{ c.avant ?? '—' }} → {{ c.apres ?? '—' }}</li>
+                          }
+                        </ul>
+                      </li>
+                    }
+                  </ul>
+                }
+
+                @if (a.conserves.length) {
+                  <h3 class="app-wizard__etiquette">Valeurs du fichier non reprises</h3>
+                  <p class="app-wizard__legende">Ces employés sont en poste : la paie tient leur fonction et leur salaire. La fiche garde les siens.</p>
+                  <ul class="app-wizard__liste">
+                    @for (k of a.conserves; track k.numeroLigne) {
+                      <li>
+                        <strong>{{ k.nomPrenom }}</strong> <small>CIN {{ k.cin }}</small>
+                        <ul>
+                          @for (c of k.changements; track c.champ) {
+                            <li>{{ c.champ }} : {{ c.avant ?? '—' }} sur la fiche, {{ c.apres ?? '—' }} dans le fichier</li>
                           }
                         </ul>
                       </li>
@@ -269,11 +326,7 @@
             <button stp-button icon="arrow-right" type="button" (click)="suivant()">Continuer</button>
           }
           @case ('fichier') {
-            @if (type() === 'cnss') {
-              <button stp-button icon="upload" type="button" [disabled]="!fichier()" (click)="importer()">Importer les déclarations</button>
-            } @else {
-              <span class="app-wizard__indice">Choisissez le fichier pour lancer la vérification.</span>
-            }
+            <span class="app-wizard__indice">Choisissez le fichier pour lancer la vérification.</span>
           }
           @case ('verification') {
             @if (aEnregistrer() === 0) {

@@ -157,9 +157,14 @@ Quatre imports partent du bouton « Importer » de l'écran Employés. Chacun pr
 
 Principes communs :
 
-- Les imports Employés, Domiciliations et Statuts de sortie **vérifient le fichier avant d'enregistrer** : on voit ce
-  qui sera créé, modifié ou laissé de côté, puis on confirme. L'import des déclarations CNSS enregistre directement les
-  lignes valides et liste les autres.
+- Les quatre imports **vérifient le fichier avant d'enregistrer** : on voit ce qui sera créé, modifié, remplacé ou laissé
+  de côté, puis on confirme. Rien n'est écrit avant.
+- **Une référence inconnue ne se crée jamais seule** : une fonction ou un chantier absent de l'application est proposé, et
+  n'est créé que si on le coche. Sinon, ses lignes sont laissées de côté : c'est souvent une faute de frappe.
+- **La paie gagne** : pour un employé en poste, l'import des employés ne remplace ni la fonction ni le salaire, tenus par
+  la paie. Les valeurs différentes du fichier sont montrées, sans être reprises ; un salaire vide est complété.
+- **Le type de salaire n'est jamais demandé** : jusqu'à 500 DH, le salaire est un tarif journalier ; au-delà, il est
+  mensuel.
 - Une ligne refusée est listée avec son **numéro de ligne et sa raison** (CIN inconnu, date impossible, RIB faux…).
 - Une ligne déjà à jour n'est pas réécrite ; un même fichier peut être réimporté sans risque.
 - Une domiciliation qui **diffère** de celle déjà enregistrée n'est jamais remplacée en silence : elle est signalée et

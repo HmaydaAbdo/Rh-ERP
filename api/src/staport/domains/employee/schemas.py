@@ -513,6 +513,7 @@ class CodeLigneImport(StrEnum):
     """Ligne ignorée faute d'une confirmation que l'assistant demande (KAN-331)."""
 
     MINEUR = "MINEUR"
+    REFERENCE = "REFERENCE"  # fonction ou chantier inconnu, dont la création n'est pas confirmée (KAN-352)
 
 
 class EmployeeLigneIgnoree(ModeleApi):
@@ -533,7 +534,9 @@ class EmployeeImportChangement(ModeleApi):
 
 class EmployeeImportLigne(ModeleApi):
     """Une ligne acceptée par la vérification. `employe_id` désigne la fiche existante (retour ou mise à jour) ;
-    `periode_sortie` est la dernière sortie d'un ancien employé ; `age` celui d'un mineur à l'embauche."""
+    `periode_sortie` est la dernière sortie d'un ancien employé ; `age` celui d'un mineur à l'embauche ;
+    `fonction_a_creer` et `chantier_a_creer` : les références inconnues dont la ligne dépend. Sans leur confirmation,
+    elle est ignorée."""
 
     numero_ligne: int
     cin: str
@@ -542,17 +545,22 @@ class EmployeeImportLigne(ModeleApi):
     date_embauche: date | None = None
     periode_sortie: int | None = None
     age: int | None = None
+    fonction_a_creer: str | None = None
+    chantier_a_creer: str | None = None
     changements: list[EmployeeImportChangement] = Field(default_factory=list[EmployeeImportChangement])
 
 
 class EmployeeImportAnalyse(ModeleApi):
     """Ce que l'import fera, lu avant toute écriture (KAN-331) : fiches créées, anciens employés réembauchés, fiches
-    mises à jour, fonctions et chantiers créés, chantiers clôturés réactivés, mineurs à confirmer, lignes ignorées."""
+    mises à jour, chantiers clôturés réactivés, lignes ignorées, et ce qui demande une confirmation : mineurs, fonctions
+    et chantiers inconnus. `conserves` : les employés en poste dont le fichier porte une autre fonction ou un autre
+    salaire, laissés tels quels parce que la paie les tient (KAN-352)."""
 
     total_lignes: int
     nouveaux: list[EmployeeImportLigne]
     retours: list[EmployeeImportLigne]
     mises_a_jour: list[EmployeeImportLigne]
+    conserves: list[EmployeeImportLigne]
     inchanges: int
     mineurs: list[EmployeeImportLigne]
     fonctions_a_creer: list[str]
@@ -588,13 +596,17 @@ class DomiciliationSalaireRequete(ModeleApi):
 
 
 class CnssImportReponse(ModeleApi):
-    """Import des déclarations CNSS : les lignes valides sont enregistrées, les autres ignorées avec leur raison."""
+    """Import des déclarations CNSS : les lignes valides sont enregistrées, les autres ignorées avec leur raison.
+    `ecrit` dit si le fichier a été enregistré ou seulement analysé ; `remplacements` : les fiches déjà déclarées dont
+    le fichier change le matricule ou la date (KAN-353)."""
 
+    ecrit: bool
     total_lignes: int
     mis_a_jour: int
     inchanges: int
     sans_declaration: int
     doublons: int
+    remplacements: list[EmployeeImportLigne]
     ignores: int
     lignes_ignorees: list[EmployeeLigneIgnoree]
 

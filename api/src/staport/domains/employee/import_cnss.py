@@ -7,6 +7,9 @@ précédente (même CIN, même matricule, même date) est comptée comme doublon
 enregistrées ; une ligne rejetée (CIN inconnu ou invalide, matricule invalide, date manquante, doublon contradictoire)
 est ignorée avec sa raison, sans bloquer le reste (KAN-331) : une fois les fiches manquantes créées, le même fichier se
 réimporte sans risque. Une fiche dont le matricule et la date sont déjà ceux du fichier n'est pas réécrite.
+
+L'assistant analyse d'abord le fichier sans rien écrire (KAN-353) : il montre ce qui sera enregistré, les déclarations
+déjà enregistrées que le fichier remplace, et les lignes ignorées ; l'écriture vient avec la confirmation.
 """
 
 import unicodedata
@@ -28,7 +31,15 @@ from staport.domains.common.fichier import decrire_fichier
 from .cnss import DECLARATION_AVANT_EMBAUCHE, archiver_declaration
 from .exceptions import ErreurImportEmployee
 from .models import Employee
-from .schemas import CNSS_REGLE, MATRICULE_MAX, CnssImportReponse, EmployeeLigneIgnoree, matricule_cnss_canonique
+from .schemas import (
+    CNSS_REGLE,
+    MATRICULE_MAX,
+    CnssImportReponse,
+    EmployeeImportChangement,
+    EmployeeImportLigne,
+    EmployeeLigneIgnoree,
+    matricule_cnss_canonique,
+)
 from .service import date_cellule, texte_affiche
 
 ENTETES_CNSS = ("CIN", "Matricule CNSS", "Date de déclaration")
@@ -103,85 +114,124 @@ def cellule(ligne: tuple[Any, ...], i: int) -> Any:
     return ligne[i] if i < len(ligne) else None
 
 
+def _remplacement(numero: int, fiche: Employee, matricule: str, declaration: date) -> EmployeeImportLigne | None:
+    """Ce que la ligne remplace sur une fiche déjà déclarée ; `None` si elle ne fait que compléter des valeurs vides."""
+
+    def jour(valeur: date | None) -> str | None:
+        return f"{valeur:%d/%m/%Y}" if valeur else None
+
+    ecarts = (
+        ("Matricule CNSS", fiche.matricule_cnss, matricule),
+        ("Date de déclaration", jour(fiche.date_declaration_cnss), jour(declaration)),
+    )
+    changements = [
+        EmployeeImportChangement(champ=champ, avant=avant, apres=apres)
+        for champ, avant, apres in ecarts
+        if avant is not None and avant != apres
+    ]
+    if not changements:
+        return None
+    return EmployeeImportLigne(
+        numero_ligne=numero, cin=fiche.cin, nom_prenom=fiche.nom_prenom, employe_id=fiche.id, changements=changements
+    )
+
+
 async def importer_cnss(
-    auditeur: Auditeur, s: AsyncSession, nom_fichier: str | None, contenu: bytes
+    auditeur: Auditeur, s: AsyncSession, nom_fichier: str | None, contenu: bytes, *, ecrire: bool
 ) -> CnssImportReponse:
     lignes = lire_classeur(contenu)
     if not lignes:
         raise ErreurImportEmployee("Fichier vide.")
-    col_cin, col_matricule, col_date = _colonnes(lignes[0])
+    colonnes = _colonnes(lignes[0])
+    if not ecrire:
+        async with s.begin():
+            return await _planifier(s, lignes, colonnes, ecrire=False)
     action = auditeur.auditer(s, "EMPLOYE_IMPORT_CNSS", TypeOperation.UPDATE, "Employee")
     async with s.begin(), action as cible:
         cible.perimetre.update(decrire_fichier(nom_fichier, contenu))
-        employes = {x.cin: x for x in (await s.execute(select(Employee))).scalars()}
-        porteurs = {x.matricule_cnss: x.cin for x in employes.values() if x.matricule_cnss}
-        erreurs: list[EmployeeLigneIgnoree] = []
-        a_ecrire: list[tuple[Employee, str, date]] = []
-        vus_cin: dict[str, tuple[str | None, date | None]] = {}
-        vus_matricule: dict[str, str] = {}
-        total = sans_declaration = inchanges = doublons = 0
-        for numero, ligne in enumerate(lignes[1:], 2):
-            if all(texte_affiche(v) is None for v in ligne):
-                continue
-            total += 1
-            cin = cin_canonique(cellule(ligne, col_cin)) or None
-            matricule = matricule_cnss_canonique(cellule(ligne, col_matricule)) or None
-            declaration = date_cellule(cellule(ligne, col_date))
-            if matricule is None and texte_affiche(cellule(ligne, col_date)) is None:
-                sans_declaration += 1
-                continue
-            if cin is not None and vus_cin.get(cin, (None, None)) == (matricule, declaration) and matricule:
-                doublons += 1
-                continue
-            raison: str | None = None
-            if cin is None:
-                raison = "CIN manquant"
-            elif not cin_valide(cin):
-                raison = CIN_REGLE
-            elif cin not in employes:
-                raison = "Aucun employé avec ce CIN"
-            elif cin in vus_cin:
-                raison = "CIN en doublon dans le fichier"
-            elif matricule is None:
-                raison = "Matricule CNSS manquant"
-            elif not (matricule.isascii() and matricule.isdigit() and len(matricule) <= MATRICULE_MAX):
-                raison = CNSS_REGLE
-            elif declaration is None:
-                raison = "Date de déclaration manquante ou invalide"
-            elif declaration > date.today():
-                raison = "La date de déclaration ne peut pas être future"
-            elif declaration < employes[cin].date_embauche:
-                raison = f"{DECLARATION_AVANT_EMBAUCHE} ({employes[cin].date_embauche:%d/%m/%Y})"
-            elif matricule in vus_matricule:
-                raison = f"Matricule CNSS en doublon dans le fichier (CIN {vus_matricule[matricule]})"
-            elif porteurs.get(matricule, cin) != cin:
-                raison = f"Matricule CNSS déjà porté par l'employé de CIN {porteurs[matricule]}"
-            nom = texte_affiche(employes[cin].nom_prenom) if cin in employes else None
-            if raison is not None or cin is None or matricule is None or declaration is None:
-                motif = raison or "Ligne invalide"
-                erreurs.append(EmployeeLigneIgnoree(numero_ligne=numero, cin=cin, nom_prenom=nom, raison=motif))
-                continue
-            vus_cin[cin] = (matricule, declaration)
-            vus_matricule[matricule] = cin
-            fiche = employes[cin]
-            if (fiche.matricule_cnss, fiche.date_declaration_cnss) == (matricule, declaration):
-                inchanges += 1
-            else:
-                a_ecrire.append((fiche, matricule, declaration))
-        cible.perimetre["totalLignes"] = total
-        cible.perimetre["lignesIgnorees"] = len(erreurs)
+        reponse = await _planifier(s, lignes, colonnes, ecrire=True)
+        cible.perimetre["totalLignes"] = reponse.total_lignes
+        cible.perimetre["lignesIgnorees"] = reponse.ignores
+        cible.nombre_elements = reponse.mis_a_jour
+        return reponse
+
+
+async def _planifier(
+    s: AsyncSession, lignes: list[tuple[Any, ...]], colonnes: tuple[int, int, int], *, ecrire: bool
+) -> CnssImportReponse:
+    col_cin, col_matricule, col_date = colonnes
+    employes = {x.cin: x for x in (await s.execute(select(Employee))).scalars()}
+    porteurs = {x.matricule_cnss: x.cin for x in employes.values() if x.matricule_cnss}
+    erreurs: list[EmployeeLigneIgnoree] = []
+    a_ecrire: list[tuple[Employee, str, date]] = []
+    remplacements: list[EmployeeImportLigne] = []
+    vus_cin: dict[str, tuple[str | None, date | None]] = {}
+    vus_matricule: dict[str, str] = {}
+    total = sans_declaration = inchanges = doublons = 0
+    for numero, ligne in enumerate(lignes[1:], 2):
+        if all(texte_affiche(v) is None for v in ligne):
+            continue
+        total += 1
+        cin = cin_canonique(cellule(ligne, col_cin)) or None
+        matricule = matricule_cnss_canonique(cellule(ligne, col_matricule)) or None
+        declaration = date_cellule(cellule(ligne, col_date))
+        if matricule is None and texte_affiche(cellule(ligne, col_date)) is None:
+            sans_declaration += 1
+            continue
+        if cin is not None and vus_cin.get(cin, (None, None)) == (matricule, declaration) and matricule:
+            doublons += 1
+            continue
+        raison: str | None = None
+        if cin is None:
+            raison = "CIN manquant"
+        elif not cin_valide(cin):
+            raison = CIN_REGLE
+        elif cin not in employes:
+            raison = "Aucun employé avec ce CIN"
+        elif cin in vus_cin:
+            raison = "CIN en doublon dans le fichier"
+        elif matricule is None:
+            raison = "Matricule CNSS manquant"
+        elif not (matricule.isascii() and matricule.isdigit() and len(matricule) <= MATRICULE_MAX):
+            raison = CNSS_REGLE
+        elif declaration is None:
+            raison = "Date de déclaration manquante ou invalide"
+        elif declaration > date.today():
+            raison = "La date de déclaration ne peut pas être future"
+        elif declaration < employes[cin].date_embauche:
+            raison = f"{DECLARATION_AVANT_EMBAUCHE} ({employes[cin].date_embauche:%d/%m/%Y})"
+        elif matricule in vus_matricule:
+            raison = f"Matricule CNSS en doublon dans le fichier (CIN {vus_matricule[matricule]})"
+        elif porteurs.get(matricule, cin) != cin:
+            raison = f"Matricule CNSS déjà porté par l'employé de CIN {porteurs[matricule]}"
+        nom = texte_affiche(employes[cin].nom_prenom) if cin in employes else None
+        if raison is not None or cin is None or matricule is None or declaration is None:
+            motif = raison or "Ligne invalide"
+            erreurs.append(EmployeeLigneIgnoree(numero_ligne=numero, cin=cin, nom_prenom=nom, raison=motif))
+            continue
+        vus_cin[cin] = (matricule, declaration)
+        vus_matricule[matricule] = cin
+        fiche = employes[cin]
+        if (fiche.matricule_cnss, fiche.date_declaration_cnss) == (matricule, declaration):
+            inchanges += 1
+        else:
+            a_ecrire.append((fiche, matricule, declaration))
+            if (remplacement := _remplacement(numero, fiche, matricule, declaration)) is not None:
+                remplacements.append(remplacement)
+    if ecrire:
         # Un matricule déjà porté par une autre fiche est refusé plus haut : l'unicité tient à chaque écriture.
         for fiche, matricule, declaration in a_ecrire:
             await archiver_declaration(s, fiche, declaration)
             fiche.matricule_cnss, fiche.date_declaration_cnss = matricule, declaration
         await s.flush()
-        cible.nombre_elements = len(a_ecrire)
-        return CnssImportReponse(
-            total_lignes=total,
-            mis_a_jour=len(a_ecrire),
-            inchanges=inchanges,
-            sans_declaration=sans_declaration,
-            doublons=doublons,
-            ignores=len(erreurs),
-            lignes_ignorees=erreurs,
-        )
+    return CnssImportReponse(
+        ecrit=ecrire,
+        total_lignes=total,
+        mis_a_jour=len(a_ecrire),
+        inchanges=inchanges,
+        sans_declaration=sans_declaration,
+        doublons=doublons,
+        remplacements=remplacements,
+        ignores=len(erreurs),
+        lignes_ignorees=erreurs,
+    )

@@ -74,9 +74,9 @@ def _classeur(lignes: list[list[Any]]) -> bytes:
     return sortie.getvalue()
 
 
-def _importer(plateforme: Plateforme, jeu: Jeu, contenu: bytes) -> Any:
+def _importer(plateforme: Plateforme, jeu: Jeu, contenu: bytes, etape: str = "") -> Any:
     return plateforme.client.post(
-        "/employees/import/cnss", headers=jeu.entetes, files={"file": ("cnss.xlsx", contenu, XLSX)}
+        f"/employees/import/cnss{etape}", headers=jeu.entetes, files={"file": ("cnss.xlsx", contenu, XLSX)}
     )
 
 
@@ -113,6 +113,37 @@ def test_l_import_cnss_renseigne_les_fiches_et_ignore_les_non_declares(plateform
     modifiee = plateforme.client.put(f"/employees/{a['id']}", headers=jeu.entetes, json=modification)
     assert modifiee.status_code == 200, modifiee.text
     assert modifiee.json()["matriculeCnss"] == matricule
+
+
+def test_l_analyse_cnss_montre_les_remplacements_et_n_ecrit_rien(plateforme: Plateforme, jeu: Jeu) -> None:
+    ancien, nouveau, autre = _matricule(), _matricule(), _matricule()
+    a = _employe(plateforme, jeu, "K", matriculeCnss=ancien, dateDeclarationCnss="2024-06-01")
+    b = _employe(plateforme, jeu, "L")
+    contenu = _classeur(
+        [
+            [1, a["nomPrenom"], a["cin"], nouveau, datetime(2024, 6, 1)],
+            [2, b["nomPrenom"], b["cin"], autre, datetime(2024, 7, 1)],
+        ]
+    )
+
+    analyse = _importer(plateforme, jeu, contenu, "/analyse")
+
+    assert analyse.status_code == 200, analyse.text
+    corps = analyse.json()
+    assert (corps["ecrit"], corps["misAJour"], corps["ignores"]) == (False, 2, 0)
+    # Seule la fiche déjà déclarée est un remplacement ; l'autre ne fait que se compléter.
+    assert [(r["employeId"], r["changements"]) for r in corps["remplacements"]] == [
+        (a["id"], [{"champ": "Matricule CNSS", "avant": ancien, "apres": nouveau}])
+    ]
+
+    def lire(i: int) -> str | None:
+        return plateforme.client.get(f"/employees/{i}", headers=jeu.entetes).json()["matriculeCnss"]
+
+    assert (lire(a["id"]), lire(b["id"])) == (ancien, None), "la vérification n'écrit rien"
+
+    confirme = _importer(plateforme, jeu, contenu).json()
+    assert (confirme["ecrit"], confirme["misAJour"]) == (True, 2)
+    assert (lire(a["id"]), lire(b["id"])) == (nouveau, autre)
 
 
 def test_une_ligne_repetee_a_l_identique_est_un_doublon_sans_effet(plateforme: Plateforme, jeu: Jeu) -> None:

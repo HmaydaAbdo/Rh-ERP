@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -57,8 +57,8 @@ from .exceptions import (
     StatutNonModifiable,
 )
 from .import_statuts import analyser_statuts, importer_statuts
-from .modele_fiches import FEUILLE_SAISIE, entetes_import, generer_modele, verifier_entetes
-from .models import Employee, EmployeeSortie, EmployeeStatut, TypeSalaire, type_pour
+from .modele_fiches import FEUILLE_SAISIE, entetes_import, generer_modele, sans_colonne_retiree, verifier_entetes
+from .models import Employee, EmployeeSortie, EmployeeStatut, type_pour
 from .mouvements import anciennete_mois, correspond, derniers_bulletins, entrants_mois
 from .periodes import bornes_embauche, mois
 from .schemas import (
@@ -365,7 +365,9 @@ class _LigneImport:
     fonction: str
     chantier: str
     salaire: Decimal | None
-    type_salaire: TypeSalaire | None
+    # Références inconnues dont la ligne dépend, telles que l'import les créera (KAN-352).
+    fonction_a_creer: str | None = None
+    chantier_a_creer: str | None = None
 
 
 @dataclass
@@ -379,6 +381,7 @@ class _PlanImport:
     mises_a_jour: list[tuple[_LigneImport, Employee, list[EmployeeImportChangement]]] = field(
         default_factory=list[tuple[_LigneImport, Employee, list[EmployeeImportChangement]]]
     )
+    conserves: list[EmployeeImportLigne] = field(default_factory=list[EmployeeImportLigne])
     mineurs: list[EmployeeImportLigne] = field(default_factory=list[EmployeeImportLigne])
     fonctions_a_creer: dict[str, str] = field(default_factory=dict[str, str])
     chantiers_a_creer: dict[str, str] = field(default_factory=dict[str, str])
@@ -387,25 +390,22 @@ class _PlanImport:
 
 
 def _raison_reference(
-    cin: str, vus: set[str], salaire: Decimal | None, salaire_saisi: Any, type_texte: str, fonction: str,
-    chantier: str, plan: _PlanImport, permis: PermisImport,
+    cin: str, vus: set[str], salaire: Decimal | None, salaire_saisi: Any, fonction: str, chantier: str,
+    plan: _PlanImport, permis: PermisImport, *, en_poste: bool,
 ) -> str | None:  # fmt: skip
-    """Suite de `_raison_ligne` : CIN, doublon, salaire, puis fonction et chantier (créés si le droit le permet)."""
+    """Suite de `_raison_ligne` : CIN, doublon, salaire, puis fonction et chantier (créés si le droit le permet). La
+    fonction d'un employé en poste n'est pas reprise du fichier : inconnue, elle ne refuse pas la ligne."""
     if not cin_valide(cin):
         return CIN_REGLE
     if cin in vus:
         return "CIN en doublon dans le fichier"
     if salaire is None and texte_affiche(salaire_saisi) is not None:
         return "Salaire invalide : un nombre supérieur à 0, ou laisser vide"
-    if type_texte and salaire is None:
-        return "Type de salaire sans salaire"
-    if type_texte and type_texte not in TypeSalaire:
-        return "Type de salaire attendu : Mensuel ou Journalier (ou vide)"
     for quoi, valeur, connus, peut in (
         ("Fonction", fonction, plan.fonctions, permis.creer_fonctions),
         ("Chantier", chantier, plan.chantiers, permis.creer_chantiers),
     ):
-        if cle(valeur) in connus:
+        if cle(valeur) in connus or (en_poste and quoi == "Fonction"):
             continue
         if not peut:
             return f"{quoi} introuvable : {valeur.strip()} (la créer demande le droit sur les {quoi.lower()}s)"
@@ -422,31 +422,32 @@ def _montant(valeur: Decimal | None) -> str | None:
     return f"{valeur:,.0f}".replace(",", " ") if valeur is not None else None
 
 
-def _type(valeur: TypeSalaire | str | None) -> str | None:
-    if valeur is None:
-        return None
-    valeur_normalisee = valeur.value if isinstance(valeur, TypeSalaire) else valeur
-    return valeur_normalisee.capitalize()
-
-
 def _changements(
     x: Employee, ligne: _LigneImport, libelles: dict[int, str], codes: dict[int, str]
 ) -> list[EmployeeImportChangement]:
-    """Ce que la ligne change sur la fiche d'un employé en poste. Un salaire ou un type vide ne change rien."""
-    fonction = libelles.get(x.fonction_id)
+    """Ce que la ligne change sur la fiche d'un employé en poste. La paie gagne (KAN-352) : la fonction et le salaire de
+    la fiche restent, voir `_conserves` ; le fichier ne fait que compléter un salaire vide."""
     chantier = codes.get(x.chantier_id) if x.chantier_id is not None else None
-    salaire_change = ligne.salaire is not None and ligne.salaire != x.salaire
-    type_change = ligne.type_salaire is not None and _type(ligne.type_salaire) != _type(x.type_salaire)
+    salaire_complete = ligne.salaire is not None and x.salaire is None
     ecarts = (
         ("Nom & prénom", x.nom_prenom.strip(), ligne.nom, x.nom_prenom.strip() != ligne.nom),
         ("Date de naissance", _jour(x.date_naissance), _jour(ligne.naissance), x.date_naissance != ligne.naissance),
         ("Date d'embauche", _jour(x.date_embauche), _jour(ligne.embauche), x.date_embauche != ligne.embauche),
-        ("Fonction", fonction, ligne.fonction, cle(fonction or "") != cle(ligne.fonction)),
         ("Chantier", chantier, ligne.chantier, cle(chantier or "") != cle(ligne.chantier)),
-        ("Salaire", _montant(x.salaire), _montant(ligne.salaire), salaire_change),
-        ("Type de salaire", _type(x.type_salaire), _type(ligne.type_salaire), type_change),
+        ("Salaire", _montant(x.salaire), _montant(ligne.salaire), salaire_complete),
     )
     return [EmployeeImportChangement(champ=c, avant=a, apres=b) for c, a, b, change in ecarts if change]
+
+
+def _conserves(x: Employee, ligne: _LigneImport, libelles: dict[int, str]) -> list[EmployeeImportChangement]:
+    """Les valeurs du fichier non reprises pour un employé en poste : la paie tient sa fonction et son salaire."""
+    fonction = libelles.get(x.fonction_id)
+    salaire_differe = ligne.salaire is not None and x.salaire is not None and ligne.salaire != x.salaire
+    ecarts = (
+        ("Fonction", fonction, ligne.fonction, cle(fonction or "") != cle(ligne.fonction)),
+        ("Salaire", _montant(x.salaire), _montant(ligne.salaire), salaire_differe),
+    )
+    return [EmployeeImportChangement(champ=c, avant=a, apres=b) for c, a, b, differe in ecarts if differe]
 
 
 def _vue(
@@ -465,17 +466,10 @@ def _vue(
         date_embauche=ligne.embauche,
         periode_sortie=periode_sortie,
         age=age,
+        fonction_a_creer=ligne.fonction_a_creer,
+        chantier_a_creer=ligne.chantier_a_creer,
         changements=changements or [],
     )
-
-
-def _appliquer_remuneration(x: Employee, ligne: _LigneImport) -> None:
-    """Un salaire saisi remplace l'ancien (le modèle en déduit le type), un type saisi l'emporte ; vides, rien ne
-    change."""
-    if ligne.salaire is not None and ligne.salaire != x.salaire:
-        x.salaire = ligne.salaire
-    if ligne.type_salaire is not None and ligne.type_salaire != x.type_salaire:
-        x.type_salaire = ligne.type_salaire
 
 
 class ServiceEmployee:
@@ -1167,12 +1161,12 @@ class ServiceEmployee:
             ) from exc
         if not lignes:
             raise ErreurImportEmployee("Fichier vide.")
-        # Salaire et Type de salaire sont facultatifs : un fichier sans ces deux colonnes est accepté de tous.
+        # Le salaire est facultatif : un fichier sans cette colonne est accepté de tous.
         attendus = entetes_import(droits.ecrit(Groupe.REMUNERATION))
         sans_salaire = entetes_import(False)
         if all(texte_affiche(v) is None for v in lignes[0][len(sans_salaire) :]):
             attendus = sans_salaire
-        verifier_entetes(lignes[0], attendus)
+        verifier_entetes(sans_colonne_retiree(lignes[0]), attendus)
         # Une valeur posée sous une colonne sans en-tête n'est pas lue.
         return [ligne[: len(attendus)] for ligne in lignes]
 
@@ -1183,10 +1177,12 @@ class ServiceEmployee:
         droits: DroitsEmploye,
         permis: PermisImport,
         confirmer_mineurs: bool | None,
+        references: tuple[set[str], set[str]] | None,
     ) -> _PlanImport:
         """Classe chaque ligne sans rien écrire : nouvelle fiche, retour d'un ancien employé (réembauche), mise à jour
         d'un employé en poste, ou ligne ignorée avec sa raison. `confirmer_mineurs` à `None` (vérification) garde les
-        mineurs en les signalant ; `False` les ignore ; `True` les accepte."""
+        mineurs en les signalant ; `False` les ignore ; `True` les accepte. `references` : les fonctions et les
+        chantiers inconnus dont la création est confirmée (clés) ; à `None` (vérification), tous sont listés."""
         avec_remuneration = droits.ecrit(Groupe.REMUNERATION)
         libelles = dict((await s.execute(select(Fonction.id, Fonction.abreviation))).all())
         plan = _PlanImport(
@@ -1207,17 +1203,17 @@ class ServiceEmployee:
             if all(texte_affiche(v) is None for v in valeurs):
                 continue
             plan.total += 1
-            embauche, nom, cin, fonction, chantier, naissance, salaire_saisi, type_saisi = [*valeurs, *[None] * 8][:8]
+            embauche, nom, cin, fonction, chantier, naissance, salaire_saisi = [*valeurs, *[None] * 7][:7]
             if not avec_remuneration:
-                salaire_saisi = type_saisi = None
+                salaire_saisi = None
             salaire = salaire_cellule(salaire_saisi)
-            type_texte = (texte_affiche(type_saisi) or "").strip().upper()
             embauche, naissance = date_cellule(embauche), date_cellule(naissance)
             nom, fonction, chantier = texte_affiche(nom), texte_affiche(fonction), texte_affiche(chantier)
             cin = cin_canonique(cin) or None
             existant = employes.get(cin or "")
+            en_poste = existant is not None and existant.statut == EmployeeStatut.ACTIF
             raison = _raison_ligne(nom, cin, naissance, embauche, fonction, chantier) or _raison_reference(
-                cin or "", vus, salaire, salaire_saisi, type_texte, fonction or "", chantier or "", plan, permis
+                cin or "", vus, salaire, salaire_saisi, fonction or "", chantier or "", plan, permis, en_poste=en_poste
             )
             if raison is None and existant is not None and existant.statut == EmployeeStatut.INACTIF:
                 if not permis.reembaucher:
@@ -1239,7 +1235,6 @@ class ServiceEmployee:
                 fonction=(fonction or "").strip(),
                 chantier=(chantier or "").strip(),
                 salaire=salaire,
-                type_salaire=TypeSalaire(type_texte) if type_texte else None,
             )
             # Un retour garde la date de naissance de sa fiche : c'est elle qui fait l'âge.
             retour = existant is not None and existant.statut == EmployeeStatut.INACTIF
@@ -1248,9 +1243,13 @@ class ServiceEmployee:
                 ignorer(numero, ligne.cin, ligne.nom, AGE_INSUFFISANT)
                 continue
             changements: list[EmployeeImportChangement] = []
-            if existant is not None and existant.statut == EmployeeStatut.ACTIF:
+            conserves: list[EmployeeImportChangement] = []
+            if existant is not None and en_poste:
                 changements = _changements(existant, ligne, libelles, codes)
+                conserves = _conserves(existant, ligne, libelles)
                 if not changements:
+                    if conserves:
+                        plan.conserves.append(_vue(ligne, existant, changements=conserves))
                     vus.add(ligne.cin)
                     plan.inchanges += 1
                     continue
@@ -1282,13 +1281,30 @@ class ServiceEmployee:
                     continue
                 if confirmer_mineurs is None:
                     plan.mineurs.append(_vue(ligne, existant, age=age))
-            vus.add(ligne.cin)
             cle_fonction, cle_chantier = cle(ligne.fonction), cle(ligne.chantier)
-            if cle_fonction not in plan.fonctions:
-                plan.fonctions_a_creer.setdefault(cle_fonction, ligne.fonction)
+            fonction_inconnue = not en_poste and cle_fonction not in plan.fonctions
             site = plan.chantiers.get(cle_chantier)
+            if references is not None:
+                # Une création non confirmée ignore la ligne entière : rien n'est créé pour elle.
+                refusees = [
+                    f"{quoi} « {valeur} »"
+                    for quoi, valeur, refusee in (
+                        ("fonction", ligne.fonction, fonction_inconnue and cle_fonction not in references[0]),
+                        ("chantier", ligne.chantier, site is None and cle_chantier not in references[1]),
+                    )
+                    if refusee
+                ]
+                if refusees:
+                    raison = "Création non confirmée : " + ", ".join(refusees)
+                    ignorer(numero, ligne.cin, ligne.nom, raison, CodeLigneImport.REFERENCE)
+                    continue
+            vus.add(ligne.cin)
+            if conserves:
+                plan.conserves.append(_vue(ligne, existant, changements=conserves))
+            if fonction_inconnue:
+                ligne.fonction_a_creer = plan.fonctions_a_creer.setdefault(cle_fonction, ligne.fonction)
             if site is None:
-                plan.chantiers_a_creer.setdefault(cle_chantier, ligne.chantier)
+                ligne.chantier_a_creer = plan.chantiers_a_creer.setdefault(cle_chantier, ligne.chantier)
             elif (
                 not site.actif
                 and site not in plan.a_reactiver
@@ -1320,7 +1336,7 @@ class ServiceEmployee:
         """Vérification de l'assistant : ce que l'import fera, sans rien écrire."""
         lignes = self._lire_import(contenu, droits)
         async with s.begin():
-            plan = await self._planifier(s, lignes, droits, permis, None)
+            plan = await self._planifier(s, lignes, droits, permis, None, None)
             sorties = {
                 x.id: (
                     await s.execute(select(func.max(EmployeeSortie.periode)).where(EmployeeSortie.employee_id == x.id))
@@ -1332,6 +1348,7 @@ class ServiceEmployee:
             nouveaux=[_vue(ligne, None) for ligne in plan.nouveaux],
             retours=[_vue(ligne, x, periode_sortie=sorties[x.id]) for ligne, x in plan.retours],
             mises_a_jour=[_vue(ligne, x, changements=c) for ligne, x, c in plan.mises_a_jour],
+            conserves=plan.conserves,
             inchanges=plan.inchanges,
             mineurs=plan.mineurs,
             fonctions_a_creer=sorted(plan.fonctions_a_creer.values(), key=str.casefold),
@@ -1349,15 +1366,19 @@ class ServiceEmployee:
         *,
         nom_fichier: str | None = None,
         confirmer_mineurs: bool = False,
+        creer_fonctions: Sequence[str] = (),
+        creer_chantiers: Sequence[str] = (),
     ) -> EmployeeImportReponse:
-        """Enregistre en une transaction les lignes valides : fonctions et chantiers manquants créés, chantiers
-        clôturés réactivés, nouvelles fiches, anciens employés réembauchés, fiches en poste mises à jour. Les autres
-        lignes sont ignorées avec leur raison, sans bloquer le reste (KAN-331). Inscrit au journal des opérations."""
+        """Enregistre en une transaction les lignes valides : fonctions et chantiers inconnus créés s'ils sont
+        confirmés (KAN-352), chantiers clôturés réactivés, nouvelles fiches, anciens employés
+        réembauchés, fiches en poste mises à jour. Les autres lignes sont ignorées avec leur raison, sans bloquer le
+        reste (KAN-331). Inscrit au journal des opérations."""
         lignes = self._lire_import(contenu, droits)
         action = self._auditeur.auditer(s, "EMPLOYE_IMPORT", TypeOperation.CREATE, "Employee")
         async with s.begin(), action as cible:
             cible.perimetre.update(decrire_fichier(nom_fichier, contenu))
-            plan = await self._planifier(s, lignes, droits, permis, confirmer_mineurs)
+            references = ({cle(x) for x in creer_fonctions}, {cle(x) for x in creer_chantiers})
+            plan = await self._planifier(s, lignes, droits, permis, confirmer_mineurs, references)
             fonctions_creees = [Fonction(abreviation=libelle) for libelle in plan.fonctions_a_creer.values()]
             chantiers_crees = [Chantier(code=code, designation=code) for code in plan.chantiers_a_creer.values()]
             s.add_all([*fonctions_creees, *chantiers_crees])
@@ -1378,9 +1399,6 @@ class ServiceEmployee:
                 )
                 for ligne in plan.nouveaux
             ]
-            for x, ligne in zip(nouveaux, plan.nouveaux, strict=True):
-                if ligne.type_salaire is not None:
-                    x.type_salaire = ligne.type_salaire
             s.add_all(nouveaux)
             for ligne, x in plan.retours:
                 _, chantier_avant, equipe_avant = await self._avant_la_sortie(s, x.id)
@@ -1390,14 +1408,15 @@ class ServiceEmployee:
                 x.chantier_id = chantier_id
                 x.equipe_id = equipe_avant if chantier_avant == chantier_id else None
                 x.statut = EmployeeStatut.ACTIF
-                _appliquer_remuneration(x, ligne)
+                if ligne.salaire is not None:
+                    x.salaire = ligne.salaire  # le modèle en déduit le type
             for ligne, x, _ in plan.mises_a_jour:
                 x.nom_prenom = ligne.nom
                 x.date_naissance = ligne.naissance
                 x.date_embauche = ligne.embauche
-                x.fonction_id = plan.fonctions[cle(ligne.fonction)]
                 x.chantier_id = plan.chantiers[cle(ligne.chantier)].id
-                _appliquer_remuneration(x, ligne)
+                if x.salaire is None:
+                    x.salaire = ligne.salaire
             await s.flush()
             reactives = [x.code for x in plan.a_reactiver]
             cible.perimetre.update(

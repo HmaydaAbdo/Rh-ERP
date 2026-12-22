@@ -542,8 +542,8 @@ def test_l_import_reactive_le_chantier_et_demande_la_confirmation_des_mineurs(
     assert feuille is not None
     feuille.append([*ENTETES_IMPORT])
     commun = [fonction["abreviation"], chantier["code"]]
-    feuille.append([date(2024, 1, 2), "Majeur", f"IA{marque}", *commun, date(1990, 1, 2), 120, None])
-    feuille.append([date(2024, 1, 2), "Mineur", f"IB{marque}", *commun, date(2008, 1, 2), 4000, "Mensuel"])
+    feuille.append([date(2024, 1, 2), "Majeur", f"IA{marque}", *commun, date(1990, 1, 2), 120])
+    feuille.append([date(2024, 1, 2), "Mineur", f"IB{marque}", *commun, date(2008, 1, 2), 4000])
     flux = BytesIO()
     classeur.save(flux)
 
@@ -635,22 +635,25 @@ def test_l_import_reembauche_l_ancien_met_a_jour_l_employe_en_poste_et_cree_le_c
         "/employees/import/analyse", headers=entetes, files={"file": ("e.xlsx", flux.getvalue(), XLSX)}
     ).json()
     assert analyse["chantiersACreer"] == [nouveau_site]
+    assert analyse["misesAJour"][0]["chantierACreer"] == nouveau_site
     assert [(c["champ"], c["apres"]) for c in analyse["misesAJour"][0]["changements"]] == [
         ("Chantier", nouveau_site),
-        ("Salaire", "5 000"),
     ]
+    assert [(c["champ"], c["avant"], c["apres"]) for c in analyse["conserves"][0]["changements"]] == [
+        ("Salaire", "4 000", "5 000"),
+    ], "la paie gagne : le salaire de la fiche reste (KAN-352)"
     # Même mois que la sortie : refusé avec sa raison ; la ligne suivante (août) réembauche.
     assert analyse["lignesIgnorees"][0]["numeroLigne"] == 3
     assert "après 06/2024" in analyse["lignesIgnorees"][0]["raison"]
     assert [(r["employeId"], r["periodeSortie"]) for r in analyse["retours"]] == [(ancien["id"], 202406)]
 
-    reponse = _importer(plateforme, entetes, classeur)
+    reponse = _importer(plateforme, entetes, classeur, creerChantiers=[nouveau_site])
 
     assert reponse.status_code == 200, reponse.text
     corps = reponse.json()
     assert (corps["reembauches"], corps["misAJour"], corps["chantiersCrees"]) == (1, 1, [nouveau_site])
     assert _fiches(plateforme, f"AN{marque}") == [(date(2024, 8, 1), 4000, "MENSUEL", "ACTIF")]
-    assert _fiches(plateforme, f"CY{marque}") == [(date(2024, 1, 2), 5000, "MENSUEL", "ACTIF")]
+    assert _fiches(plateforme, f"CY{marque}") == [(date(2024, 1, 2), 4000, "MENSUEL", "ACTIF")]
     fiche = plateforme.client.get(f"/employees/{en_poste['id']}", headers=entetes).json()
     assert fiche["chantier"]["code"] == nouveau_site
     journal = _journal(plateforme)
@@ -658,12 +661,87 @@ def test_l_import_reembauche_l_ancien_met_a_jour_l_employe_en_poste_et_cree_le_c
     assert journal["perimetre"]["misAJour"] == [en_poste["id"]]
 
 
-def _importer(plateforme: Plateforme, entetes: dict[str, str], classeur: Any) -> Any:
+def _importer(plateforme: Plateforme, entetes: dict[str, str], classeur: Any, **confirmations: list[str]) -> Any:
     flux = BytesIO()
     classeur.save(flux)
     return plateforme.client.post(
-        "/employees/import", headers=entetes, files={"file": ("fiches.xlsx", flux.getvalue(), XLSX)}
+        "/employees/import",
+        headers=entetes,
+        files={"file": ("fiches.xlsx", flux.getvalue(), XLSX)},
+        data=confirmations,
     )
+
+
+def _classeur(*lignes: list[Any], entete: Any = ENTETES_IMPORT) -> Any:
+    classeur = Workbook()
+    feuille = classeur.active
+    assert feuille is not None
+    for ligne in ([*entete], *lignes):
+        feuille.append(ligne)
+    return classeur
+
+
+def test_une_fonction_ou_un_chantier_inconnu_n_est_cree_que_confirme(plateforme: Plateforme, connecter: Any) -> None:
+    entetes, fonction, chantier, marque = _jeu(plateforme, connecter)
+    voulue, faute, site = f"Voulue {marque}", f"Faute {marque}", f"ST-{marque}"
+    ne = date(1990, 1, 2)
+    classeur = _classeur(
+        [date(2024, 1, 2), "Fonction Voulue", f"RA{marque}", voulue, chantier["code"], ne, 4000],
+        [date(2024, 1, 2), "Fonction Fautive", f"RB{marque}", faute, chantier["code"], ne, 4000],
+        [date(2024, 1, 2), "Deux Inconnus", f"RC{marque}", voulue, site, ne, 4000],
+        [date(2024, 1, 2), "Tout Connu", f"RD{marque}", fonction["abreviation"], chantier["code"], ne, 4000],
+    )
+
+    rien = _importer(plateforme, entetes, classeur).json()
+    assert (rien["crees"], rien["fonctionsCreees"], rien["chantiersCrees"]) == (1, [], [])
+    assert {x["code"] for x in rien["lignesIgnorees"]} == {"REFERENCE"}
+    assert rien["lignesIgnorees"][2]["raison"] == (
+        f"Création non confirmée : fonction « {voulue} », chantier « {site} »"
+    )
+
+    # La casse ne compte pas ; la ligne dont le chantier reste à confirmer ne crée rien.
+    partiel = _importer(plateforme, entetes, classeur, creerFonctions=[voulue.upper()]).json()
+    assert (partiel["crees"], partiel["fonctionsCreees"], partiel["chantiersCrees"]) == (1, [voulue], [])
+    assert [x["cin"] for x in partiel["lignesIgnorees"]] == [f"RB{marque}", f"RC{marque}"]
+
+    complet = _importer(plateforme, entetes, classeur, creerChantiers=[site]).json()
+    assert (complet["crees"], complet["fonctionsCreees"], complet["chantiersCrees"]) == (1, [], [site])
+    assert _fiches(plateforme, f"RB{marque}") == []
+
+
+def test_pour_un_employe_en_poste_la_paie_gagne_et_un_salaire_vide_se_complete(
+    plateforme: Plateforme, connecter: Any
+) -> None:
+    entetes, fonction, chantier, marque = _jeu(plateforme, connecter)
+    corps = _corps(fonction, chantier, marque)
+    sans_salaire = {k: v for k, v in corps.items() if k not in ("salaire", "typeSalaire")} | {"cin": f"SV{marque}"}
+    paye = plateforme.client.post("/employees", headers=entetes, json=corps).json()
+    assert plateforme.client.post("/employees", headers=entetes, json=sans_salaire).status_code == 201
+    inconnue = f"Autre {marque}"
+    commun = [inconnue, chantier["code"], date(1990, 1, 2)]
+    classeur = _classeur(
+        [date(2024, 1, 2), corps["nomPrenom"], corps["cin"], *commun, 120],
+        [date(2024, 1, 2), corps["nomPrenom"], f"SV{marque}", *commun, 120],
+    )
+
+    reponse = _importer(plateforme, entetes, classeur).json()
+
+    # La fonction inconnue n'est ni reprise ni à confirmer : elle ne concerne que des employés en poste.
+    assert (reponse["misAJour"], reponse["inchanges"], reponse["ignores"]) == (1, 1, 0), reponse
+    fiche = plateforme.client.get(f"/employees/{paye['id']}", headers=entetes).json()
+    assert (fiche["fonction"]["id"], fiche["salaire"]) == (fonction["id"], corps["salaire"])
+    assert _fiches(plateforme, f"SV{marque}") == [(date(2024, 1, 2), 120, "JOURNALIER", "ACTIF")]
+
+
+def test_le_type_de_salaire_d_un_ancien_modele_n_est_pas_lu(plateforme: Plateforme, connecter: Any) -> None:
+    entetes, fonction, chantier, marque = _jeu(plateforme, connecter)
+    ligne = [date(2024, 1, 2), "Ancien Modele", f"AM{marque}", fonction["abreviation"], chantier["code"]]
+    classeur = _classeur([*ligne, date(1990, 1, 2), 120, "Mensuel"], entete=[*ENTETES_IMPORT, "Type de salaire"])
+
+    reponse = _importer(plateforme, entetes, classeur)
+
+    assert reponse.status_code == 200, reponse.text
+    assert _fiches(plateforme, f"AM{marque}") == [(date(2024, 1, 2), 120, "JOURNALIER", "ACTIF")]
 
 
 def _journal(plateforme: Plateforme) -> Any:
@@ -684,7 +762,7 @@ def test_le_modele_rempli_s_importe_et_s_inscrit_au_journal(plateforme: Platefor
     assert chantier["code"] in [c.value for c in listes["B"]]
     classeur.active = 1  # la feuille affichée à l'enregistrement ne change pas celle qui est lue
     ligne = [date(2024, 1, 2), "Modele", f"MD{marque}", fonction["abreviation"], chantier["code"], date(1990, 1, 2)]
-    classeur["Employés"].append([*ligne, 4500.6, None])
+    classeur["Employés"].append([*ligne, 4500.6])
 
     reponse = _importer(plateforme, entetes, classeur)
 
@@ -723,7 +801,7 @@ def test_des_entetes_deplaces_ou_en_trop_refusent_le_fichier(plateforme: Platefo
     assert reponse.status_code == 400, reponse.text
     message = reponse.json()["message"]
     assert "colonne B : « CIN » au lieu de « Nom & prénom »" in message
-    assert "colonne I « Équipe » en trop" in message
+    assert "colonne H « Équipe » en trop" in message
 
 
 def test_l_import_distingue_l_ancien_employe_de_celui_en_poste(plateforme: Plateforme, connecter: Any) -> None:
@@ -742,7 +820,7 @@ def test_l_import_distingue_l_ancien_employe_de_celui_en_poste(plateforme: Plate
     feuille.append([*ENTETES_IMPORT])
     for prefixe in ("PO", "SO"):
         ligne = [date(2024, 1, 2), "Connu", f"{prefixe}{marque}", fonction["abreviation"], chantier["code"]]
-        feuille.append([*ligne, date(1990, 1, 2), 4000, None])
+        feuille.append([*ligne, date(1990, 1, 2), 4000])
 
     reponse = _importer(plateforme, entetes, classeur)
 

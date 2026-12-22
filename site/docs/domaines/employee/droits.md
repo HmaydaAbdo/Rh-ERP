@@ -128,9 +128,9 @@ Règles :
 | `POST /employees/{id}/sortie/annulation` | `EMPLOYEE_SORTIE` ; chantier d'avant clôturé : `CHANTIER_WRITE` |
 | `GET /employees/{id}/suppression` | `EMPLOYEE_DELETE` (bilan : historique, comptes liés, supprimable) |
 | `DELETE /employees/{id}` | `EMPLOYEE_DELETE` ; fiche sans historique seulement (`409` sinon) ; comptes liés à détacher : `USER_MANAGE` |
-| `POST /employees/import` | `EMPLOYEE_IMPORT` et les écritures de la création ; colonnes Salaire et Type de salaire seulement avec `EMPLOYEE_REMUNERATION_WRITE` ; réactiver un chantier clôturé : `CHANTIER_WRITE` |
-| `GET /employees/import/modele` | `EMPLOYEE_IMPORT` (6 colonnes sans `EMPLOYEE_REMUNERATION_WRITE`, 8 avec) |
-| `POST /employees/import/cnss` | `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` |
+| `POST /employees/import` | `EMPLOYEE_IMPORT` et les écritures de la création ; colonne Salaire seulement avec `EMPLOYEE_REMUNERATION_WRITE` ; créer une fonction ou un chantier inconnu, après confirmation : `FUNCTION_WRITE`, `CHANTIER_WRITE` ; réactiver un chantier clôturé : `CHANTIER_WRITE` |
+| `GET /employees/import/modele` | `EMPLOYEE_IMPORT` (6 colonnes sans `EMPLOYEE_REMUNERATION_WRITE`, 7 avec) |
+| `POST /employees/import/cnss/analyse`, `POST /employees/import/cnss` | `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` |
 | `POST /employees/import/domiciliation` et `/analyse` | `EMPLOYEE_BANQUE_IMPORT` et `EMPLOYEE_BANQUE_WRITE` (détail dans [Banque](../banque/droits.md)) |
 | `POST /employees/{id}/domiciliation-salaire` | `DOCUMENT_ADMIN_EDITER` |
 | `GET /employees/import/statuts/modele`, `POST /employees/import/statuts/analyse`, `POST /employees/import/statuts` | `EMPLOYEE_SORTIE` |

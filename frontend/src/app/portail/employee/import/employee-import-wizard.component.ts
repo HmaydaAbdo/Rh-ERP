@@ -12,7 +12,7 @@ import { WizardStateComponent } from '../../../shared/ui/wizard-state/wizard-sta
 import { telechargerFichier } from '../../../shared/utils/telecharger-fichier';
 import { EmployeeDroits } from '../models/employee-droits';
 import { libellePeriode } from '../../paie/paie-format';
-import { CnssImportResult, DomiciliationImportResult, EmployeeImportAnalyse, EmployeeImportResult, EmployeeStatutLigne, EmployeeStatutsAnalyse, EmployeeStatutsImportResult } from '../models/employee.model';
+import { CnssImportResult, DomiciliationImportResult, EmployeeImportAnalyse, EmployeeImportLigne, EmployeeImportResult, EmployeeStatutLigne, EmployeeStatutsAnalyse, EmployeeStatutsImportResult } from '../models/employee.model';
 import { EmployeeService } from '../services/employee.service';
 
 export type TypeImport = 'employes' | 'cnss' | 'statuts' | 'domiciliations';
@@ -44,10 +44,9 @@ const TYPES: Record<TypeImport, { libelle: string; detail: string; modele: strin
 
 /**
  * Le seul point d'entrée des imports de la page Employés (KAN-331) : un assistant qui mène de bout en bout. Type d'import
- * (Employés, Déclarations CNSS ou Statuts de sortie, selon les droits ; l'étape disparaît s'il n'y en a qu'un), modèle Excel, fichier, puis
- * pour les Employés une vérification qui montre tout ce que l'import fera — fiches créées, anciens employés réembauchés,
- * fiches mises à jour, fonctions et chantiers créés, chantiers réactivés, mineurs à confirmer — avant d'enregistrer. Les
- * lignes en erreur sont ignorées avec leur raison, sans bloquer le reste.
+ * (selon les droits ; l'étape disparaît s'il n'y en a qu'un), modèle Excel, fichier, puis une vérification qui montre tout
+ * ce que l'import fera avant d'enregistrer. Pour les Employés, les mineurs, les fonctions et les chantiers inconnus se
+ * confirment un par un (KAN-352). Les lignes en erreur sont ignorées avec leur raison, sans bloquer le reste.
  */
 @Component({
   selector: 'app-employee-import-wizard',
@@ -79,7 +78,7 @@ export class EmployeeImportWizardComponent {
     ...(this.droits.peutSortir() ? (['statuts'] as const) : [])
   ]);
   protected readonly etapes = computed<Etape[]>(() => {
-    const suite: Etape[] = this.type() === 'cnss' ? ['modele', 'fichier'] : ['modele', 'fichier', 'verification'];
+    const suite: Etape[] = ['modele', 'fichier', 'verification'];
     return this.typesPermis().length > 1 ? ['type', ...suite] : suite;
   });
   protected readonly etapesStepper = computed(() => this.etapes().map((id) => ({ id, libelle: LIBELLES[id] })));
@@ -93,7 +92,11 @@ export class EmployeeImportWizardComponent {
   protected readonly fichier = signal<File | null>(null);
   protected readonly analyse = signal<EmployeeImportAnalyse | null>(null);
   protected readonly confirmerMineurs = signal(false);
+  /** Fonctions et chantiers inconnus dont la création est confirmée ; décochés d'office : ce peut être une faute de frappe. */
+  protected readonly fonctionsConfirmees = signal<readonly string[]>([]);
+  protected readonly chantiersConfirmes = signal<readonly string[]>([]);
   protected readonly resultat = signal<EmployeeImportResult | null>(null);
+  protected readonly analyseCnss = signal<CnssImportResult | null>(null);
   protected readonly resultatCnss = signal<CnssImportResult | null>(null);
   /** Import des domiciliations : l'analyse, la case « mettre à jour » et le résultat. */
   protected readonly analyseDomiciliations = signal<DomiciliationImportResult | null>(null);
@@ -135,8 +138,11 @@ export class EmployeeImportWizardComponent {
       const d = this.analyseDomiciliations();
       return d ? d.aRenseigner + (this.mettreAJour() ? d.differents : 0) : 0;
     }
+    if (this.type() === 'cnss') {
+      return this.analyseCnss()?.misAJour ?? 0;
+    }
     const a = this.analyse();
-    return a ? a.nouveaux.length + a.retours.length + a.misesAJour.length : 0;
+    return a ? [...a.nouveaux, ...a.retours, ...a.misesAJour].filter((l) => this.referencesConfirmees(l) && !this.mineurEnAttente(l)).length : 0;
   });
 
   /**
@@ -164,7 +170,16 @@ export class EmployeeImportWizardComponent {
       }
       return 'Rien à enregistrer : voyez les lignes ignorées, corrigez le fichier (ou créez la banque) et choisissez-le de nouveau.';
     }
+    if (this.type() === 'cnss') {
+      const c = this.analyseCnss();
+      return c && c.ignores === 0
+        ? 'Tout est déjà à jour : ces déclarations sont déjà enregistrées, il n’y a rien à importer.'
+        : 'Rien à enregistrer : corrigez les lignes ignorées dans le fichier et choisissez-le de nouveau.';
+    }
     const a = this.analyse();
+    if (a && a.nouveaux.length + a.retours.length + a.misesAJour.length > 0) {
+      return 'Rien n’est confirmé : cochez ce que vous acceptez, ou terminez sans rien changer.';
+    }
     if (a && a.inchanges > 0 && a.lignesIgnorees.length === 0) {
       return 'Tout est déjà à jour : ce fichier est déjà enregistré, il n’y a rien à importer.';
     }
@@ -187,8 +202,9 @@ export class EmployeeImportWizardComponent {
     this.erreur.set(null);
     this.fichier.set(null);
     this.analyse.set(null);
-    this.confirmerMineurs.set(false);
+    this.oublierConfirmations();
     this.resultat.set(null);
+    this.analyseCnss.set(null);
     this.resultatCnss.set(null);
     this.analyseDomiciliations.set(null);
     this.mettreAJour.set(false);
@@ -211,6 +227,7 @@ export class EmployeeImportWizardComponent {
       this.type.set(type);
       this.fichier.set(null);
       this.analyse.set(null);
+      this.analyseCnss.set(null);
       this.analyseStatuts.set(null);
       this.analyseDomiciliations.set(null);
     }
@@ -255,7 +272,52 @@ export class EmployeeImportWizardComponent {
       this.verifierStatuts(fichier);
     } else if (this.type() === 'domiciliations') {
       this.verifierDomiciliations(fichier);
+    } else {
+      this.verifierCnss(fichier);
     }
+  }
+
+  /** Lit le fichier des déclarations CNSS sans rien écrire (KAN-353). */
+  private verifierCnss(fichier: File): void {
+    this.occupe.set(true);
+    this.analyseCnss.set(null);
+    this.service
+      .analyserCnss(fichier)
+      .pipe(finalize(() => this.occupe.set(false)))
+      .subscribe({
+        next: (analyse) => {
+          this.analyseCnss.set(analyse);
+          this.etape.set('verification');
+        },
+        error: (err: { error?: { message?: string; detail?: string } }) =>
+          this.erreur.set(err.error?.message ?? err.error?.detail ?? 'Le fichier n’a pas pu être lu.')
+      });
+  }
+
+  private oublierConfirmations(): void {
+    this.confirmerMineurs.set(false);
+    this.fonctionsConfirmees.set([]);
+    this.chantiersConfirmes.set([]);
+  }
+
+  /** Les fonctions et chantiers inconnus de la ligne sont tous confirmés : sinon l'import l'ignore. */
+  private referencesConfirmees(ligne: EmployeeImportLigne): boolean {
+    return (
+      (!ligne.fonctionACreer || this.fonctionsConfirmees().includes(ligne.fonctionACreer)) &&
+      (!ligne.chantierACreer || this.chantiersConfirmes().includes(ligne.chantierACreer))
+    );
+  }
+
+  private mineurEnAttente(ligne: EmployeeImportLigne): boolean {
+    return !this.confirmerMineurs() && !!this.analyse()?.mineurs.some((m) => m.numeroLigne === ligne.numeroLigne);
+  }
+
+  protected confirmerFonction(nom: string, valeur: boolean): void {
+    this.fonctionsConfirmees.update((noms) => (valeur ? [...noms, nom] : noms.filter((n) => n !== nom)));
+  }
+
+  protected confirmerChantier(code: string, valeur: boolean): void {
+    this.chantiersConfirmes.update((codes) => (valeur ? [...codes, code] : codes.filter((c) => c !== code)));
   }
 
   /** Lit le fichier des domiciliations sans rien écrire. */
@@ -310,7 +372,7 @@ export class EmployeeImportWizardComponent {
   private verifier(fichier: File): void {
     this.occupe.set(true);
     this.analyse.set(null);
-    this.confirmerMineurs.set(false);
+    this.oublierConfirmations();
     this.service
       .analyserImport(fichier)
       .pipe(finalize(() => this.occupe.set(false)))
@@ -348,7 +410,8 @@ export class EmployeeImportWizardComponent {
     } else if (this.type() === 'cnss') {
       this.service.importerCnss(fichier).subscribe({ next: (r) => (this.resultatCnss.set(r), fin()), error: echec });
     } else {
-      this.service.importer(fichier, this.confirmerMineurs()).subscribe({ next: (r) => (this.resultat.set(r), fin()), error: echec });
+      const confirmations = { mineurs: this.confirmerMineurs(), fonctions: [...this.fonctionsConfirmees()], chantiers: [...this.chantiersConfirmes()] };
+      this.service.importer(fichier, confirmations).subscribe({ next: (r) => (this.resultat.set(r), fin()), error: echec });
     }
   }
 
