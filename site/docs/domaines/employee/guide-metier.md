@@ -138,7 +138,7 @@ Le module ne bloque pas le travail quand une information manque : il la **signal
 
 | Signal | Sens | Ce qu'on attend |
 |---|---|---|
-| Salaire à compléter | La fiche n'a pas encore de salaire | Saisir le salaire |
+| Salaire à compléter | La fiche n'a pas de salaire, ou il est à 0 | La RH saisit le salaire ; il n'est jamais repris du bulletin sans elle |
 | CNSS à déclarer | Employé en poste sans déclaration | Déclarer et saisir le matricule et la date |
 | CNSS à redéclarer | Employé revenu, ou déclaration d'avant son embauche en cours | Saisir la nouvelle date de déclaration |
 | RIB manquant | Pas de domiciliation de salaire | Saisir la banque et le RIB |

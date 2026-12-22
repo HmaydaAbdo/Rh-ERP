@@ -42,7 +42,7 @@
       </div>
     </header>
 
-    @if (voitRemuneration() && employee.salaire === null) {
+    @if (voitRemuneration() && !employee.salaire) {
       <stp-message severity="warn" class="mb-3">
         Le salaire manque sur cette fiche.
         @if (peutCompleterSalaire()) {
@@ -70,7 +70,7 @@
             <div>
               <dt>Salaire</dt>
               <dd>
-                @if (employee.salaire !== null) {
+                @if (employee.salaire) {
                   {{ employee.salaire | number: '1.0-0' }} {{ employee.typeSalaire === 'JOURNALIER' ? 'par jour' : 'par mois' }}
                 } @else {
                   <stp-badge value="À compléter" severity="warning"></stp-badge>

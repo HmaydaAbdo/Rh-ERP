@@ -121,15 +121,15 @@ export class EmployeeFormComponent {
   protected readonly isEditMode = computed(() => this.employeeId() !== null);
   /** Créer demande l'action et l'écriture d'Identité, d'Emploi et des Données personnelles. */
   protected readonly creationInterdite = computed(() => !this.isEditMode() && !this.droits.peutCreer());
-  /** Le gestionnaire de paie voit qu'une fiche attend son salaire. */
+  /** Le gestionnaire de paie voit qu'une fiche attend son salaire : vide ou à 0, il manque. */
   protected readonly salaireACompleter = computed(
-    () => this.isEditMode() && this.droits.lit('REMUNERATION') && this.chargee() && this.modele().salaire === null
+    () => this.isEditMode() && this.droits.lit('REMUNERATION') && this.chargee() && !this.salaireEnregistre() && !this.modele().salaire
   );
   private readonly chargee = signal(false);
   /** Salaire de la fiche chargée : une fois saisi, il se remplace mais ne s'efface pas. */
   private readonly salaireEnregistre = signal<number | null>(null);
   protected readonly salaireEffacementInterdit = computed(
-    () => this.isEditMode() && this.ecritRemuneration() && this.salaireEnregistre() !== null && this.modele().salaire === null
+    () => this.isEditMode() && this.ecritRemuneration() && !!this.salaireEnregistre() && this.modele().salaire === null
   );
   /** Dates de la fiche chargée : la règle d'âge ne rejoue en modification que si l'une change. */
   private readonly datesEnregistrees = signal<{ naissance: string | null; embauche: string } | null>(null);
@@ -253,7 +253,7 @@ export class EmployeeFormComponent {
           : undefined;
       });
       validate(chemin.salaire, ({ value }) =>
-        !this.isEditMode() && value() === 0 ? { kind: 'positif', message: 'Le salaire doit être supérieur à 0.' } : undefined
+        value() === 0 && this.salaireEnregistre() !== 0 ? { kind: 'positif', message: 'Le salaire doit être supérieur à 0.' } : undefined
       );
       required(chemin.fonctionId, { message: 'La fonction est obligatoire.' });
       validate(chemin.chantierId, ({ value, valueOf }) =>

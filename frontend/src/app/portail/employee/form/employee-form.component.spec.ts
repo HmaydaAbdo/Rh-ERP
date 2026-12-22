@@ -374,6 +374,15 @@ describe('EmployeeFormComponent', () => {
       expect(racine().textContent).toContain('Salaire à compléter');
     });
 
+    it('refuse de remplacer un salaire saisi par 0 (KAN-363)', async () => {
+      await afficher('9', TOUT, of({ ...EMPLOYE, salaire: 4000, typeSalaire: 'MENSUEL' as const }));
+      formulaire().salaire().value.set(0);
+      await envoyer();
+
+      expect(racine().textContent).toContain('Le salaire doit être supérieur à 0.');
+      expect(service.update).not.toHaveBeenCalled();
+    });
+
     it('laisse modifier le salaire avec le droit de modifier la rémunération', async () => {
       await afficher('7', TOUT);
 

@@ -150,7 +150,8 @@ def filtres(c: EmployeeRecherche) -> list[ColumnElement[bool]]:
     if c.rib_manquant is not None:
         f.append(Employee.rib.is_(None) if c.rib_manquant else Employee.rib.is_not(None))
     if c.salaire_a_completer is not None:
-        f.append(Employee.salaire.is_(None) if c.salaire_a_completer else Employee.salaire.is_not(None))
+        # Vide ou à 0, le salaire manque (KAN-363).
+        f.append(func.coalesce(Employee.salaire, 0) == 0 if c.salaire_a_completer else Employee.salaire > 0)
     return f
 
 

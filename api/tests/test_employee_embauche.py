@@ -861,12 +861,13 @@ def test_changer_le_salaire_exige_l_ecriture_de_la_remuneration(
 def test_un_salaire_saisi_ne_s_efface_pas(plateforme: Plateforme, connecter: Any) -> None:
     entetes, fonction, chantier, marque = _jeu(plateforme, connecter)
     cree = plateforme.client.post("/employees", headers=entetes, json=_corps(fonction, chantier, marque)).json()
-    efface = {"version": cree["version"], "salaire": None, "typeSalaire": None}
 
-    refus = plateforme.client.put(f"/employees/{cree['id']}", headers=entetes, json=efface)
+    for valeur in (None, 0):  # 0 est un salaire vide (KAN-363)
+        efface = {"version": cree["version"], "salaire": valeur, "typeSalaire": None}
+        refus = plateforme.client.put(f"/employees/{cree['id']}", headers=entetes, json=efface)
 
-    assert refus.status_code == 400, refus.text
-    assert refus.json()["message"] == "Un salaire saisi ne peut pas être effacé : saisissez le nouveau montant."
+        assert refus.status_code == 400, refus.text
+        assert refus.json()["message"] == "Un salaire saisi ne peut pas être effacé : saisissez le nouveau montant."
 
 
 def test_chaque_groupe_non_modifiable_est_refuse_et_un_champ_absent_reste_inchange(
@@ -944,6 +945,17 @@ def test_sans_la_remuneration_la_fiche_nait_salaire_a_completer(
     assert cree.status_code == 201, cree.text
     assert sans_au_gestionnaire.status_code == 201, "le salaire est facultatif, même avec la rémunération"
     assert [e["id"] for e in a_completer["content"]] == [cree.json()["id"]]
+
+    # Un salaire à 0 manque aussi : la fiche reste signalée, et 0 ne se saisit pas (KAN-363).
+    with plateforme.moteur.begin() as c:
+        c.execute(text("UPDATE employe SET salaire = 0 WHERE id = :e"), {"e": cree.json()["id"]})
+    recherche = {"cin": f"CY{marque}", "salaireACompleter": True}
+    a_zero = plateforme.client.post("/employees/search", headers=entetes, json=recherche).json()
+    assert [e["id"] for e in a_zero["content"]] == [cree.json()["id"]]
+    with plateforme.moteur.begin() as c:
+        c.execute(
+            text("UPDATE employe SET salaire = NULL, type_salaire = NULL WHERE id = :e"), {"e": cree.json()["id"]}
+        )
     assert _fiches(plateforme, f"CY{marque}") == [(date(2024, 1, 2), None, None, "ACTIF")]
 
     modele = plateforme.client.get("/employees/import/modele", headers=rh)

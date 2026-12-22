@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 from conftest import ADMIN, Plateforme
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 from sqlalchemy import text
 
 TYPE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -618,6 +618,8 @@ def test_aligner_la_fiche_d_un_inactif_ne_lui_donne_pas_de_chantier(
     """KAN-340 : l'écart de salaire d'un inactif s'aligne sans violer la contrainte d'affectation (ni 500)."""
     with plateforme.moteur.begin() as c:
         c.execute(text("UPDATE employe SET salaire = 900 WHERE id = :e"), {"e": jeu.retour})
+    avertissements = _analyser(plateforme, _entetes(connecter), jeu, _classeur(jeu)).json()["avertissements"]
+    assert [(a["codeAvertissement"], a["salaireActuel"]) for a in avertissements] == [("SALAIRE_DIFFERENT", "900")]
 
     reponse = plateforme.client.post(
         "/paie/import/corrections",
@@ -631,6 +633,60 @@ def test_aligner_la_fiche_d_un_inactif_ne_lui_donne_pas_de_chantier(
     with plateforme.moteur.connect() as c:
         salaire = c.execute(text("SELECT salaire FROM employe WHERE id = :e"), {"e": jeu.retour}).scalar_one()
     assert salaire == 1000
+
+
+def _sans_salaire(contenu: bytes) -> bytes:
+    """Le même fichier, colonne Salaire à 0 partout."""
+    classeur = load_workbook(BytesIO(contenu))
+    feuille = classeur.active
+    assert feuille is not None
+    for rangee in range(4, feuille.max_row + 1):
+        feuille.cell(rangee, 7, 0)
+    sortie = BytesIO()
+    classeur.save(sortie)
+    return sortie.getvalue()
+
+
+def _salaire(plateforme: Plateforme, employe: int) -> Any:
+    with plateforme.moteur.connect() as c:
+        return c.execute(text("SELECT salaire FROM employe WHERE id = :e"), {"e": employe}).scalar_one()
+
+
+def test_un_salaire_a_zero_dans_le_fichier_ne_remplace_jamais_celui_de_la_fiche(
+    plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
+) -> None:
+    """KAN-363 : aucun écart à aligner sur 0, et un retour garde le salaire de la fiche."""
+    entetes = _entetes(connecter)
+    contenu = _sans_salaire(_classeur(jeu))
+    analyse = _analyser(plateforme, entetes, jeu, contenu).json()
+    assert not [c for e in analyse["ecarts"] for c in e["champs"] if c["champ"] == "salaire"]
+    assert {a["codeAvertissement"] for a in analyse["avertissements"]} == {"SALAIRE_ZERO"}
+
+    aligne = plateforme.client.post(
+        "/paie/import/corrections",
+        headers=entetes,
+        data={"periode": jeu.periode, "corrections": json.dumps({"aligner": [{"employeId": jeu.present}]})},
+        files={"file": ("paie.xlsx", contenu, TYPE_XLSX)},
+    )
+    assert aligne.status_code == 400, "aucun écart de salaire à aligner"
+    assert _salaire(plateforme, jeu.present) == 1000
+
+    departs = [{"employeId": jeu.stc, "motif": "STC"}, {"employeId": jeu.absent, "motif": "Abandon"}]
+    retours = [{"employeId": jeu.retour, "dateEmbauche": EMBAUCHE_RETOUR}]
+    importe = plateforme.client.post(
+        "/paie/import",
+        headers=entetes,
+        data={
+            "periode": jeu.periode,
+            "periode_confirmee": "true",
+            "ignorer_salaires_zero": "true",
+            "departs": json.dumps({"departs": departs, "retours": retours}),
+        },
+        files={"file": ("paie.xlsx", contenu, TYPE_XLSX)},
+    )
+    assert importe.status_code == 200, importe.text
+    assert _statut(plateforme, jeu.retour)[0] == "ACTIF"
+    assert _salaire(plateforme, jeu.retour) == 1000
 
 
 def test_supprimer_le_mois_importe_efface_ses_departs_et_remet_les_fiches_en_poste(

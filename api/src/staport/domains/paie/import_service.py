@@ -108,6 +108,11 @@ def montant_ligne(ligne: list[Any], index: int) -> Decimal | None:
     return arrondir_montant(nombre) if nombre.is_finite() else None
 
 
+def salaire_pour_la_fiche(ligne: list[Any], actuel: Decimal | None = None) -> Decimal | None:
+    """Salaire que la ligne donne à la fiche. Vide ou à 0, elle n'en donne pas : la fiche garde le sien (KAN-363)."""
+    return montant_ligne(ligne, 6) or actuel
+
+
 def _nombre_ligne(ligne: list[Any], index: int) -> Decimal | None:
     valeur = ligne[index] if len(ligne) > index else None
     if valeur is None:
@@ -624,7 +629,7 @@ class ServiceImportPaie:
                             employe_id=employe.id,
                         )
                     )
-                salaire_fichier = montant_ligne(ligne, 6)
+                salaire_fichier = salaire_pour_la_fiche(ligne)
                 if salaire_fichier is not None and employe.salaire != salaire_fichier:
                     champs.append(
                         PaieImportChamp(
@@ -720,8 +725,8 @@ class ServiceImportPaie:
                     )
                     continue
                 nombre = arrondir_montant(nombre)  # règle commune : entier de dirham, arrondi automatique
-                connu = employees.get(cin.upper()) if cin else None
-                if champ == "salaireMensuel" and nombre == 0 and not (connu and connu.salaire != 0):
+                # 0 se confirme pour le bulletin ; la fiche garde son salaire, il n'y a donc rien à y aligner (KAN-363).
+                if champ == "salaireMensuel" and nombre == 0:
                     avertissements.append(
                         PaieImportErreur(
                             numero_ligne=numero,
@@ -736,7 +741,7 @@ class ServiceImportPaie:
                     )
                 if champ == "salaireMensuel" and cin and cin.upper() in employees:
                     employe = employees[cin.upper()]
-                    if employe.salaire != nombre:
+                    if nombre and employe.salaire != nombre:
                         avertissements.append(
                             PaieImportErreur(
                                 numero_ligne=numero,
@@ -886,7 +891,7 @@ class ServiceImportPaie:
                 if cin in retours_cins:  # statut et affectations changent sans requête intercalée (contrainte V33)
                     # Réembauche confirmée : nouvelle date d'embauche, salaire et affectation de la ligne.
                     employe.date_embauche = dates_retour[employe.id]
-                    salaire = montant_ligne(ligne, 6) or Decimal(0)
+                    salaire = salaire_pour_la_fiche(ligne, employe.salaire)
                     if employe.salaire != salaire:
                         autoriser_retour(droits, (Groupe.REMUNERATION,))
                     employe.salaire = salaire
@@ -1098,7 +1103,7 @@ class ServiceImportPaie:
                                 "La correction référence une Fonction, un Chantier ou une Équipe absente."
                             )
                         nom = str(ligne[0]).strip()
-                        salaire = montant_ligne(ligne, 6) or Decimal(0)
+                        salaire = salaire_pour_la_fiche(ligne, employe.salaire)
                         affectation_change = employe.fonction_id != fonction or (
                             employe.statut == EmployeeStatut.ACTIF
                             and (
@@ -1162,7 +1167,7 @@ class ServiceImportPaie:
                             fonction_id=fonction,
                             chantier_id=chantier,
                             equipe_id=equipe,
-                            salaire=montant_ligne(ligne, 6) or Decimal(0),
+                            salaire=salaire_pour_la_fiche(ligne),
                         )
                         session.add(employe)
                         employees[cin.upper()] = employe

@@ -288,7 +288,7 @@ permission et `conventions/security.md` pour la conception du RBAC.
 
 Les étapes ci-dessous décrivent l'assistant d'import. La décision métier automatise le nom, la fonction, le chantier et l'équipe renseignée
 de la fiche lors de l'import ; un salaire différent passe toujours par le wizard, un salaire nul
-demande une confirmation distincte, et aucun départ ou STC n'est déduit automatiquement.
+demande une confirmation distincte et ne remplace jamais le salaire de la fiche, et aucun départ ou STC n'est déduit automatiquement.
 
 L'import se fait dans un **assistant** qui ne laisse passer qu'un fichier **en accord avec les fiches des employés** :
 la fiche porte l'état du dernier mois de paie, et un import la tient à jour (voir
@@ -322,7 +322,7 @@ date d'embauche (période close) ne changent plus la fiche. Le salaire de la fic
 | Sorte | Exemples | Se règle |
 |---|---|---|
 | **Erreur du fichier** | Champ obligatoire manquant ; valeur négative ; **mois antérieur à la date d'embauche** (corriger la date sur la fiche, ou retirer la ligne) ; jours dépassant la capacité entière après arrondi ; observation de plus de 255 caractères ; nom de plus de 150 ; CIN en double ; chantier introuvable ; équipe introuvable ; fonction introuvable pour qui n'a pas `FUNCTION_WRITE` | Dans le fichier, puis réimport. Les groupes d'erreurs disent le problème exact (« Chantier introuvable », « Chantier clôturé », « Fonction introuvable ») |
-| **Salaire à 0** | La personne est payée hors paie ce mois-ci | Avertissement `SALAIRE_ZERO`, à confirmer (« Ignorer et conserver 0 ») |
+| **Salaire à 0** | La personne est payée hors paie ce mois-ci | Avertissement `SALAIRE_ZERO`, à confirmer (« Ignorer et conserver 0 ») : le bulletin porte 0, la fiche garde son salaire |
 | **Chantier clôturé** | Une ou plusieurs lignes citent un chantier clôturé (le message liste les lignes). **Avec `CHANTIER_WRITE`, ce n'est plus un problème** : l'analyse l'annonce (`chantiersARouvrir`) et l'import le rouvre dans sa transaction | Sans `CHANTIER_WRITE` : « Rouvrir le chantier » ici (droits `CHANTIER_READ` et `CHANTIER_WRITE`), le fichier est réanalysé tel quel — ou corriger le chantier dans le fichier |
 | **CIN inconnu** | Le CIN n'a pas de fiche | Ici : créer l'employé avec les valeurs du fichier et ce qu'il n'a pas (date de naissance, date d'embauche, type de salaire) — ou corriger le CIN dans le fichier |
 | **Écart avec la fiche** | Nom (comparé sans casse et avec un seul espace entre les mots), fonction, chantier, équipe ou salaire différents | Ici : « Mettre à jour la fiche » (une à une ou toutes), la ligne disparaît — ou corriger le fichier |

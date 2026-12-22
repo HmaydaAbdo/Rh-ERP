@@ -428,7 +428,7 @@ def _changements(
     """Ce que la ligne change sur la fiche d'un employé en poste. La paie gagne (KAN-352) : la fonction et le salaire de
     la fiche restent, voir `_conserves` ; le fichier ne fait que compléter un salaire vide."""
     chantier = codes.get(x.chantier_id) if x.chantier_id is not None else None
-    salaire_complete = ligne.salaire is not None and x.salaire is None
+    salaire_complete = ligne.salaire is not None and not x.salaire
     ecarts = (
         ("Nom & prénom", x.nom_prenom.strip(), ligne.nom, x.nom_prenom.strip() != ligne.nom),
         ("Date de naissance", _jour(x.date_naissance), _jour(ligne.naissance), x.date_naissance != ligne.naissance),
@@ -442,7 +442,7 @@ def _changements(
 def _conserves(x: Employee, ligne: _LigneImport, libelles: dict[int, str]) -> list[EmployeeImportChangement]:
     """Les valeurs du fichier non reprises pour un employé en poste : la paie tient sa fonction et son salaire."""
     fonction = libelles.get(x.fonction_id)
-    salaire_differe = ligne.salaire is not None and x.salaire is not None and ligne.salaire != x.salaire
+    salaire_differe = ligne.salaire is not None and bool(x.salaire) and ligne.salaire != x.salaire
     ecarts = (
         ("Fonction", fonction, ligne.fonction, cle(fonction or "") != cle(ligne.fonction)),
         ("Salaire", _montant(x.salaire), _montant(ligne.salaire), salaire_differe),
@@ -666,7 +666,8 @@ class ServiceEmployee:
             for groupe, declaration in GROUPES.items():
                 if changes & declaration.champs and not droits.ecrit(groupe):
                     raise GroupeNonModifiable(message_refus(groupe))
-            if "salaire" in changes and nouveau["salaire"] is None:
+            # Un salaire à 0 est un salaire vide : il ne remplace rien (KAN-363).
+            if "salaire" in changes and not nouveau["salaire"] and (x.salaire or nouveau["salaire"] is not None):
                 raise SalaireNonEffacable
             if "cin" in changes and await repository.existe_cin(s, nouveau["cin"], i):
                 raise EmployeeDejaExistant(nouveau["cin"])
@@ -1428,7 +1429,7 @@ class ServiceEmployee:
                 x.date_naissance = ligne.naissance
                 x.date_embauche = ligne.embauche
                 x.chantier_id = plan.chantiers[cle(ligne.chantier)].id
-                if x.salaire is None:
+                if not x.salaire and ligne.salaire is not None:
                     x.salaire = ligne.salaire
             await s.flush()
             reactives = [x.code for x in plan.a_reactiver]

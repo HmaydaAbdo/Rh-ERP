@@ -35,7 +35,7 @@
           {{ employee.banque?.sigle ?? '-' }}
         }
         @case ('salaire') {
-          @if (employee.salaire !== null) {
+          @if (employee.salaire) {
             {{ employee.salaire | number: '1.0-0' }} <span class="text-muted text-xs">{{ employee.typeSalaire === 'JOURNALIER' ? '/ jour' : '/ mois' }}</span>
           } @else {
             <stp-badge value="À compléter" severity="warning"></stp-badge>
