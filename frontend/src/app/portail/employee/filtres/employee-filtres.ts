@@ -1,5 +1,6 @@
 import { ParamMap, Params } from '@angular/router';
 
+import { lireRecherche, versRecherche } from '../../../shared/utils/recherche-personne';
 import { lireSurCarte, parametreSurCarte } from '../../chantier/sur-carte';
 import { EmployeeSearchCriteria, EmployeeStatut } from '../models/employee.model';
 
@@ -45,14 +46,11 @@ export const AUCUN_FILTRE: EmployeeFiltres = {
 export type SaisieFiltres = Omit<EmployeeFiltres, 'nomPrenom' | 'cin'> & { recherche: string };
 
 export function versSaisie({ nomPrenom, cin, ...reste }: EmployeeFiltres): SaisieFiltres {
-  return { ...reste, recherche: [nomPrenom, cin].filter(Boolean).join(' ') };
+  return { ...reste, recherche: versRecherche({ nomPrenom, cin }) };
 }
 
-/** Un mot qui contient un chiffre est un CIN, les autres forment le nom : « alami AB12 » cherche les deux. */
 export function depuisSaisie({ recherche, ...reste }: SaisieFiltres): EmployeeFiltres {
-  const mots = recherche.split(/\s+/).filter(Boolean);
-  const estCin = (mot: string): boolean => /\d/.test(mot);
-  return { ...AUCUN_FILTRE, ...reste, nomPrenom: mots.filter((m) => !estCin(m)).join(' '), cin: mots.filter(estCin).join('') };
+  return { ...AUCUN_FILTRE, ...reste, ...lireRecherche(recherche) };
 }
 
 const SALAIRE_A_COMPLETER = 'a-completer';

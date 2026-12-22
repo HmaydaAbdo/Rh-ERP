@@ -1,18 +1,27 @@
 <div class="app-page__actions app-page__actions--liste">
   @if (canExport()) {
-    <button stp-button variant="secondary" icon="download" type="button" (click)="showExportDialog.set(true)">Exporter</button>
+    <button stp-button class="app-action-large" variant="secondary" icon="download" type="button" (click)="showExportDialog.set(true)">Exporter</button>
   }
   @if (canImport()) {
-    <stp-split-button label="Importer" icon="upload" moreLabel="Autres actions d’import" [items]="menuImport" (clicked)="showImportDialog.set(true)"></stp-split-button>
+    <stp-split-button class="app-action-large" label="Importer" icon="upload" moreLabel="Autres actions d’import" [items]="menuImport" (clicked)="showImportDialog.set(true)"></stp-split-button>
+  }
+  @if (!integree() && actionsTelephone().length > 0) {
+    <!-- Tablette et téléphone : les fichiers dans un seul menu. -->
+    <stp-menu-button class="app-action-etroite" variant="secondary" icon="ellipsis" ariaLabel="Importer et exporter" [items]="actionsTelephone()" />
   }
   @if (canWrite()) {
     @if (integree()) {
       <button stp-button icon="plus" type="button" (click)="nouveau.emit()">Nouveau bulletin</button>
     } @else {
-      <button stp-button icon="plus" type="button" routerLink="/paie/new">Nouveau bulletin</button>
+      <button stp-button class="app-action-haute" icon="plus" type="button" routerLink="/paie/new">Nouveau bulletin</button>
     }
   }
 </div>
+
+<!-- Téléphone : la création toujours à portée du pouce. -->
+@if (canWrite() && !integree()) {
+  <div class="app-action-basse"><a stp-button icon="plus" routerLink="/paie/new">Nouveau bulletin</a></div>
+}
 
 <app-paie-import-wizard [(visible)]="showImportDialog" [periodes]="periodes()" (importe)="surImport()"></app-paie-import-wizard>
 

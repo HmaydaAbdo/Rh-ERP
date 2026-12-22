@@ -172,6 +172,34 @@
     }
   }
 
+  // Avec un mois dans la barre, la recherche et les listes cèdent de la place : tout tient sur une ligne dès 1280 px
+  &:has(.app-toolbar__period) {
+    .app-toolbar__search {
+      flex-basis: 9rem;
+    }
+
+    .app-toolbar__secondary > app-lazy-select {
+      flex-basis: 7rem;
+    }
+
+    // Écran étroit : le mois, la recherche et les boutons sur la première ligne, les listes se partagent la seconde
+    @media (width < 1200px) and (width >= 768px) {
+      .app-toolbar__search {
+        max-width: none;
+      }
+
+      .app-toolbar__secondary > app-lazy-select {
+        flex: 1 1 40%;
+        order: 1;
+        max-width: none;
+      }
+
+      .app-toolbar__more {
+        order: 2;
+      }
+    }
+  }
+
   // Filtres secondaires : toujours dans la ligne sur grand écran, repliés derrière « Filtres » sur téléphone
   .app-toolbar__toggle.stp-button {
     display: none;
@@ -230,6 +258,13 @@
     .app-toolbar__clear {
       grid-column: 1 / -1;
       margin-inline-start: 0;
+
+      .app-toolbar__bureau-texte {
+        position: static;
+        width: auto;
+        height: auto;
+        clip-path: none;
+      }
     }
 
     .app-toolbar__period {
@@ -399,7 +434,7 @@
   }
 
   @include bp.tablet-down {
-    .app-action-large {
+    .app-page__actions .app-action-large {
       display: none;
     }
 

@@ -113,10 +113,10 @@ describe('PaieFormComponent', () => {
 
       const statutDesChamps = [
         ['equipeId', 'Équipe (facultative)'],
-        ['joursRecuperationOuvrable', 'Jours récup. ouvrable (facultatifs)'],
-        ['joursRecuperationDimanche', 'Jours récup. dimanche (facultatifs)'],
-        ['primeRoulageOrdinaire', 'Prime roulage ordinaire (facultative)'],
-        ['primeRoulageDimanche', 'Prime roulage dimanche (facultative)'],
+        ['joursRecuperationOuvrable', 'Récupération, jours ouvrables (facultatif)'],
+        ['joursRecuperationDimanche', 'Récupération, dimanches (facultatif)'],
+        ['primeRoulageOrdinaire', 'Prime de roulage ordinaire (facultative)'],
+        ['primeRoulageDimanche', 'Prime de roulage du dimanche (facultative)'],
         ['observation', 'Observation (facultative)']
       ];
 
@@ -399,7 +399,7 @@ describe('PaieFormComponent', () => {
 
       expect(service.getById).toHaveBeenCalledWith(8);
       expect(racine().querySelector('h1')?.textContent).toBe('Modifier le bulletin');
-      expect(racine().querySelector('stp-message')?.textContent).toContain('ne sont pas modifiables après création');
+      expect(racine().querySelector('stp-message')?.textContent).toContain('ne se modifient plus après création');
       expect((racine().querySelector('input#employeeId') as HTMLInputElement).value).toBe('Ali Alaoui — AB123');
       expect((racine().querySelector('button#periode') as HTMLButtonElement).textContent).toContain('08/2026');
       expect((racine().querySelector('input#fonctionId') as HTMLInputElement).value).toBe('MACON');

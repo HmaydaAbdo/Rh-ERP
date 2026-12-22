@@ -16,10 +16,11 @@ import { EquipeReferenceService } from '../../../shared/reference-data/equipe-re
 import { FunctionReferenceService } from '../../../shared/reference-data/function-reference.service';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
 import { FieldErrorComponent } from '../../../shared/ui/field-error/field-error.component';
-import { IconComponent } from '../../../shared/ui/icon/icon.component';
 import { MessageComponent } from '../../../shared/ui/message/message.component';
 import { MonthInputComponent } from '../../../shared/ui/month-input/month-input.component';
 import { NumberInputComponent } from '../../../shared/ui/number-input/number-input.component';
+import { ListesVisitees } from '../../../shared/ui/retour/listes-visitees.service';
+import { RetourComponent } from '../../../shared/ui/retour/retour.component';
 import { EmployeeDroits } from '../../employee/models/employee-droits';
 import { Employee } from '../../employee/models/employee.model';
 import { EmployeeReembaucheComponent } from '../../employee/reembauche/employee-reembauche.component';
@@ -63,12 +64,12 @@ interface PaieSaisie {
     FormRoot,
     RouterLink,
     LazySelectComponent,
-    IconComponent,
     ButtonComponent,
     FieldErrorComponent,
     MessageComponent,
     NumberInputComponent,
     MonthInputComponent,
+    RetourComponent,
     EmployeeReembaucheComponent
   ],
   templateUrl: './paie-form.component.html',
@@ -93,6 +94,7 @@ export class PaieFormComponent {
   protected readonly functionReferenceService = inject(FunctionReferenceService);
   protected readonly chantierReferenceService = inject(ChantierReferenceService);
   protected readonly equipeReferenceService = inject(EquipeReferenceService);
+  private readonly listes = inject(ListesVisitees);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly messageService = inject(NotificationService);
@@ -107,6 +109,11 @@ export class PaieFormComponent {
   private readonly paieId = signal<number | null>(null);
   private readonly version = signal<number | null>(null);
   protected readonly isEditMode = computed(() => this.paieId() !== null);
+  /** « Annuler » ramène au bulletin que l'on modifiait, ou à la liste telle qu'on l'a quittée. */
+  protected readonly adresseAnnulation = computed(() => {
+    const id = this.paieId();
+    return this.router.parseUrl(id === null ? this.listes.adresse('/paie') : `/paie/${id}`);
+  });
   protected readonly loading = signal(false);
   protected readonly erreurChargement = signal(false);
   /** Un brouillon a été remis dans le formulaire à l'ouverture (création dans la conversation). */

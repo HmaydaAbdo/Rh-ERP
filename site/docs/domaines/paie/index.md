@@ -473,11 +473,11 @@ Routes sous `/paie` (lazy loading, `paie.routes.ts`) :
 
 | Route | Composant | Description |
 |---|---|---|
-| `/paie` | `PaieListComponent` | **Vue tabulaire** : tableau standard (tri, colonnes, pagination) filtré par la barre commune, suppression. « Importer » ouvre `PaieImportWizardComponent`, l'**assistant d'import** (fichier, contrôle, départs, import — voir « Import Excel »), et son menu le modèle Excel. Un seul bouton « Exporter » ouvre `PaieExportWizardComponent`, l'**assistant d'export en étapes** (mois, format, équipes, matériel, génération) décrit dans `docs/report/README.md`, « Assistant d'export » |
+| `/paie` | `PaieListComponent` | **Vue tabulaire** : tableau standard (tri, colonnes, pagination) filtré par la barre commune ; le nom ouvre le bulletin, un menu « … » par ligne réunit Voir, Modifier et Supprimer selon les droits. « Importer » ouvre `PaieImportWizardComponent`, l'**assistant d'import** (fichier, contrôle, départs, import — voir « Import Excel »), et son menu le modèle Excel. Un seul bouton « Exporter » ouvre `PaieExportWizardComponent`, l'**assistant d'export en étapes** (mois, format, équipes, matériel, génération) décrit dans `docs/report/README.md`, « Assistant d'export » |
 | `/paie/cartes` | `PaieCartesComponent` | Vue **Cartes** hiérarchique (mois → chantier → équipe → fonction → employés), voir « Vue Cartes » ci-dessous |
 | `/paie/analytique` | `PaieAnalytiqueComponent` | Vue **Analytique** : tableau de bord graphique, voir « Vue Analytique » ci-dessous |
 | `/paie/new` | `PaieFormComponent` | Création — sélection de l'employé, de la fonction, du chantier et de l'équipe (facultative) via le sélecteur générique (`shared/ui/lazy-select`, voir `conventions/frontend.md` — recherche serveur + chargement différé) |
-| `/paie/:id` | `PaieDetailComponent` | Consultation |
+| `/paie/:id` | `PaieDetailComponent` | Consultation : en-tête (employé, mois, fonction, chantier, CIN), rémunération, jours et affectation du mois ; menu « … » vers la fiche de l'employé et la suppression ; onglet **Historique** avec `AUDIT_READ` (`?onglet=historique`) |
 | `/paie/:id/edit` | `PaieFormComponent` | Modification — employé et période affichés en lecture seule avec un message explicite |
 
 Les trois vues (tabulaire, cartes, analytique) sont les routes filles de `PaieVuesComponent`
@@ -492,16 +492,23 @@ Les trois vues (tabulaire, cartes, analytique) sont les routes filles de `PaieVu
 **actions** du moins au plus important : **Exporter**, **Importer** (bouton fractionné dont le menu propose le **modèle Excel**,
 le fichier que l'import attend) et **Nouveau bulletin** (bouton plein) — les mêmes dans les trois vues, chacun avec sa permission
 (`PAIE_EXPORT`, `PAIE_IMPORT`, `PAIE_WRITE` et `EMPLOYEE_UPDATE` pour la création/modification). Dessous, la **barre de filtres** ; dessous, le contenu de la vue. Dans le tabulaire,
-une **barre du tableau** porte le total (« 972 bulletins ») à gauche et l'outil **Colonnes** à droite. Un import réussi
-**recrée la vue affichée** (`PaieVuesComponent.rafraichirVue`) : elle recharge ses données et les mois de la barre.
+une **barre du tableau** porte le total (« 972 bulletins ») à gauche, puis la densité et l'outil **Colonnes** à droite. Un import réussi
+**recrée la vue affichée** (`PaieVuesComponent.rafraichirVue`) : elle recharge ses données et les mois de la barre. Sur tablette et
+téléphone, Exporter, Importer et le modèle Excel sont dans un seul menu « … » ; sur téléphone, **Nouveau bulletin** reste en bas de l'écran.
 
-`PaieFiltresComponent` (`filtres/`) est **la même barre dans les trois vues, sur une seule ligne et entièrement visible dès
-l'arrivée** — aucun bouton « Filtres » à ouvrir. Contrôles de même hauteur (`--control-height`), posés à plat sur la page : le
-mois (groupe `‹ Août 2026 › ✕` : flèches vers le mois précédent / suivant qui contient de la paie, grille de mois dans un
-panneau, croix pour revenir à « tous les mois »), la recherche **nom et prénom** et **CIN** (« contient », sans casse), les
-sélecteurs **chantiers, équipes et fonctions** (sélecteur générique multiple, recherche serveur, mode compact : la valeur seule
-quand il y en a une, « 3 chantiers » à partir de deux) et « Effacer ». Quand la largeur manque, la ligne passe à la suivante. **Sur téléphone**, la barre tient sur deux lignes — le mois (pleine largeur), puis la recherche, « Filtres (n) » et « Effacer » (icône seule) — et le CIN et les trois sélecteurs se déplient sous le bouton « Filtres » (n = nombre de ces filtres actifs) ; les onglets de vue se partagent la largeur et les actions se rangent en grille sous eux (Exporter et Importer côte à côte, Nouveau bulletin pleine largeur).
-En Analytique le mois est indispensable : il n'a pas de croix, et « Effacer » le conserve. **Dans les Cartes**, le **fil de
+**Ordre des colonnes (KAN-361)** : qui, quand, combien (nom, période, total), puis ce qui compose le montant, puis l'affectation. L'essentiel se
+lit sans défiler à 1280 px ; les 16 colonnes restent disponibles et réordonnables. Sur téléphone, une liste remplace le tableau : nom et
+total, puis mois, chantier et jours. La page, la taille et le tri sont dans l'URL (`shared/table/affichage-liste.ts`) : le retour d'un
+bulletin rouvre la liste telle qu'elle a été quittée.
+
+`PaieFiltresComponent` (`filtres/`) est **la même barre dans les trois vues** : le mois (groupe `‹ Août 2026 › ✕` : flèches vers le mois
+précédent ou suivant qui contient de la paie, grille de mois dans un panneau, croix pour revenir à « tous les mois »), un seul champ
+**Nom ou CIN** (« contient », sans casse ; un mot qui contient un chiffre est lu comme un CIN, `shared/utils/recherche-personne.ts`), les
+**chantiers** et les **équipes** (sélecteur multiple, recherche serveur). La **fonction** et la présence sur la **carte**, moins utilisées, sont
+derrière « Plus de filtres », dont la pastille compte les filtres actifs. « Réinitialiser » n'apparaît que s'il y a un filtre à retirer. À partir de
+1280 px tout tient sur une ligne ; en dessous, les listes passent ensemble sur la seconde ; **sur téléphone**, le mois et la recherche restent
+visibles et les autres filtres se déplient sous « Filtres ».
+En Analytique le mois est indispensable : il n'a pas de croix, et « Réinitialiser » le conserve. **Dans les Cartes**, le **fil de
 navigation** (`Toute la paie › Mois août 2026 › Chantier C168`, chaque étape se retire seule) est celui des vues partagées, posé
 sous la barre par la vue elle-même (voir « Vue Cartes »). La barre écrit ses valeurs en fusion avec l'URL : les étapes de la
 hiérarchie ne sont pas perdues quand on change un filtre.
@@ -655,7 +662,7 @@ Le suivi des évolutions est dans Jira (projet `KAN`) :
   bulletin**), restauration, import et exports Excel / PDF. Dans le détail d'une suppression de groupe réussie, un compte
   avec `PAIE_RESTORE` peut restaurer le groupe. Les départs que l’import de ce mois avait enregistrés, retirés avec lui, reviennent aussi, sauf pour une personne réembauchée ou ressortie depuis. Les bulletins sont recréés avec de nouveaux identifiants ; si un employé a déjà
   un bulletin pour le même mois, toute la restauration est refusée en `409` et rien n'est écrit. L'historique d'un bulletin
-  s'ouvre depuis son détail (bouton **Historique**, permission `AUDIT_READ`).
+  s'ouvre depuis son détail (onglet **Historique**, permission `AUDIT_READ`).
 
 ## Scénarios et vérifications
 
@@ -675,6 +682,7 @@ les résultats des filtres courants. Les quantités et montants sont affichés a
 | Analytique, mois vide, historique et STC | `test_paie_analytique.py` |
 | Mouvements et parcours historique | `test_paie_periode.py`, `test_paie_parcours_contrat.py` |
 | Chargement, erreurs, reprise et recherche courante | Specs Liste, Formulaire et Détail Paie |
+| Parcours complet : retour à la liste, clavier, lecture seule, refus, quatre largeurs, jour et nuit | `frontend/e2e/registre-paie.spec.ts` |
 | Autorisations et refus | `test_auth_acces.py`, specs des actions et routes |
 | Documents et périmètres d'export | [Scénarios Rapport](../rapport/index.md#mise-en-œuvre-et-scénarios) |
 

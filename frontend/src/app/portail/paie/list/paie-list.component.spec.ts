@@ -7,6 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { NotificationService } from '@shared/ui/feedback/feedback.service';
 import { of, Subject, throwError } from 'rxjs';
 
+import { AuthService } from '../../../core/auth/services/auth.service';
 import { Page } from '../../../shared/models/page.model';
 import { Paie } from '../models/paie.model';
 import { PaieService } from '../services/paie.service';
@@ -38,14 +39,9 @@ describe('PaieListComponent — filtres de la barre commune', () => {
         const composant = await harness.navigateByUrl('/paie', PaieListComponent);
 
         expect(composant['columns'].all.map((column) => column.header)).toEqual([
-            'Nom & prénom', 'Fonction', 'CIN', 'Nombre de jours travaillés', 'Jours de récupération ouvrables',
-            'Jours de récupération du dimanche', 'Salaire mensuel', 'Prime de roulage ordinaire',
-            'Prime de roulage du dimanche', 'Salaire total', 'Observation', 'Chantier',
-            'Désignation du chantier', 'Équipe', 'Libellé de l’équipe', 'Période'
-        ]);
-        expect(composant['columns'].all.map((column) => column.shortHeader ?? column.header)).toEqual([
-            'Nom & prénom', 'Fonction', 'CIN', 'Jours trav.', 'J.R.O', 'J.R.D', 'Salaire', 'Prime RO',
-            'Prime RD', 'Total', 'Obs', 'Chantier', 'Désign. chantier', 'Équipe', 'Libellé équipe', 'Période'
+            'Nom & prénom', 'Période', 'Salaire total', 'Nombre de jours travaillés', 'Salaire mensuel', 'Chantier', 'Équipe', 'Fonction',
+            'Prime de roulage ordinaire', 'Prime de roulage du dimanche', 'Jours de récupération ouvrables', 'Jours de récupération du dimanche',
+            'Observation', 'CIN', 'Désignation du chantier', 'Libellé de l’équipe'
         ]);
         expect(harness.routeNativeElement?.querySelector('app-collection-table stp-table')).not.toBeNull();
 
@@ -112,6 +108,26 @@ describe('PaieListComponent — filtres de la barre commune', () => {
         await harness.navigateByUrl('/paie?cin=AB1#haut', PaieListComponent);
 
         expect(service.search).toHaveBeenCalledTimes(1);
+    });
+
+    it('garde la page, la taille et le tri dans l\'URL, et les reprend au retour', async () => {
+        const composant = await harness.navigateByUrl('/paie?periode=2026-08&page=2&taille=50&tri=salaireTotal,desc', PaieListComponent);
+        expect(vi.mocked(service.search).mock.lastCall![1]).toEqual({ page: 1, size: 50, sort: 'salaireTotal,desc' });
+
+        composant['onLazyLoad']({ first: 0, rows: 20, sortField: 'periode', sortOrder: -1 });
+        await harness.fixture.whenStable();
+        expect(TestBed.inject(Router).url).toBe('/paie?periode=2026-08');
+    });
+
+    it('réunit les actions d\'une ligne selon les droits, la suppression en dernier', async () => {
+        const droits = TestBed.inject(AuthService);
+        const composant = await harness.navigateByUrl('/paie', PaieListComponent);
+        const libelles = () => composant['actions']({ id: 8 } as Paie).map((action) => action.label);
+        expect(libelles()).toEqual(['Voir le bulletin']);
+
+        vi.spyOn(droits, 'hasPermission').mockReturnValue(true);
+        const autre = TestBed.createComponent(PaieListComponent).componentInstance;
+        expect(autre['actions']({ id: 8 } as Paie).map((action) => action.label)).toEqual(['Voir le bulletin', 'Modifier', 'Supprimer']);
     });
 
     it('présente une erreur avec reprise puis recharge le même périmètre', async () => {

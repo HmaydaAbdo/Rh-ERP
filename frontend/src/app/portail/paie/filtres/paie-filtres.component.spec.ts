@@ -94,12 +94,14 @@ describe('PaieFiltresComponent', () => {
 
         it('émet aussitôt le nouveau mois avec les filtres en cours', () => {
             composant['choisir']('2026-09');
+            TestBed.tick();
 
             expect(emis).toEqual([{ ...AUCUN_FILTRE, periode: '2026-09', chantierIds: [3] }]);
         });
 
         it('revient à tous les mois en conservant les autres filtres', () => {
             composant['choisir'](null);
+            TestBed.tick();
 
             expect(emis).toEqual([{ ...AUCUN_FILTRE, periode: null, chantierIds: [3] }]);
         });
@@ -120,17 +122,17 @@ describe('PaieFiltresComponent', () => {
 
     describe('saisies et effacement', () => {
         it('émet une seule fois pour une rafale de modifications', () => {
-            composant['formulaire'].nomPrenom().value.set('a');
-            composant['formulaire'].nomPrenom().value.set('al');
-            composant['formulaire'].cin().value.set('AB');
+            composant['formulaire'].recherche().value.set('a');
+            composant['formulaire'].recherche().value.set('al');
+            composant['formulaire'].recherche().value.set('al AB1');
             TestBed.tick();
 
-            expect(emis).toEqual([{ ...AUCUN_FILTRE, periode: '2026-08', nomPrenom: 'al', cin: 'AB', chantierIds: [3] }]);
+            expect(emis).toEqual([{ ...AUCUN_FILTRE, periode: '2026-08', nomPrenom: 'al', cin: 'AB1', chantierIds: [3] }]);
         });
 
         it('retarde la frappe dans un champ texte jusqu’à la fin de la saisie', async () => {
             vi.useFakeTimers();
-            const champ = fixture.nativeElement.querySelector('input[aria-label="Nom et prénom"]') as HTMLInputElement;
+            const champ = fixture.nativeElement.querySelector('input[aria-label="Nom ou CIN"]') as HTMLInputElement;
 
             champ.value = 'ali';
             champ.dispatchEvent(new Event('input'));
@@ -156,22 +158,34 @@ describe('PaieFiltresComponent', () => {
             expect(emis).toEqual([]);
         });
 
-        it('efface tout, mois compris, sauf quand le mois est indispensable', () => {
+        it('réinitialise tout, mois compris, sauf quand le mois est indispensable', () => {
             composant['reinitialiser']();
+            TestBed.tick();
             expect(emis.at(-1)).toEqual(AUCUN_FILTRE);
 
             afficher({ ...AUCUN_FILTRE, periode: '2026-08', chantierIds: [3] });
             fixture.componentRef.setInput('moisRequis', true);
             fixture.detectChanges();
             composant['reinitialiser']();
+            TestBed.tick();
             expect(emis.at(-1)).toEqual({ ...AUCUN_FILTRE, periode: '2026-08' });
+        });
+
+        it('ne propose « Réinitialiser » que s’il y a quelque chose à retirer', () => {
+            const bouton = () => fixture.nativeElement.querySelector('.app-toolbar__clear');
+            expect(bouton()).not.toBeNull();
+
+            // En analytique, le mois reste : seul, il n'est pas un filtre à retirer.
+            fixture.componentRef.setInput('moisRequis', true);
+            afficher({ ...AUCUN_FILTRE, periode: '2026-08' });
+            expect(bouton()).toBeNull();
         });
 
         it('considère un texte d\'espaces comme aucun filtre', () => {
             afficher(AUCUN_FILTRE);
-            composant['formulaire'].nomPrenom().value.set('   ');
+            composant['formulaire'].recherche().value.set('   ');
 
-            expect(composant['aDesFiltres']()).toBe(false);
+            expect(composant['filtre']()).toBe(false);
         });
     });
 
@@ -217,14 +231,21 @@ describe('PaieFiltresComponent', () => {
 
     });
 
-    describe('sélecteurs toujours visibles, selon les permissions', () => {
+    describe('sélecteurs, selon les permissions', () => {
         function colonnes(): string[] {
             fixture.detectChanges();
             return Array.from(fixture.nativeElement.querySelectorAll('app-lazy-select')).map((e: unknown) => (e as HTMLElement).getAttribute('arialabel') ?? '');
         }
 
-        it("affiche les trois sélecteurs dès l'arrivée, sans rien à ouvrir", () => {
-            expect(colonnes().length).toBe(3);
+        it('montre les chantiers et les équipes, et replie la fonction et la carte derrière « Plus de filtres »', () => {
+            const plus = fixture.nativeElement.querySelector('#paie-plus') as HTMLElement;
+            expect(fixture.nativeElement.querySelectorAll('#paie-filtres app-lazy-select').length).toBe(2);
+            expect(plus.hidden).toBe(true);
+
+            (fixture.nativeElement.querySelector('.app-toolbar__bureau') as HTMLButtonElement).click();
+            fixture.detectChanges();
+            expect(plus.hidden).toBe(false);
+            expect(plus.querySelectorAll(':scope > app-lazy-select, :scope > stp-select').length).toBe(2);
         });
 
         it('propose les trois sélecteurs à qui peut lire les trois référentiels', () => {
@@ -241,27 +262,16 @@ describe('PaieFiltresComponent', () => {
             permissions.set([]);
 
             expect(colonnes()).toEqual([]);
+            expect(fixture.nativeElement.querySelector('.app-toolbar__bureau')).toBeNull();
         });
     });
 
-    describe('téléphone : filtres repliés', () => {
-        it('compte les filtres du panneau replié (CIN, chantiers, équipes, fonctions), pas le mois ni le nom', () => {
-            afficher({ ...AUCUN_FILTRE, periode: '2026-08', nomPrenom: 'ali', cin: 'AB1', chantierIds: [3, 4], fonctionIds: [5] });
+    it('compte les filtres repliés, sans le mois ni la recherche qui restent visibles', () => {
+        afficher({ ...AUCUN_FILTRE, periode: '2026-08', nomPrenom: 'ali', cin: 'AB1', chantierIds: [3, 4], fonctionIds: [5] });
+        expect(composant['nombreReplies']()).toBe(1);
+        expect(composant['nombreRepliesTelephone']()).toBe(2);
 
-            expect(composant['nombreSecondaires']()).toBe(3);
-
-            afficher({ ...AUCUN_FILTRE, periode: '2026-08', nomPrenom: 'ali' });
-            expect(composant['nombreSecondaires']()).toBe(0);
-        });
-
-        it('déplie et replie le panneau par le bouton « Filtres »', () => {
-            expect(composant['secondairesOuverts']()).toBe(false);
-
-            composant['basculerSecondaires']();
-            expect(composant['secondairesOuverts']()).toBe(true);
-
-            composant['basculerSecondaires']();
-            expect(composant['secondairesOuverts']()).toBe(false);
-        });
+        afficher({ ...AUCUN_FILTRE, periode: '2026-08', nomPrenom: 'ali' });
+        expect(composant['nombreRepliesTelephone']()).toBe(0);
     });
 });

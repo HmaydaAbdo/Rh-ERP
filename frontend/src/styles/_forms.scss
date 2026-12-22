@@ -143,6 +143,15 @@
   grid-column: 1 / -1;
 }
 
+// Un champ long qui complète la ligne d'une grille à trois colonnes
+.app-form__deux {
+  grid-column: span 2;
+
+  @include bp.phone {
+    grid-column: auto;
+  }
+}
+
 // Actions : Annuler puis l'action principale (à droite) ; collées au bas de l'écran sur téléphone, toujours à portée du pouce
 .app-form__actions {
   grid-column: 1 / -1;

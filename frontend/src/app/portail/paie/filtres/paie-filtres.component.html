@@ -35,33 +35,31 @@
     </ng-template>
   </div>
 
-  <span class="app-toolbar__search">
+  <div class="app-toolbar__search">
     <stp-icon name="search" />
-    <input class="stp-input" type="text" [formField]="formulaire.nomPrenom" placeholder="Nom &amp; prénom" aria-label="Nom et prénom" />
-  </span>
+    <input class="stp-input" type="text" [formField]="formulaire.recherche" aria-label="Nom ou CIN" autocomplete="off" spellcheck="false" placeholder="Nom ou CIN" />
+  </div>
+
   <button
     stp-button
-    variant="secondary"
-    type="button"
     class="app-toolbar__toggle"
-    aria-controls="paie-filtres-secondaires"
-    [attr.aria-expanded]="secondairesOuverts()"
-    (click)="basculerSecondaires()"
+    variant="secondary"
+    icon="sliders-horizontal"
+    type="button"
+    aria-controls="paie-filtres paie-plus"
+    [attr.aria-expanded]="ouvert()"
+    (click)="ouvert.set(!ouvert())"
   >
     Filtres
-    @if (nombreSecondaires() > 0) {
-      <span class="app-toolbar__badge">{{ nombreSecondaires() }}</span>
+    @if (nombreRepliesTelephone() > 0) {
+      <span class="app-toolbar__badge">{{ nombreRepliesTelephone() }}</span>
     }
-    <stp-icon [name]="secondairesOuverts() ? 'chevron-up' : 'chevron-down'" />
   </button>
 
-  <div id="paie-filtres-secondaires" class="app-toolbar__secondary" [class.app-toolbar__secondary--open]="secondairesOuverts()">
-    <input type="text" [formField]="formulaire.cin" class="stp-input " placeholder="CIN" aria-label="CIN" />
-
+  <div id="paie-filtres" class="app-toolbar__secondary" [class.app-toolbar__secondary--open]="ouvert()">
     @if (peutChoisirChantiers()) {
       @for (source of sourcesChantiers(); track source) {
         <app-lazy-select
-          class=""
           [formField]="formulaire.chantierIds"
           [multiple]="true"
           [bulkFilterActions]="true"
@@ -73,12 +71,10 @@
           [attr.title]="periode() ? 'Chantiers qui ont de la paie en ' + libelle() : null"
         ></app-lazy-select>
       }
-      <stp-select class="app-toolbar__compact" [formField]="formulaire.surCarte" [options]="optionsSurCarte" ariaLabel="Chantier sur la carte" placeholder="Carte"></stp-select>
     }
     @if (peutChoisirEquipes()) {
       @for (source of sourcesEquipes(); track source) {
         <app-lazy-select
-          class=""
           [formField]="formulaire.equipeIds"
           [multiple]="true"
           [bulkFilterActions]="true"
@@ -91,20 +87,44 @@
         ></app-lazy-select>
       }
     }
-    @if (peutChoisirFonctions()) {
-      <app-lazy-select
-        class=""
-        [formField]="formulaire.fonctionIds"
-        [multiple]="true"
-        [bulkFilterActions]="true"
-        [source]="functionReferenceService"
-        optionLabel="abreviation"
-        placeholder="Fonctions"
-        ariaLabel="Fonctions"
-        summaryLabel="{0} fonctions"
-      ></app-lazy-select>
-    }
   </div>
 
-  <button stp-button variant="text" icon="x" class="app-toolbar__clear" type="button" aria-label="Effacer les filtres" [disabled]="!aDesFiltres()" (click)="reinitialiser()"><span class="app-toolbar__clear-label">Effacer</span></button>
+  @if (aDesFiltresReplies()) {
+    <button
+      stp-button
+      class="app-toolbar__bureau"
+      variant="text"
+      icon="sliders-horizontal"
+      type="button"
+      aria-controls="paie-plus"
+      [attr.aria-expanded]="ouvert()"
+      (click)="ouvert.set(!ouvert())"
+    >
+      <span class="app-toolbar__bureau-texte">Plus de filtres</span>
+      @if (nombreReplies() > 0) {
+        <span class="app-toolbar__badge">{{ nombreReplies() }}</span>
+      }
+    </button>
+  }
+  @if (filtre()) {
+    <button stp-button variant="text" icon="x" class="app-toolbar__clear" type="button" (click)="reinitialiser()"><span class="app-toolbar__bureau-texte">Réinitialiser</span></button>
+  }
+
+  <div id="paie-plus" class="app-toolbar__more" [hidden]="!ouvert()">
+    @if (peutChoisirFonctions()) {
+        <app-lazy-select
+          [formField]="formulaire.fonctionIds"
+          [multiple]="true"
+          [bulkFilterActions]="true"
+          [source]="functionReferenceService"
+          optionLabel="abreviation"
+          placeholder="Fonctions"
+          ariaLabel="Fonctions"
+          summaryLabel="{0} fonctions"
+        ></app-lazy-select>
+    }
+    @if (peutChoisirChantiers()) {
+      <stp-select [formField]="formulaire.surCarte" [options]="optionsSurCarte" ariaLabel="Chantier sur la carte" placeholder="Carte"></stp-select>
+    }
+  </div>
 </form>

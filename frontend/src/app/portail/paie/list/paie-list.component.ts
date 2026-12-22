@@ -1,18 +1,21 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { finalize, Subscription } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/services/auth.service';
 import { EtatVue } from '../../../shared/etat-vue/etat-vue';
 import { CollectionTableComponent, CollectionTableConfig } from '../../../shared/ui/collection-table/collection-table.component';
 import { ConfirmDialogService, NotificationService } from '../../../shared/ui/feedback/feedback.service';
+import { lireAffichage, parametresAffichage } from '../../../shared/table/affichage-liste';
 import { ColumnState } from '../../../shared/table/table-columns';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
-import { TableCellDirective, TableLazyLoadEvent, TableRowActionsDirective } from '../../../shared/ui/table/table.component';
+import { MenuAction, MenuButtonComponent } from '../../../shared/ui/menu/menu-button.component';
+import { TableCellDirective, TableCompactRowDirective, TableLazyLoadEvent, TableRowActionsDirective } from '../../../shared/ui/table/table.component';
 import { lireFiltres, memesFiltres, PaieFiltres, versCriteres } from '../filtres/paie-filtres';
 import { Paie } from '../models/paie.model';
+import { libellePeriode } from '../paie-format';
 import { PaieService } from '../services/paie.service';
 
 const CONFIGURATION_TABLE_PAIE: CollectionTableConfig = {
@@ -21,13 +24,19 @@ const CONFIGURATION_TABLE_PAIE: CollectionTableConfig = {
   emptyMessage: 'Aucun bulletin ne correspond à ces critères.'
 };
 
+const TRI_PAR_DEFAUT = 'periode,desc';
+
+/** Vue Tabulaire de la paie : le tableau standard, filtré par la barre commune de la coque (voir `PaieVuesComponent`). */
 @Component({
   selector: 'app-paie-list',
   imports: [
     CollectionTableComponent,
     DecimalPipe,
     ButtonComponent,
+    MenuButtonComponent,
+    RouterLink,
     TableCellDirective,
+    TableCompactRowDirective,
     TableRowActionsDirective
   ],
   templateUrl: './paie-list.component.html',
@@ -35,27 +44,29 @@ const CONFIGURATION_TABLE_PAIE: CollectionTableConfig = {
 })
 export class PaieListComponent {
   protected readonly tableConfiguration = CONFIGURATION_TABLE_PAIE;
+  protected readonly libellePeriode = libellePeriode;
   /** Vrai dans la conversation de l'assistant : seul « Modifier » reste (en fenêtre de dialogue) ; voir et supprimer quittent la conversation. */
   readonly lectureSeule = input(false);
   /** Dans la conversation, « Modifier » ne navigue pas : il demande l'ouverture du formulaire en fenêtre de dialogue (KAN-310). */
   readonly modifier = output<number>();
+  /** Qui, quand, combien, puis ce qui compose le montant, puis l'affectation : l'essentiel se lit sans défiler. */
   protected readonly columns = new ColumnState([
-    { field: 'nomPrenom', header: 'Nom & prénom', sortField: 'employee.nomPrenom', cellClass: 'font-semibold', minWidth: 200 },
-    { field: 'fonction', header: 'Fonction', sortField: 'fonction.abreviation', minWidth: 170 },
-    { field: 'cin', header: 'CIN', sortField: 'employee.cin' },
-    { field: 'nombreJoursTravailles', header: 'Nombre de jours travaillés', shortHeader: 'Jours trav.', align: 'text-center', minWidth: 112 },
-    { field: 'joursRecuperationOuvrable', header: 'Jours de récupération ouvrables', shortHeader: 'J.R.O', align: 'text-center' },
-    { field: 'joursRecuperationDimanche', header: 'Jours de récupération du dimanche', shortHeader: 'J.R.D', align: 'text-center' },
+    { field: 'nomPrenom', header: 'Nom & prénom', sortField: 'employee.nomPrenom', minWidth: 200 },
+    { field: 'periode', header: 'Période', minWidth: 120 },
+    { field: 'salaireTotal', header: 'Salaire total', shortHeader: 'Total', align: 'text-end', cellClass: 'font-bold' },
+    { field: 'nombreJoursTravailles', header: 'Nombre de jours travaillés', shortHeader: 'Jours trav.', align: 'text-end', minWidth: 112 },
     { field: 'salaireMensuel', header: 'Salaire mensuel', shortHeader: 'Salaire', align: 'text-end' },
+    { field: 'chantier', header: 'Chantier', sortField: 'chantier.code' },
+    { field: 'equipe', header: 'Équipe', sortField: 'equipe.libelle' },
+    { field: 'fonction', header: 'Fonction', sortField: 'fonction.abreviation', minWidth: 170 },
     { field: 'primeRoulageOrdinaire', header: 'Prime de roulage ordinaire', shortHeader: 'Prime RO', align: 'text-end', minWidth: 110 },
     { field: 'primeRoulageDimanche', header: 'Prime de roulage du dimanche', shortHeader: 'Prime RD', align: 'text-end', minWidth: 110 },
-    { field: 'salaireTotal', header: 'Salaire total', shortHeader: 'Total', align: 'text-end', cellClass: 'font-bold' },
+    { field: 'joursRecuperationOuvrable', header: 'Jours de récupération ouvrables', shortHeader: 'J.R.O', align: 'text-end' },
+    { field: 'joursRecuperationDimanche', header: 'Jours de récupération du dimanche', shortHeader: 'J.R.D', align: 'text-end' },
     { field: 'observation', header: 'Observation', shortHeader: 'Obs', minWidth: 160 },
-    { field: 'chantier', header: 'Chantier', sortField: 'chantier.code', align: 'text-center' },
+    { field: 'cin', header: 'CIN', sortField: 'employee.cin' },
     { field: 'chantierDesignation', header: 'Désignation du chantier', shortHeader: 'Désign. chantier', sortField: 'chantier.designation', minWidth: 170 },
-    { field: 'equipe', header: 'Équipe', sortField: 'equipe.libelle', align: 'text-center' },
-    { field: 'equipeLibelle', header: 'Libellé de l’équipe', shortHeader: 'Libellé équipe', sortField: 'equipe.libelle', minWidth: 150 },
-    { field: 'periode', header: 'Période', align: 'text-center' }
+    { field: 'equipeLibelle', header: 'Libellé de l’équipe', shortHeader: 'Libellé équipe', sortField: 'equipe.libelle', minWidth: 150 }
   ]);
 
   private readonly paieService = inject(PaieService);
@@ -74,17 +85,18 @@ export class PaieListComponent {
   protected readonly totalRecords = signal(0);
   protected readonly loading = signal(false);
   protected readonly erreur = signal<string | null>(null);
-  protected readonly deletingId = signal<number | null>(null);
 
   /** Filtres de la barre commune, lus dans l'URL (voir `filtres/paie-filtres.ts`). */
   private filtres: PaieFiltres = lireFiltres(this.etat.params());
 
-  /** Première ligne de la page affichée, liée au tableau pour qu'un changement de filtres le ramène à la première page. */
-  protected readonly first = signal(0);
+  private readonly affichage = lireAffichage(this.etat.params(), TRI_PAR_DEFAUT);
 
-  private lastPage = 0;
-  private lastSize = 10;
-  private lastSort = 'periode,desc';
+  /** Page, taille et tri, liés au tableau et tenus dans l'état de la vue (l'URL) : revenir d'un bulletin rouvre la même page. */
+  protected readonly rows = signal(this.affichage.taille);
+  protected readonly first = signal(this.affichage.page * this.affichage.taille);
+  protected readonly sortField = signal<string | null>(this.affichage.tri.split(',')[0]);
+  protected readonly sortOrder = signal<1 | -1>(this.affichage.tri.endsWith('desc') ? -1 : 1);
+
   private rechercheEnCours?: Subscription;
 
   constructor() {
@@ -102,18 +114,28 @@ export class PaieListComponent {
   }
 
   protected onLazyLoad(event: TableLazyLoadEvent): void {
-    const size = event.rows;
-    this.lastPage = size > 0 ? Math.floor(event.first / size) : 0;
-    this.lastSize = size;
-    this.lastSort = event.sortField ? `${event.sortField},${event.sortOrder === -1 ? 'desc' : 'asc'}` : this.lastSort;
-
+    this.rows.set(event.rows);
+    this.first.set(event.first);
+    this.sortField.set(event.sortField);
+    this.sortOrder.set(event.sortOrder);
     this.fetchPage();
+    this.ecrireAffichage();
   }
 
+  /** Un filtre a changé : la liste repart de la première page. */
   protected onSearch(): void {
-    this.lastPage = 0;
     this.first.set(0);
     this.fetchPage();
+    this.ecrireAffichage();
+  }
+
+  /** Les actions d'une ligne, selon les droits ; la suppression, destructrice, est la dernière. */
+  protected actions(paie: Paie): MenuAction[] {
+    return [
+      { label: 'Voir le bulletin', icon: 'eye', command: () => this.onView(paie) },
+      ...(this.canWrite() ? [{ label: 'Modifier', icon: 'pencil', command: () => this.onEdit(paie) }] : []),
+      ...(this.canDelete() ? [{ label: 'Supprimer', icon: 'trash-2', danger: true, command: () => this.onDelete(paie) }] : [])
+    ];
   }
 
   protected onView(paie: Paie): void {
@@ -131,7 +153,7 @@ export class PaieListComponent {
   protected onDelete(paie: Paie): void {
     this.confirmationService.confirm({
       header: 'Supprimer ce bulletin',
-      message: `Confirmez-vous la suppression du bulletin de ${paie.employee.nomPrenom} (${paie.periode}) ?`,
+      message: `Confirmez-vous la suppression du bulletin de ${paie.employee.nomPrenom} (${libellePeriode(paie.periode)}) ?`,
       acceptLabel: 'Supprimer',
       rejectLabel: 'Annuler',
       accept: () => this.deletePaie(paie)
@@ -139,14 +161,10 @@ export class PaieListComponent {
   }
 
   private deletePaie(paie: Paie): void {
-    this.deletingId.set(paie.id);
-    this.paieService
-      .delete(paie.id)
-      .pipe(finalize(() => this.deletingId.set(null)))
-      .subscribe(() => {
-        this.messageService.add({ severity: 'success', summary: 'Bulletin supprimé', life: 4000 });
-        this.fetchPage();
-      });
+    this.paieService.delete(paie.id).subscribe(() => {
+      this.messageService.add({ severity: 'success', summary: 'Bulletin supprimé', life: 4000 });
+      this.fetchPage();
+    });
   }
 
   protected fetchPage(): void {
@@ -155,7 +173,7 @@ export class PaieListComponent {
     this.erreur.set(null);
 
     this.rechercheEnCours = this.paieService
-      .search(versCriteres(this.filtres), { page: this.lastPage, size: this.lastSize, sort: this.lastSort })
+      .search(versCriteres(this.filtres), { page: Math.floor(this.first() / this.rows()), size: this.rows(), sort: this.tri() })
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loading.set(false)))
       .subscribe({
         next: (result) => {
@@ -164,5 +182,18 @@ export class PaieListComponent {
         },
         error: () => this.erreur.set('Impossible de charger les bulletins. Vérifiez la connexion puis réessayez.')
       });
+  }
+
+  private tri(): string {
+    const champ = this.sortField();
+    return champ ? `${champ},${this.sortOrder() === -1 ? 'desc' : 'asc'}` : TRI_PAR_DEFAUT;
+  }
+
+  private ecrireAffichage(): void {
+    const affichage = { page: Math.floor(this.first() / this.rows()), taille: this.rows(), tri: this.tri() };
+    const parametres = parametresAffichage(affichage, TRI_PAR_DEFAUT, this.etat.params());
+    if (parametres) {
+      this.etat.modifier(parametres, { remplacer: true });
+    }
   }
 }

@@ -17,23 +17,21 @@ import { OPTIONS_SUR_CARTE } from '../../chantier/sur-carte';
 import { libellePeriode } from '../paie-format';
 import { PaieService } from '../services/paie.service';
 import { PaieChantierOptionSource, PaieEquipeOptionSource } from '../services/paie-option.sources';
-import { AUCUN_FILTRE, memesFiltres, PaieFiltres } from './paie-filtres';
+import { AUCUN_FILTRE, depuisSaisie, memesFiltres, PaieFiltres, SaisieFiltres, versSaisie } from './paie-filtres';
 
-const DEBOUNCE_FILTRES_MS = 300;
+const DEBOUNCE_RECHERCHE_MS = 300;
 
 /**
- * Barre de filtres commune aux trois vues de la paie, **identique dans chacune** et **entièrement visible dès l'arrivée** :
- * le mois (flèches vers le mois précédent / suivant qui contient de la paie, grille de mois dans un panneau), la recherche
- * par nom et par CIN, puis les sélecteurs de chantiers, d'équipes et de fonctions — jamais cachés derrière un bouton. Un
- * sélecteur ne montre que quelques valeurs puis un compteur, quel que soit le nombre de valeurs choisies. Dans les Cartes,
- * le fil de navigation est celui des vues partagées (voir `portail/perimetre/`).
+ * Barre de filtres commune aux trois vues de la paie : le mois (flèches vers le mois précédent ou suivant qui contient de la paie,
+ * grille de mois dans un panneau), un champ « Nom ou CIN », les chantiers et les équipes ; la fonction et la présence sur la carte,
+ * moins utilisées, sont derrière « Plus de filtres » (sur téléphone, tout sauf le mois et la recherche est derrière « Filtres »).
+ * Dans les Cartes, le fil de navigation est celui des vues partagées (voir `portail/perimetre/`).
  *
  * **Cascade** : avec un mois, les chantiers proposés sont ceux qui ont de la paie ce mois-là ; avec des chantiers choisis,
  * les équipes proposées sont celles de ces chantiers ce mois-là. Sans mois, les listes complètes du référentiel.
  *
  * Le composant n'a pas d'état propre au-delà de ce qu'il affiche : la valeur vient de l'extérieur (`value`), chaque
- * changement est émis (`valueChange`, les saisies après un court délai) — c'est la page qui décide quoi en faire (ici, la
- * mettre dans l'URL).
+ * changement est émis (`valueChange`, la saisie de texte après un court délai) et c'est la page qui le met dans l'URL.
  */
 @Component({
   selector: 'app-paie-filtres',
@@ -66,23 +64,26 @@ export class PaieFiltresComponent {
 
   protected readonly disponibles = computed(() => this.periodes());
   protected readonly moisObligatoire = computed(() => this.moisRequis());
-  /** Les filtres courants : ceux de la page, tant que l'utilisateur n'en a pas changé un. */
-  protected readonly courant = linkedSignal<PaieFiltres>(() => this.value());
+  /**
+   * La saisie courante : celle de la page, tant que l'utilisateur n'a rien changé. Quand la page renvoie les mêmes filtres (écho de
+   * l'URL), le texte tapé est gardé tel quel : une espace en fin de mot n'est pas retirée pendant la frappe.
+   */
+  protected readonly courant = linkedSignal<PaieFiltres, SaisieFiltres>({
+    source: this.value,
+    computation: (filtres, precedent) => (precedent && memesFiltres(depuisSaisie(precedent.value), filtres) ? precedent.value : versSaisie(filtres))
+  });
   protected readonly panneauMoisOuvert = signal(false);
   protected readonly positions: ConnectedPosition[] = [
     { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 4 },
     { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -4 }
   ];
-  /** Téléphone : le CIN et les trois sélecteurs se replient derrière le bouton « Filtres » ; ailleurs la barre est toujours entière. */
-  protected readonly secondairesOuverts = signal(false);
+  /** Filtres repliés, montrés : « Plus de filtres » sur grand écran, tous les filtres sur téléphone. */
+  protected readonly ouvert = signal(false);
+  protected readonly aDesFiltresReplies = computed(() => this.peutChoisirFonctions() || this.peutChoisirChantiers());
 
-  /** Les derniers filtres émis : un changement des filtres courants identique à celui-ci n'est pas à ré-émettre. */
-  private dernierEmis: PaieFiltres = AUCUN_FILTRE;
-
-  /** Le formulaire édite directement les filtres courants : une saisie de texte n'y arrive qu'après un court délai. */
+  /** Le formulaire édite directement la saisie courante : le texte n'y arrive qu'après un court délai. */
   protected readonly formulaire = form(this.courant, (chemin) => {
-    debounce(chemin.nomPrenom, DEBOUNCE_FILTRES_MS);
-    debounce(chemin.cin, DEBOUNCE_FILTRES_MS);
+    debounce(chemin.recherche, DEBOUNCE_RECHERCHE_MS);
   });
 
   protected readonly periode = computed(() => this.courant().periode);
@@ -90,16 +91,13 @@ export class PaieFiltresComponent {
   protected readonly plusRecent = computed(() => this.voisin(-1));
   protected readonly plusAncien = computed(() => this.voisin(1));
 
-  protected readonly aDesFiltres = computed(() => {
-    const f = this.courant();
-    return this.periode() !== null || f.chantierIds.length + f.equipeIds.length + f.fonctionIds.length > 0 || f.surCarte !== null || this.nomOuCinSaisi(f);
-  });
+  /** Il y a quelque chose à réinitialiser : le mois ne compte pas quand il est indispensable, puisqu'il reste. */
+  protected readonly filtre = computed(() => !memesFiltres(depuisSaisie(this.courant()), this.sansFiltre()));
 
-  /** Filtres du panneau replié (CIN, chantiers, équipes, fonctions) : le « n » du bouton « Filtres ». */
-  protected readonly nombreSecondaires = computed(() => {
-    const f = this.courant();
-    return (f.cin.trim() ? 1 : 0) + (f.chantierIds.length > 0 ? 1 : 0) + (f.surCarte !== null ? 1 : 0) + (f.equipeIds.length > 0 ? 1 : 0) + (f.fonctionIds.length > 0 ? 1 : 0);
-  });
+  protected readonly nombreReplies = computed(() => (this.courant().surCarte !== null ? 1 : 0) + (this.courant().fonctionIds.length > 0 ? 1 : 0));
+  protected readonly nombreRepliesTelephone = computed(
+    () => this.nombreReplies() + (this.courant().chantierIds.length > 0 ? 1 : 0) + (this.courant().equipeIds.length > 0 ? 1 : 0)
+  );
 
   /** Les sources sont dans un tableau d'un élément pour que `@for … track` recrée le sélecteur quand la source change. */
   protected readonly sourcesChantiers = computed<LazySelectSource<ChantierReference>[]>(() => {
@@ -116,19 +114,12 @@ export class PaieFiltresComponent {
   });
 
   constructor() {
+    // Un champ modifié par l'utilisateur change la saisie courante : la page en est prévenue (pas l'écho de sa propre valeur).
     effect(() => {
-      const filtres = this.value();
+      const filtres = depuisSaisie(this.courant());
       untracked(() => {
-        this.dernierEmis = filtres;
-      });
-    });
-
-    // Un champ modifié par l'utilisateur change les filtres courants : la page en est prévenue.
-    effect(() => {
-      const filtres = this.courant();
-      untracked(() => {
-        if (!memesFiltres(filtres, this.dernierEmis) && !memesFiltres(filtres, this.value())) {
-          this.emettreFiltres(filtres);
+        if (!memesFiltres(filtres, this.value())) {
+          this.valueChange.emit(filtres);
         }
       });
     });
@@ -136,15 +127,11 @@ export class PaieFiltresComponent {
 
   /** Choisit un mois ; `null` revient à « tous les mois ». Les choix qui dépendaient de l'ancien mois restent : on les voit. */
   protected choisir(periode: string | null): void {
-    this.emettreFiltres({ ...this.courant(), periode });
-  }
-
-  protected basculerSecondaires(): void {
-    this.secondairesOuverts.update((ouverts) => !ouverts);
+    this.courant.update((saisie) => ({ ...saisie, periode }));
   }
 
   protected reinitialiser(): void {
-    this.emettreFiltres({ ...AUCUN_FILTRE, periode: this.moisObligatoire() ? this.periode() : null });
+    this.formulaire().reset(versSaisie(this.sansFiltre()));
   }
 
   protected surToucheMois(event: KeyboardEvent): void {
@@ -153,20 +140,14 @@ export class PaieFiltresComponent {
     }
   }
 
+  private sansFiltre(): PaieFiltres {
+    return { ...AUCUN_FILTRE, periode: this.moisObligatoire() ? this.periode() : null };
+  }
+
   /** Le mois contigu dans la liste des mois disponibles (`decalage` 1 : plus ancien, -1 : plus récent), ou `null`. */
   private voisin(decalage: number): string | null {
     const periodes = this.disponibles();
     const indice = periodes.indexOf(this.periode() ?? '');
     return indice < 0 ? null : (periodes[indice + decalage] ?? null);
-  }
-
-  private nomOuCinSaisi(filtres: PaieFiltres): boolean {
-    return Boolean(filtres.nomPrenom.trim()) || Boolean(filtres.cin.trim());
-  }
-
-  private emettreFiltres(filtres: PaieFiltres): void {
-    this.dernierEmis = filtres;
-    this.courant.set(filtres);
-    this.valueChange.emit(filtres);
   }
 }

@@ -1,11 +1,12 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { distinctUntilChanged, finalize, map, skip, Subscription } from 'rxjs';
 
 import { CollectionTableComponent, CollectionTableConfig } from '../../../shared/ui/collection-table/collection-table.component';
-import { ColumnState, TABLE_ROWS_PER_PAGE } from '../../../shared/table/table-columns';
+import { lireAffichage, parametresAffichage } from '../../../shared/table/affichage-liste';
+import { ColumnState } from '../../../shared/table/table-columns';
 import { BadgeComponent } from '../../../shared/ui/badge/badge.component';
 import { MenuAction, MenuButtonComponent } from '../../../shared/ui/menu/menu-button.component';
 import { TableCellDirective, TableCompactRowDirective, TableLazyLoadEvent, TableRowActionsDirective } from '../../../shared/ui/table/table.component';
@@ -25,20 +26,7 @@ const CONFIGURATION_TABLE_EMPLOYE: CollectionTableConfig = {
   emptyMessage: 'Aucun employé ne correspond à ces critères.'
 };
 
-const TAILLE_PAR_DEFAUT = 20;
 const TRI_PAR_DEFAUT = 'nomPrenom,asc';
-
-/** Page, taille et tri de l'URL (`?page=2&taille=50&tri=chantier.code,desc`) ; une valeur invalide reprend le défaut. */
-function lireAffichage(params: ParamMap): { page: number; taille: number; tri: string } {
-  const page = Number(params.get('page') ?? 1);
-  const taille = Number(params.get('taille'));
-  const tri = params.get('tri') ?? '';
-  return {
-    page: Number.isInteger(page) && page > 0 ? page - 1 : 0,
-    taille: TABLE_ROWS_PER_PAGE.includes(taille) ? taille : TAILLE_PAR_DEFAUT,
-    tri: /^[a-zA-Z.]+,(asc|desc)$/.test(tri) ? tri : TRI_PAR_DEFAUT
-  };
-}
 
 /** Vue Tabulaire des employés : le tableau standard, filtré par la barre commune de la coque (voir `EmployeeVuesComponent`). */
 @Component({
@@ -89,7 +77,7 @@ export class EmployeeListComponent {
   /** Filtres de la barre commune, lus dans l'URL (voir `filtres/employee-filtres.ts`). */
   private filtres: EmployeeFiltres = lireFiltres(this.route.snapshot.queryParamMap);
 
-  private readonly affichage = lireAffichage(this.route.snapshot.queryParamMap);
+  private readonly affichage = lireAffichage(this.route.snapshot.queryParamMap, TRI_PAR_DEFAUT);
 
   /** Page, taille et tri, liés au tableau et tenus dans l'URL : revenir d'une fiche rouvre la même page de la même liste. */
   protected readonly rows = signal(this.affichage.taille);
@@ -189,17 +177,12 @@ export class EmployeeListComponent {
     return champ ? `${champ},${this.sortOrder() === -1 ? 'desc' : 'asc'}` : TRI_PAR_DEFAUT;
   }
 
-  /** Une valeur par défaut n'encombre pas l'URL ; la navigation ne crée pas d'entrée d'historique. */
+  /** La navigation ne crée pas d'entrée d'historique. */
   private ecrireAffichage(): void {
-    const page = Math.floor(this.first() / this.rows()) + 1;
-    const voulu = {
-      page: page > 1 ? String(page) : null,
-      taille: this.rows() !== TAILLE_PAR_DEFAUT ? String(this.rows()) : null,
-      tri: this.tri() !== TRI_PAR_DEFAUT ? this.tri() : null
-    };
-    const actuel = this.route.snapshot.queryParamMap;
-    if (Object.entries(voulu).some(([cle, valeur]) => actuel.get(cle) !== valeur)) {
-      void this.router.navigate([], { relativeTo: this.route, replaceUrl: true, queryParams: voulu, queryParamsHandling: 'merge' });
+    const affichage = { page: Math.floor(this.first() / this.rows()), taille: this.rows(), tri: this.tri() };
+    const queryParams = parametresAffichage(affichage, TRI_PAR_DEFAUT, this.route.snapshot.queryParamMap);
+    if (queryParams) {
+      void this.router.navigate([], { relativeTo: this.route, replaceUrl: true, queryParams, queryParamsHandling: 'merge' });
     }
   }
 }

@@ -1,5 +1,6 @@
 import { ParamMap, Params } from '@angular/router';
 
+import { lireRecherche, versRecherche } from '../../../shared/utils/recherche-personne';
 import { lireSurCarte, parametreSurCarte } from '../../chantier/sur-carte';
 import { PaieSearchCriteria } from '../models/paie.model';
 
@@ -20,6 +21,17 @@ export interface PaieFiltres {
 }
 
 export const AUCUN_FILTRE: PaieFiltres = { periode: null, nomPrenom: '', cin: '', chantierIds: [], surCarte: null, fonctionIds: [], equipeIds: [] };
+
+/** Les filtres tels que la barre les saisit : un seul champ « Nom ou CIN » au lieu de deux. */
+export type SaisieFiltres = Omit<PaieFiltres, 'nomPrenom' | 'cin'> & { recherche: string };
+
+export function versSaisie({ nomPrenom, cin, ...reste }: PaieFiltres): SaisieFiltres {
+  return { ...reste, recherche: versRecherche({ nomPrenom, cin }) };
+}
+
+export function depuisSaisie({ recherche, ...reste }: SaisieFiltres): PaieFiltres {
+  return { ...AUCUN_FILTRE, ...reste, ...lireRecherche(recherche) };
+}
 
 const FORMAT_PERIODE = /^\d{4}-(0[1-9]|1[0-2])$/;
 

@@ -72,8 +72,9 @@ test.describe('Paie', () => {
     expect(resultats.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
   });
 
-  test('le sélecteur de colonnes reste visible, défile et montre une case par option sur mobile', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 640 });
+  test('le sélecteur de colonnes reste visible, défile et montre une case par option sur tablette', async ({ page }) => {
+    // Sur téléphone, la liste remplace le tableau : il n'y a plus de colonnes à choisir.
+    await page.setViewportSize({ width: 768, height: 640 });
     await mockApi(page, { username: 'paie', permissions: DROITS }, routes());
     await page.goto('/paie');
 
@@ -90,7 +91,7 @@ test.describe('Paie', () => {
       return { left: bounds.left, right: bounds.right };
     });
     expect(limites.left).toBeGreaterThanOrEqual(0);
-    expect(limites.right).toBeLessThanOrEqual(390);
+    expect(limites.right).toBeLessThanOrEqual(768);
 
     const derniereOption = options.last();
     await page.keyboard.press('End');
@@ -149,7 +150,7 @@ test.describe('Paie', () => {
     await mockApi(page, { username: 'paie', permissions: DROITS }, { ...routes(), 'GET /paie/11': () => BULLETIN });
     await page.goto('/paie');
 
-    await page.getByRole('button', { name: 'Voir le bulletin de ALAMI Karim' }).click();
+    await page.getByRole('link', { name: 'ALAMI Karim', exact: true }).click();
     await expect(page).toHaveURL(/\/paie\/11$/);
     await expect(page.getByRole('heading', { name: /ALAMI Karim/ })).toBeVisible();
   });

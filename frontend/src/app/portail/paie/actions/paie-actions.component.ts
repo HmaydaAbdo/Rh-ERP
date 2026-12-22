@@ -4,7 +4,7 @@ import { finalize } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/services/auth.service';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
-import { MenuAction } from '../../../shared/ui/menu/menu-button.component';
+import { MenuAction, MenuButtonComponent } from '../../../shared/ui/menu/menu-button.component';
 import { SplitButtonComponent } from '../../../shared/ui/menu/split-button.component';
 import { PaieExportWizardComponent } from '../export/paie-export-wizard.component';
 import { PaieImportWizardComponent } from '../import/paie-import-wizard.component';
@@ -19,7 +19,7 @@ import { PaieService } from '../services/paie.service';
  */
 @Component({
   selector: 'app-paie-actions',
-  imports: [RouterLink, PaieExportWizardComponent, PaieImportWizardComponent, ButtonComponent, SplitButtonComponent],
+  imports: [RouterLink, PaieExportWizardComponent, PaieImportWizardComponent, ButtonComponent, MenuButtonComponent, SplitButtonComponent],
   templateUrl: './paie-actions.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -57,6 +57,12 @@ export class PaieActionsComponent {
       }
     }
   ];
+
+  /** Tablette et téléphone : exporter, importer et le modèle dans un seul menu. */
+  protected readonly actionsTelephone = computed<MenuAction[]>(() => [
+    ...(this.canExport() ? [{ label: 'Exporter', icon: 'download', command: () => this.showExportDialog.set(true) }] : []),
+    ...(this.canImport() ? [{ label: 'Importer', icon: 'upload', command: () => this.showImportDialog.set(true) }, ...this.menuImport] : [])
+  ]);
 
   /** Un import réussi : la vue de cette page se recharge, et toutes les vues de la conversation avec elle. */
   protected surImport(): void {

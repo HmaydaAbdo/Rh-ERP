@@ -17,7 +17,7 @@ describe('PaieActionsComponent', () => {
     let fixture!: ComponentFixture<PaieActionsComponent>;
 
     function boutons(): string[] {
-        return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.app-page__actions button')).map((b) => (b.textContent ?? '').trim());
+        return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.app-page__actions button:not(.app-action-etroite *)')).map((b) => (b.textContent ?? '').trim());
     }
 
     async function creer(droits: string[]): Promise<PaieActionsComponent> {

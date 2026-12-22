@@ -8,14 +8,22 @@
     [loading]="loading()"
     [erreur]="erreur()"
     [rowActionsVisible]="!lectureSeule() || canWrite()"
+    [rowActionsWidth]="52"
     [(first)]="first"
+    [(rows)]="rows"
+    [(sortField)]="sortField"
+    [(sortOrder)]="sortOrder"
     (lazyLoad)="onLazyLoad($event)"
     (reessayer)="fetchPage()"
   >
     <ng-template stpCell let-paie let-col="col">
       @switch (col.field) {
         @case ('nomPrenom') {
-          {{ paie.employee?.nomPrenom || '-' }}
+          @if (lectureSeule()) {
+            {{ paie.employee?.nomPrenom || '-' }}
+          } @else {
+            <a [routerLink]="['/paie', paie.id]">{{ paie.employee?.nomPrenom || '-' }}</a>
+          }
         }
         @case ('fonction') {
           {{ paie.fonction?.abreviation || '-' }}
@@ -60,21 +68,27 @@
           {{ paie.equipe?.libelle || '-' }}
         }
         @case ('periode') {
-          {{ paie.periode }}
+          {{ libellePeriode(paie.periode) }}
         }
       }
     </ng-template>
 
     <ng-template stpRowActions let-paie>
-      @if (!lectureSeule()) {
-        <button stp-button variant="text" icon="eye" iconOnly type="button" [attr.aria-label]="'Voir le bulletin de ' + paie.employee.nomPrenom" (click)="onView(paie)"></button>
-      }
-      @if (canWrite()) {
-        <button stp-button variant="text" icon="pencil" iconOnly type="button" [attr.aria-label]="'Modifier le bulletin de ' + paie.employee.nomPrenom" (click)="onEdit(paie)"></button>
-      }
-      @if (canDelete() && !lectureSeule()) {
-        <button stp-button variant="danger-text" icon="trash-2" iconOnly type="button" [loading]="deletingId() === paie.id" [attr.aria-label]="'Supprimer le bulletin de ' + paie.employee.nomPrenom" (click)="onDelete(paie)"></button>
+      @if (lectureSeule()) {
+        <button stp-button variant="text" icon="pencil" iconOnly type="button" [attr.aria-label]="'Modifier le bulletin de ' + paie.employee?.nomPrenom" (click)="onEdit(paie)"></button>
+      } @else {
+        <stp-menu-button variant="text" icon="ellipsis" [ariaLabel]="'Actions pour ' + paie.employee?.nomPrenom + ', ' + libellePeriode(paie.periode)" [items]="actions(paie)" />
       }
     </ng-template>
+
+    @if (!lectureSeule()) {
+      <ng-template stpCompactRow let-paie>
+        <a class="app-ligne-compacte" [routerLink]="['/paie', paie.id]">
+          <strong>{{ paie.employee?.nomPrenom || '-' }}</strong>
+          <strong>{{ paie.salaireTotal | number: '1.0-0' }}</strong>
+          <span>{{ libellePeriode(paie.periode) }} · {{ paie.chantier?.code || '-' }} · {{ paie.nombreJoursTravailles | number: '1.0-0' }} j</span>
+        </a>
+      </ng-template>
+    }
   </app-collection-table>
 </div>

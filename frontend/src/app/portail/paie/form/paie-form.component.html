@@ -1,7 +1,7 @@
 <!-- Dans la fenêtre de dialogue, le cadre est celui de la fenêtre : pas de second cadre autour du formulaire -->
 <div class="paie-form" [class.app-page]="!integre()" [class.app-page--wide]="!integre()">
   @if (!integre()) {
-    <a routerLink="/paie" class="app-back"><stp-icon name="arrow-left" /> Paie</a>
+    <stp-retour liste="/paie" libelle="Paie" />
     <div class="app-page__header">
       <h1>{{ isEditMode() ? 'Modifier le bulletin' : 'Nouveau bulletin de paie' }}</h1>
     </div>
@@ -15,7 +15,7 @@
     </stp-message>
   } @else {
   @if (isEditMode()) {
-    <stp-message severity="info" text="L'employé et la période ne sont pas modifiables après création — un bulletin est un document historique." class="mb-6"></stp-message>
+    <stp-message severity="info" text="L’employé et la période ne se modifient plus après création : un bulletin est un document historique." class="mb-6"></stp-message>
   }
 
   @if (brouillonRestaure()) {
@@ -90,13 +90,13 @@
     </div>
 
     <div class="field">
-      <label for="joursRecuperationOuvrable">Jours récup. ouvrable (facultatifs)</label>
+      <label for="joursRecuperationOuvrable">Récupération, jours ouvrables (facultatif)</label>
       <stp-number-input inputId="joursRecuperationOuvrable" [formField]="form.joursRecuperationOuvrable" />
       <stp-field-error [field]="form.joursRecuperationOuvrable" />
     </div>
 
     <div class="field">
-      <label for="joursRecuperationDimanche">Jours récup. dimanche (facultatifs)</label>
+      <label for="joursRecuperationDimanche">Récupération, dimanches (facultatif)</label>
       <stp-number-input inputId="joursRecuperationDimanche" [formField]="form.joursRecuperationDimanche" />
       <stp-field-error [field]="form.joursRecuperationDimanche" />
     </div>
@@ -110,13 +110,13 @@
     </div>
 
     <div class="field">
-      <label for="primeRoulageOrdinaire">Prime roulage ordinaire (facultative)</label>
+      <label for="primeRoulageOrdinaire">Prime de roulage ordinaire (facultative)</label>
       <stp-number-input inputId="primeRoulageOrdinaire" [formField]="form.primeRoulageOrdinaire" [maxFractionDigits]="0" />
       <stp-field-error [field]="form.primeRoulageOrdinaire" />
     </div>
 
     <div class="field">
-      <label for="primeRoulageDimanche">Prime roulage dimanche (facultative)</label>
+      <label for="primeRoulageDimanche">Prime de roulage du dimanche (facultative)</label>
       <stp-number-input inputId="primeRoulageDimanche" [formField]="form.primeRoulageDimanche" [maxFractionDigits]="0" />
       <stp-field-error [field]="form.primeRoulageDimanche" />
     </div>
@@ -127,7 +127,7 @@
       <stp-field-error [field]="form.salaireTotal" />
     </div>
 
-    <div class="field app-form__wide">
+    <div class="field app-form__deux">
       <label for="observation">Observation (facultative)</label>
       <input class="stp-input" autocomplete="off" id="observation" type="text" [formField]="form.observation" />
       <stp-field-error [field]="form.observation" />
@@ -135,9 +135,9 @@
 
     <div class="app-form__actions">
       @if (integre()) {
-        <button stp-button variant="text" type="button" (click)="annule.emit()">Annuler</button>
+        <button stp-button variant="secondary" type="button" (click)="annule.emit()">Annuler</button>
       } @else {
-        <a stp-button variant="text" routerLink="/paie">Annuler</a>
+        <a stp-button variant="secondary" [routerLink]="adresseAnnulation()">Annuler</a>
       }
       <button stp-button type="submit" [loading]="form().submitting()">{{ isEditMode() ? 'Enregistrer' : 'Créer' }}</button>
     </div>

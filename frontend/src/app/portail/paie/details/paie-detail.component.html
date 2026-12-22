@@ -1,64 +1,43 @@
 @if (paie(); as paie) {
   <div class="paie-detail app-page app-page--wide">
-    <a routerLink="/paie" class="app-back"><stp-icon name="arrow-left" /> Paie</a>
-    <div class="app-page__header">
-      <h1>{{ paie.employee.nomPrenom }} — {{ paie.periode }}</h1>
-      <div class="app-page__actions">
-        @if (canViewHistory()) {
-          <button stp-button variant="secondary" icon="history" type="button" (click)="historiqueOuvert.set(true)">Historique</button>
-        }
-        @if (canWrite()) {
-          <a stp-button [routerLink]="['/paie', paie.id, 'edit']">Modifier</a>
-        }
-      </div>
-    </div>
+    <stp-retour liste="/paie" libelle="Paie" />
 
-    <dl class="app-detail app-detail--3">
-      <div>
-        <dt>CIN</dt>
-        <dd>{{ paie.employee.cin }}</dd>
+    <header class="app-profile">
+      <div class="app-profile__identity">
+        <h1>{{ paie.employee.nomPrenom }}, {{ libellePeriode(paie.periode) }}</h1>
+        <p>
+          <span>{{ paie.fonction.abreviation }}</span>
+          <span>Chantier {{ paie.chantier.code }}</span>
+          <span>CIN {{ paie.employee.cin }}</span>
+        </p>
       </div>
-      <div>
-        <dt>Fonction</dt>
-        <dd>{{ paie.fonction.abreviation }}</dd>
+      <div class="app-page__actions">
+        @if (canWrite()) {
+          <a stp-button variant="secondary" icon="pencil" [routerLink]="['/paie', paie.id, 'edit']">Modifier</a>
+        }
+        @if (autresActions().length > 0) {
+          <stp-menu-button variant="secondary" icon="ellipsis" ariaLabel="Autres actions" [items]="autresActions()" />
+        }
       </div>
-      <div>
-        <dt>Chantier</dt>
-        <dd>{{ paie.chantier.code }}</dd>
-      </div>
-      <div>
-        <dt>Équipe</dt>
-        <dd>{{ paie.equipe ? paie.equipe.libelle + ' (' + paie.equipe.code + ')' : '—' }}</dd>
-      </div>
-      <div>
-        <dt>Jours travaillés</dt>
-        <dd>{{ paie.nombreJoursTravailles | number:'1.0-0' }}</dd>
-      </div>
-      <div>
-        <dt>Jours récup. ouvrable / dimanche</dt>
-        <dd>{{ paie.joursRecuperationOuvrable ?? 0 | number:'1.0-0' }} / {{ paie.joursRecuperationDimanche ?? 0 | number:'1.0-0' }}</dd>
-      </div>
-      <div>
-        <dt>Salaire mensuel</dt>
-        <dd>{{ paie.salaireMensuel | number: '1.0-0' }}</dd>
-      </div>
-      <div>
-        <dt>Prime roulage ordinaire / dimanche</dt>
-        <dd>{{ paie.primeRoulageOrdinaire ?? 0 | number: '1.0-0' }} / {{ paie.primeRoulageDimanche ?? 0 | number: '1.0-0' }}</dd>
-      </div>
-      <div>
-        <dt>Salaire total</dt>
-        <dd>{{ paie.salaireTotal | number: '1.0-0' }}</dd>
-      </div>
-      <div>
-        <dt>Observation</dt>
-        <dd>{{ paie.observation || '—' }}</dd>
-      </div>
-    </dl>
+    </header>
+
+    @if (canViewHistory()) {
+      <stp-onglets label="Rubriques du bulletin" [actif]="onglet()" (actifChange)="ouvrirOnglet($event)">
+        <ng-template stpOnglet="bulletin" libelle="Bulletin">
+          <ng-container [ngTemplateOutlet]="faits" [ngTemplateOutletContext]="{ $implicit: paie }" />
+        </ng-template>
+        <ng-template stpOnglet="historique" libelle="Historique">
+          <app-audit-historique entite="Paie" [id]="paie.id"></app-audit-historique>
+        </ng-template>
+      </stp-onglets>
+    } @else {
+      <ng-container [ngTemplateOutlet]="faits" [ngTemplateOutletContext]="{ $implicit: paie }" />
+    }
   </div>
 } @else {
   <div class="app-page app-page--wide">
-    <a routerLink="/paie" class="app-back"><stp-icon name="arrow-left" /> Paie</a>
+    <stp-retour liste="/paie" libelle="Paie" />
+    <div class="app-page__header"><h1>Bulletin de paie</h1></div>
     @if (loading()) {
       <stp-message text="Chargement du bulletin…" />
     } @else if (erreur()) {
@@ -69,12 +48,68 @@
   </div>
 }
 
-@if (paie(); as paie) {
-  @if (canViewHistory()) {
-    <stp-dialog header="Historique du bulletin" width="50rem" [(open)]="historiqueOuvert">
-      @if (historiqueOuvert()) {
-        <app-audit-historique entite="Paie" [id]="paie.id"></app-audit-historique>
-      }
-    </stp-dialog>
-  }
-}
+<ng-template #faits let-paie>
+  <div class="app-stack">
+    <section aria-labelledby="bulletin-montants">
+      <h2 id="bulletin-montants" class="app-facts__titre">Rémunération</h2>
+      <dl class="app-facts app-facts--grille">
+        <div>
+          <dt>Salaire total</dt>
+          <dd class="app-facts__cle">{{ paie.salaireTotal | number: '1.0-0' }} DH</dd>
+        </div>
+        <div>
+          <dt>Salaire mensuel</dt>
+          <dd>{{ paie.salaireMensuel | number: '1.0-0' }} DH</dd>
+        </div>
+        <div>
+          <dt>Prime de roulage ordinaire</dt>
+          <dd>{{ paie.primeRoulageOrdinaire ?? 0 | number: '1.0-0' }} DH</dd>
+        </div>
+        <div>
+          <dt>Prime de roulage du dimanche</dt>
+          <dd>{{ paie.primeRoulageDimanche ?? 0 | number: '1.0-0' }} DH</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section aria-labelledby="bulletin-jours">
+      <h2 id="bulletin-jours" class="app-facts__titre">Jours</h2>
+      <dl class="app-facts app-facts--grille app-facts--trois">
+        <div>
+          <dt>Jours travaillés</dt>
+          <dd>{{ paie.nombreJoursTravailles | number: '1.0-0' }}</dd>
+        </div>
+        <div>
+          <dt>Récupération, jours ouvrables</dt>
+          <dd>{{ paie.joursRecuperationOuvrable ?? 0 | number: '1.0-0' }}</dd>
+        </div>
+        <div>
+          <dt>Récupération, dimanches</dt>
+          <dd>{{ paie.joursRecuperationDimanche ?? 0 | number: '1.0-0' }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section aria-labelledby="bulletin-affectation">
+      <h2 id="bulletin-affectation" class="app-facts__titre">Affectation du mois</h2>
+      <dl class="app-facts app-facts--grille">
+        <div>
+          <dt>Fonction</dt>
+          <dd>{{ paie.fonction.abreviation }}</dd>
+        </div>
+        <div>
+          <dt>Chantier</dt>
+          <dd>{{ paie.chantier.code }} <small>{{ paie.chantier.designation }}</small></dd>
+        </div>
+        <div>
+          <dt>Équipe</dt>
+          <dd>{{ paie.equipe ? paie.equipe.libelle + ' (' + paie.equipe.code + ')' : 'Sans équipe' }}</dd>
+        </div>
+        <div>
+          <dt>Observation</dt>
+          <dd>{{ paie.observation || 'Aucune' }}</dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+</ng-template>

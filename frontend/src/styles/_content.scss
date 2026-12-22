@@ -260,6 +260,30 @@
   }
 }
 
+// Trois faits de même nature sur une ligne
+.app-facts--trois {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+
+  > div:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+
+  @include bp.phone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Titre d'un groupe de faits, et le fait que l'on vient lire
+.app-facts__titre {
+  margin: 0 0 var(--space-xs);
+  font-size: var(--text-md);
+}
+
+.app-facts .app-facts__cle {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
 // ---- Zone vide encadrée en pointillés ----
 .app-empty-box {
   display: flex;

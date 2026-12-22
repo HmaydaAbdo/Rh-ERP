@@ -167,7 +167,7 @@ nouveau reprend ces règles dès sa création.
 | Menu latéral | Toujours ouvert sur grand écran, fond bleu très foncé en clair et graphite en sombre (`--color-sidebar-*`), entrées groupées par domaine avec un titre écrit : Suivi, Personnel, Paie, Organisation, Administration. Un groupe dont l'utilisateur ne voit aucune entrée n'apparaît pas. Sur `/carte`, le menu cède la place à la carte : un hamburger précède le filtre et révèle le volet par survol ou focus. Sous 1024 px, le menu est un tiroir ouvert par la barre du haut. |
 | Barre du haut | Recherche globale (`Alt R`), assistant (`Ctrl K`), thème et compte. La recherche trouve les écrans, les employés (nom ou CIN) et les chantiers que l'utilisateur a le droit de consulter ; elle n'affiche jamais le CIN. |
 | Densité des tableaux | Compacte par défaut (lignes de 36 px), confortable au choix (44 px), mémorisée sur ce navigateur (`core/densite`). Au doigt, les lignes font toujours 44 px. |
-| Retour à une liste | Filtres, page, taille et tri sont dans l'URL ; le lien de retour d'une fiche (`stp-retour`) rouvre la liste telle qu'elle a été quittée. |
+| Retour à une liste | Filtres, page, taille et tri sont dans l'URL ; le lien de retour d'une fiche (`stp-retour`) rouvre la liste telle qu'elle a été quittée. Lecture et écriture communes : `shared/table/affichage-liste.ts`. |
 | Authentification | Connexion, mot de passe oublié et réinitialisation partagent la carte `stp-auth-card` (`shared/ui/auth-card`) : une carte plate centrée sur le fond de page, qui suit le thème de l'application, même si une session est active ; le monogramme et le nom du produit en tête, sans liste de fonctions. La composition reste centrée sur téléphone et tablette. |
 
 Le shell de navigation s'affiche ou se masque selon la session et la route d'authentification, mais l'application conserve un seul
@@ -186,7 +186,7 @@ de rôle).
 | `/` | Accueil : redirige vers le premier écran du menu autorisé | connecté (`homeGuard`) |
 | `/login`, `/forgot-password`, `/reset-password` | Authentification | publique |
 | `/acces-refuse` | Permission manquante | connecté |
-| `/paie`, `/paie/cartes`, `/paie/analytique`, `/paie/:id` | Les trois vues (tabulaire, cartes, analytique) sous une coque commune avec une même barre de filtres pour les trois (dans l'URL, réinitialisée quand on change de vue), et le détail d'un bulletin | `PAIE_READ` |
+| `/paie`, `/paie/cartes`, `/paie/analytique`, `/paie/:id` | Les trois vues (tabulaire, cartes, analytique) sous une coque commune avec une même barre de filtres pour les trois (dans l'URL, conservée quand on change de vue), et le détail d'un bulletin | `PAIE_READ` |
 | `/paie/new`, `/paie/:id/edit` | Création, modification | `PAIE_WRITE` |
 | `/employees`, `/employees/:id` | Employés | `EMPLOYEE_READ` |
 | `/employees/new`, `/employees/:id/edit` | | `EMPLOYEE_CREATE`, `EMPLOYEE_UPDATE` |
@@ -369,7 +369,7 @@ entre deux visites.
 
 | Écran | Colonnes | Filtres | Pagination |
 |---|---|---|---|
-| Paie | Nom & prénom, Fonction, CIN, Nombre de jours travaillés, Jours de récupération ouvrables, Jours de récupération du dimanche, Salaire mensuel, Prime de roulage ordinaire, Prime de roulage du dimanche, Salaire total, Observation, Chantier, Désignation du chantier, Équipe, Libellé de l’équipe, Période | Barre de filtres commune aux trois vues, toute visible (mois, nom, CIN, chantiers, équipes, fonctions ; dans l'URL) | Serveur |
+| Paie | Nom & prénom, Période, Salaire total, Nombre de jours travaillés, Salaire mensuel, Chantier, Équipe, Fonction, Prime de roulage ordinaire, Prime de roulage du dimanche, Jours de récupération ouvrables, Jours de récupération du dimanche, Observation, CIN, Désignation du chantier, Libellé de l’équipe | Barre de filtres commune aux trois vues (mois, nom ou CIN, chantiers, équipes ; fonction et carte sous « Plus de filtres » ; dans l'URL) | Serveur |
 | Employés | Nom & prénom, CIN, Fonction, Chantier, Date d'embauche, Statut | Nom, CIN, fonctions, chantiers, statut | Serveur |
 | Chantiers | Code, Nom, Désignation, Source, Statut | Code, désignation, statut | Serveur |
 | Fonctions | Libellé | Libellé | Serveur |
