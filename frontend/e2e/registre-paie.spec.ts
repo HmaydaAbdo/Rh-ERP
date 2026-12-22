@@ -114,19 +114,21 @@ test('sans droit sur la paie, la liste et un bulletin sont refusés', async ({ p
   }
 });
 
+// Un test par écran et par largeur : réunis, les trois écrans et leurs six analyses axe dépassaient 30 s en CI.
+const ECRANS = [['liste', '/paie?periode=2026-11', 'Paie'], ['bulletin', '/paie/2', 'FICTIF 02, novembre 2026'], ['formulaire', '/paie/new', 'Nouveau bulletin de paie']] as const;
 for (const [largeur, hauteur] of [[375, 812], [768, 1024], [1280, 800], [1440, 900]] as const) {
-  test(`liste, bulletin et formulaire tiennent dans ${largeur} px, de jour et de nuit, sans violation d’accessibilité`, async ({ page }) => {
-    await page.setViewportSize({ width: largeur, height: hauteur });
-    for (const [url, titre] of [['/paie?periode=2026-11', 'Paie'], ['/paie/2', 'FICTIF 02, novembre 2026'], ['/paie/new', 'Nouveau bulletin de paie']] as const) {
+  for (const [ecran, url, titre] of ECRANS) {
+    test(`${ecran} : tient dans ${largeur} px, de jour et de nuit, sans violation d’accessibilité`, async ({ page }) => {
+      await page.setViewportSize({ width: largeur, height: hauteur });
       await ouvrir(page, GESTION, url);
       await expect(page.getByRole('heading', { level: 1, name: titre })).toBeVisible();
-      if (titre === 'Paie') await expect(page.getByRole('link', { name: 'FICTIF 02' })).toBeVisible();
+      if (ecran === 'liste') await expect(page.getByRole('link', { name: 'FICTIF 02' })).toBeVisible();
       for (const theme of ['light', 'dark']) {
         await page.evaluate((valeur) => document.documentElement.setAttribute('data-theme', valeur), theme);
         await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
         const resultat = await new AxeBuilder({ page }).analyze();
-        expect(resultat.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`), `${url} ${theme}`).toEqual([]);
+        expect(resultat.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`), theme).toEqual([]);
       }
-    }
-  });
+    });
+  }
 }
