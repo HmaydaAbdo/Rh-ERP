@@ -53,6 +53,7 @@ test.describe('Permissions', () => {
     await mockApi(page, { username: 'lecteur', permissions: ['FUNCTION_READ', 'EQUIPE_READ'] }, { 'POST /functions/search': () => FONCTIONS });
     await page.goto('/functions');
 
+    await page.getByRole('button', { name: 'Menu', exact: true }).hover();
     const menu = page.getByRole('navigation', { name: 'Navigation principale' });
     await expect(menu.getByRole('link', { name: 'Fonctions' })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Équipes' })).toBeVisible();
@@ -68,7 +69,7 @@ test.describe('Permissions', () => {
     await expect(page.getByRole('heading', { name: 'Carte des chantiers' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Carte des chantiers' })).toBeVisible();
 
-    const hamburger = page.getByRole('button', { name: 'Ouvrir la navigation' });
+    const hamburger = page.getByRole('button', { name: 'Menu', exact: true });
     const sidebar = page.locator('.app-sidebar');
     await expect(hamburger).toBeVisible();
     await expect(sidebar).toHaveCSS('visibility', 'hidden');

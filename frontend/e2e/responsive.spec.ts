@@ -19,10 +19,17 @@ test.describe('Téléphone', () => {
   test('le menu s’ouvre et se ferme avec le bouton et Échap', async ({ page }) => {
     await page.goto('/functions');
 
-    await page.getByRole('button', { name: 'Ouvrir le menu' }).click();
-    await expect(page.getByRole('button', { name: 'Fermer le menu' })).toBeVisible();
+    const bouton = page.getByRole('button', { name: 'Menu', exact: true });
+    const lien = page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Fonctions' });
+    await expect(lien).toBeHidden();
+    await bouton.tap();
+    await expect(lien).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('button', { name: 'Ouvrir le menu' })).toBeVisible();
+    await expect(lien).toBeHidden();
+    await bouton.tap();
+    await expect(lien).toBeVisible();
+    await bouton.tap();
+    await expect(lien).toBeHidden();
   });
 
   test('les boutons d’action ont une cible tactile d’au moins 44 px', async ({ page }) => {

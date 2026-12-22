@@ -20,7 +20,7 @@ $form-compact-max: 48rem;
   }
 }
 
-/// Grand écran : rail de navigation de bureau et mode carte immersif.
+/// Grand écran : mode carte immersif.
 @mixin desktop {
   @media (min-width: $desktop-min) {
     @content;
@@ -34,7 +34,7 @@ $form-compact-max: 48rem;
   }
 }
 
-/// Navigation compacte (menu en tiroir) : téléphone et tablette, où un menu toujours ouvert prendrait trop de place aux données.
+/// Navigation compacte (menu en tiroir) : téléphone et tablette, où le menu s'ouvre au doigt sur un fond assombri.
 @mixin compact-nav {
   @media (max-width: $tablet-max) {
     @content;

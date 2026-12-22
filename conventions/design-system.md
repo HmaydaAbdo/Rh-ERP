@@ -144,11 +144,9 @@ ses données depuis le navigateur (ni PDF d'impression, ni CSV). Seuls subsisten
 paie, lancés depuis l'action « Exporter » de l'écran ou de son assistant. Le survol et le focus d'un conteneur mettent en évidence sa
 bordure, avec les jetons de couleur, d'ombre et de durée du design system. Le mouvement reste discret et respecte `prefers-reduced-motion`.
 
-Sur `/carte` en grand écran, le menu latéral s'efface au profit d'un hamburger fixe juste avant le filtre. Le
-survol ou le focus du bouton révèle le volet ; celui-ci reste visible pendant le survol ou le focus du bouton ou du volet,
-puis se replie à la sortie. Un court glissement et une révélation en cascade des liens indiquent l'entrée dans la navigation
-sans déplacer la carte ni ses contrôles. `prefers-reduced-motion` supprime ces effets. Téléphone et tablette gardent le
-tiroir piloté par la barre supérieure.
+Le menu latéral est masqué sur tous les écrans, carte comprise (décision du propriétaire du 2026-12-22, KAN-367). Le bouton
+hamburger, toujours en haut au début de la ligne, le révèle au survol par-dessus la page, sans rien déplacer ; il disparaît quand la
+souris quitte le bouton et le menu. `prefers-reduced-motion` supprime le glissement.
 
 Pour préparer ou contrôler une évolution visuelle, utiliser les skills de design et d'accessibilité
 pertinentes disponibles (par exemple Impeccable ou UI/UX Pro Max) et un outil de navigateur adapté
@@ -280,9 +278,7 @@ et ne décore jamais un écran de travail. Tout est défini une seule fois dans 
   `--duration-slower` (700 ms, remplissage d'une jauge), `--duration-slowest` (1200 ms, mouvement indéterminé),
   `--duration-skeleton` (1400 ms), `--ease-out` (la courbe de toute entrée), `--ease-in-out` (un balayage continu).
   Un composant n'écrit jamais une durée ni une courbe en dur.
-* On n'anime que `opacity` et `transform` (et les couleurs) : jamais une propriété qui force une mise en page. Seule exception
-  assumée : l'ouverture du menu latéral anime sa `width` — c'est un élément fixe superposé au contenu, aucune mise en page ne se
-  recalcule autour de lui.
+* On n'anime que `opacity` et `transform` (et les couleurs) : jamais une propriété qui force une mise en page.
 * **`prefers-reduced-motion`** : la feuille de mouvement neutralise toute animation et transition (durée quasi nulle) ; un
   mouvement propre à une bibliothèque (Chart.js) est coupé par le code (`mouvementReduit()`).
 * Les animations élaborées sont réservées aux transitions ou récits de données qui apportent une information. Elles ne
@@ -361,7 +357,7 @@ horizontalement, à l'intérieur de sa carte.
 * **Points de rupture** : jetons Sass dans `src/styles/_breakpoints.scss` (`phone` ≤ 767 px, `tablet-down` ≤ 1023 px,
   `compact-nav` pour la navigation en tiroir) ; une feuille de composant les utilise par `@use 'breakpoints' as bp;`
   puis `@include bp.phone { … }`. Jamais un `@media` à valeur écrite en dur dans un composant.
-* **Navigation** : sur grand écran, le menu latéral reste iconique et compact, avec les libellés en infobulle ; il se déploie au survol ou au focus clavier et se replie quand le pointeur sort après un clic, ou quand le focus quitte les liens. Sur téléphone et tablette tactile, il devient un **tiroir** ouvert par une barre du haut — fond sombre cliquable, `Échap` et le choix d'un écran le referment.
+* **Navigation** : le menu latéral est masqué et s'ouvre par le bouton hamburger : au survol à la souris ; par Entrée ou Espace au clavier (le focus seul ne l'ouvre pas) ; par un appui au doigt. Il se ferme quand la souris ou le focus le quitte, par `Échap` (le focus revient au bouton), par un appui dehors ou au choix d'un écran. Sous 1024 px, un fond assombri couvre la page.
 * **Cibles tactiles** : sur écran tactile (`pointer: coarse`) ou téléphone, tout contrôle fait au moins 44 px
   (`--control-height`) et le texte d'un champ au moins 16 px (`--control-font-size`) — sinon iOS zoome à la saisie.
 * **Grilles** : colonnes en `minmax(0, 1fr)` (jamais `1fr` seul : un contenu large étirerait la colonne), réduites à deux
@@ -393,7 +389,7 @@ contraste élevé et navigation clavier : **aucune violation** est la barre à t
   de données.
 * **Clavier** : un lien d'évitement « Aller au contenu » en premier ; un anneau de focus unique (`:focus-visible`) sur tout élément
   interactif, jamais supprimé sans équivalent ; une zone qui défile (graphique, tableau) est atteignable au clavier
-  (`tabindex="0"`, `role="region"`, libellé) ; le menu latéral iconique se déploie au survol ou lorsque l'un de ses contrôles reçoit le focus clavier (`:has(:focus-visible)`), jamais au seul clic, puis se replie à la sortie.
+  (`tabindex="0"`, `role="region"`, libellé) ; le menu latéral suit la règle « Navigation » ci-dessus.
 * **Formulaires** : un message d'erreur est annoncé (`role="alert"`) ; une soumission refusée met le focus sur le premier champ
   invalide (`focaliserPremiereErreur`, par `focusBoundControl` de Signal Forms) ; quitter un formulaire modifié demande confirmation
   (`unsavedChangesGuard`, boîte « Quitter sans enregistrer ? ») et un formulaire enregistré est remis à l'état intact (`reset()`) avant de

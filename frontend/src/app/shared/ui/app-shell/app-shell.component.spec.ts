@@ -60,7 +60,7 @@ describe('AppShellComponent', () => {
     ]);
   });
 
-  it('écrit le titre de chaque groupe au-dessus de ses entrées, toujours visibles', async () => {
+  it('écrit le titre de chaque groupe au-dessus de ses entrées, sans repli', async () => {
     const { racine } = await afficher();
     const groupe = racine.querySelector('.app-sidebar__nav [role="group"]') as HTMLElement;
 
@@ -87,18 +87,94 @@ describe('AppShellComponent', () => {
     expect(racine.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('Utilisateurs');
   });
 
-  it('ouvre le tiroir par le bouton de la barre du haut et le ferme avec Échap', async () => {
-    const { fixture, racine } = await afficher();
-    const bouton = racine.querySelector<HTMLButtonElement>('.app-topbar__menu') as HTMLButtonElement;
+  function menu(racine: HTMLElement) {
+    const bouton = racine.querySelector('.app-menu') as HTMLButtonElement;
+    return { bouton, volet: racine.querySelector('.app-sidebar') as HTMLElement, ouvert: () => bouton.getAttribute('aria-expanded') === 'true' };
+  }
+  const survol = (type: string, pointerType = 'mouse') => new PointerEvent(type, { pointerType });
 
+  it('masque le menu, le révèle au survol du bouton et le masque quand la souris part', async () => {
+    const { fixture, racine } = await afficher();
+    const { bouton, volet, ouvert } = menu(racine);
+    expect(ouvert()).toBe(false);
+    expect(getComputedStyle(volet).visibility).toBe('hidden');
+
+    bouton.dispatchEvent(survol('pointerenter'));
+    fixture.detectChanges();
+    expect(ouvert()).toBe(true);
+
+    // Le passage du bouton au menu ne referme pas
+    bouton.dispatchEvent(survol('pointerleave'));
+    volet.dispatchEvent(survol('pointerenter'));
+    await new Promise((r) => setTimeout(r, 200));
+    fixture.detectChanges();
+    expect(ouvert()).toBe(true);
+
+    volet.dispatchEvent(survol('pointerleave'));
+    await new Promise((r) => setTimeout(r, 200));
+    fixture.detectChanges();
+    expect(ouvert()).toBe(false);
+  });
+
+  it('garde le menu ouvert quand la souris clique sur le bouton déjà survolé', async () => {
+    const { fixture, racine } = await afficher();
+    const { bouton, ouvert } = menu(racine);
+
+    bouton.dispatchEvent(survol('pointerenter'));
+    bouton.dispatchEvent(survol('pointerdown'));
+    bouton.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
+    fixture.detectChanges();
+    expect(ouvert()).toBe(true);
+  });
+
+  it('au doigt, un appui ouvre, un second ferme, un appui dehors ferme aussi', async () => {
+    const { fixture, racine } = await afficher();
+    const { bouton, ouvert } = menu(racine);
+    const appuyer = () => {
+      bouton.dispatchEvent(survol('pointerenter', 'touch'));
+      bouton.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+      bouton.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
+      fixture.detectChanges();
+    };
+
+    appuyer();
+    expect(ouvert()).toBe(true);
+    appuyer();
+    expect(ouvert()).toBe(false);
+    appuyer();
+    racine.querySelector('main')?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    fixture.detectChanges();
+    expect(ouvert()).toBe(false);
+  });
+
+  it('au clavier, le bouton ouvre et Échap ferme en rendant le focus au bouton', async () => {
+    const { fixture, racine } = await afficher();
+    const { bouton, volet, ouvert } = menu(racine);
+
+    bouton.focus();
+    expect(ouvert()).toBe(false);
     bouton.click();
     fixture.detectChanges();
-    expect(bouton.getAttribute('aria-expanded')).toBe('true');
-    expect(racine.querySelector('.app-shell')?.classList).toContain('app-shell--menu-ouvert');
+    expect(ouvert()).toBe(true);
 
-    racine.querySelector('.app-shell')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await expect.poll(() => getComputedStyle(volet).visibility).toBe('visible');
+    volet.querySelector<HTMLAnchorElement>('a')?.focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
-    expect(bouton.getAttribute('aria-expanded')).toBe('false');
+    expect(ouvert()).toBe(false);
+    expect(document.activeElement).toBe(bouton);
+  });
+
+  it('ferme le menu et passe le focus au contenu quand un écran est choisi', async () => {
+    const { fixture, racine } = await afficher();
+    const { bouton, volet, ouvert } = menu(racine);
+    bouton.click();
+    fixture.detectChanges();
+
+    volet.querySelector<HTMLAnchorElement>('a')?.click();
+    fixture.detectChanges();
+    expect(ouvert()).toBe(false);
+    expect(document.activeElement).toBe(racine.querySelector('main#contenu'));
   });
 
   it('émet le changement de thème et la déconnexion', async () => {
@@ -132,15 +208,12 @@ describe('AppShellComponent', () => {
     expect(racine.querySelector('main#contenu #ecran')).not.toBeNull();
   });
 
-  it('propose le bouton de navigation en mode carte', async () => {
+  it('garde le même bouton de menu en mode carte', async () => {
     const { fixture, racine, hote } = await afficher();
-    expect(racine.querySelector('.app-carte-menu')).toBeNull();
-
     hote.carte.set(true);
     fixture.detectChanges();
 
-    const bouton = racine.querySelector('.app-carte-menu') as HTMLButtonElement;
-    expect(bouton.getAttribute('aria-label')).toBe('Ouvrir la navigation');
+    expect(racine.querySelectorAll('.app-menu')).toHaveLength(1);
     expect(racine.querySelector('.app-shell--carte')).not.toBeNull();
   });
 });

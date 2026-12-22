@@ -1,28 +1,51 @@
 @use 'breakpoints' as bp;
 
 .app-shell {
-  --sidebar-width: 13.25rem;
+  --sidebar-width: 15rem;
   --topbar-height: 3.25rem;
   min-height: 100vh;
 }
 
-.app-backdrop,
-.app-carte-menu,
-.app-topbar__menu {
-  display: none;
+.app-backdrop { display: none; }
+
+// ---- Bouton du menu : toujours à la même place, au-dessus du volet, pour un trajet continu du pointeur vers les entrées ----
+.app-menu {
+  position: fixed;
+  inset-block-start: calc(env(safe-area-inset-top) + (var(--topbar-height) - 2.75rem) / 2);
+  inset-inline-start: max(var(--space-sm), env(safe-area-inset-left));
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  transition: color var(--duration-fast), background-color var(--duration-fast);
+
+  &:hover { background: var(--color-surface-hover); }
+}
+
+.app-shell--menu-ouvert .app-menu {
+  background: var(--color-sidebar-hover-bg);
+  color: var(--color-sidebar-active-text);
+
+  &:focus-visible { outline-color: var(--color-sidebar-active-text); }
 }
 
 // ---- Barre du haut : recherche, outils, thème et compte ; elle reste en vue pendant le défilement ----
 .app-topbar {
   position: fixed;
   inset-block-start: 0;
-  inset-inline: var(--sidebar-width) 0;
+  inset-inline: 0;
   z-index: 90;
   display: flex;
   align-items: center;
   gap: var(--space-sm);
   height: var(--topbar-height);
-  padding-inline: var(--space-lg) var(--space-md);
+  padding-inline: calc(var(--space-sm) + 2.75rem + var(--space-sm)) var(--space-md);
   border-block-end: 1px solid var(--color-border);
   background: var(--color-surface);
 
@@ -40,7 +63,7 @@
 
 }
 
-// ---- Menu : toujours ouvert, groupé par domaine ----
+// ---- Menu : masqué, groupé par domaine ; il s'ouvre par-dessus la page, qui garde toute sa largeur ----
 .app-sidebar {
   position: fixed;
   inset-block: 0;
@@ -53,7 +76,11 @@
   display: flex;
   flex-direction: column;
   border-inline-end: 1px solid var(--color-sidebar-border);
+  transform: translateX(calc(-100% * var(--sens-ecriture, 1)));
+  visibility: hidden;
+  transition: transform var(--duration-base) var(--ease-out), visibility var(--duration-base);
 
+  // Le bouton reste au-dessus du volet : la marque lui laisse sa place
   &__brand {
     display: flex;
     flex: none;
@@ -61,7 +88,7 @@
     gap: var(--space-sm);
     height: var(--topbar-height);
     margin: 0;
-    padding-inline: var(--space-md);
+    padding-inline: calc(var(--space-sm) + 2.75rem + var(--space-sm)) var(--space-md);
     color: var(--color-sidebar-active-text);
     font-size: var(--text-base);
     font-weight: 600;
@@ -161,9 +188,14 @@
   }
 }
 
+.app-shell--menu-ouvert .app-sidebar {
+  transform: none;
+  visibility: visible;
+  box-shadow: var(--shadow-lg);
+}
+
 .app-content {
   padding: calc(var(--topbar-height) + var(--space-md)) var(--space-lg) var(--space-lg);
-  margin-inline-start: var(--sidebar-width);
   min-width: 0;
 }
 
@@ -172,7 +204,6 @@
 .app-shell--auth .app-content {
   min-height: 100vh;
   min-height: 100svh;
-  margin-inline-start: 0;
   padding: 0;
 }
 
@@ -181,22 +212,8 @@
   .app-shell { --topbar-height: 3.5rem; }
 
   .app-topbar {
-    inset-inline: 0;
     height: calc(var(--topbar-height) + env(safe-area-inset-top));
-    padding: env(safe-area-inset-top) max(var(--space-sm), env(safe-area-inset-right)) 0 max(var(--space-sm), env(safe-area-inset-left));
-
-    &__menu {
-      display: grid;
-      flex: none;
-      place-items: center;
-      width: 2.75rem;
-      height: 2.75rem;
-      border: none;
-      border-radius: var(--radius-md);
-      background: transparent;
-      color: var(--color-text);
-      cursor: pointer;
-    }
+    padding: env(safe-area-inset-top) max(var(--space-sm), env(safe-area-inset-right)) 0 calc(max(var(--space-sm), env(safe-area-inset-left)) + 2.75rem + var(--space-xs));
 
     &__recherche { flex: 1 1 auto; }
 
@@ -223,9 +240,7 @@
 
   .app-sidebar {
     width: min(18rem, 85vw);
-    transform: translateX(calc(-100% * var(--sens-ecriture, 1)));
-    visibility: hidden;
-    transition: transform var(--duration-base) var(--ease-out), visibility var(--duration-base);
+    padding-block-start: env(safe-area-inset-top);
 
     &__link {
       min-height: 2.75rem;
@@ -235,14 +250,7 @@
     &__footer { display: flex; }
   }
 
-  .app-shell--menu-ouvert .app-sidebar {
-    transform: none;
-    visibility: visible;
-    box-shadow: var(--shadow-lg);
-  }
-
   .app-content {
-    margin-inline-start: 0;
     padding: calc(var(--topbar-height) + env(safe-area-inset-top) + var(--space-md)) var(--space-md) var(--space-md);
   }
 }
@@ -270,60 +278,30 @@
   outline: none;
 }
 
-// ---- Mode carte : le menu cède toute la largeur à la carte. Le hamburger ouvre un volet superposé ; il reste fixe afin de
-// préserver un trajet continu du pointeur vers le menu. ----
+// ---- Mode carte : la carte prend tout l'écran, sans barre du haut ; le bouton du menu prend l'habit des commandes de la carte ----
 @include bp.desktop {
-  .app-shell.app-shell--carte .app-carte-menu {
-    position: fixed;
-    inset-block-start: var(--space-md);
-    inset-inline-start: var(--space-md);
-    z-index: 120;
-    display: grid;
-    place-items: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    border: 1px solid var(--map-ui-border);
-    border-radius: var(--radius-md);
-    background: var(--map-ui-surface);
-    color: var(--map-ui-icon);
-    box-shadow: var(--map-ui-shadow);
-    cursor: pointer;
-    transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out),
-      border-color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+  .app-shell.app-shell--carte {
+    .app-menu {
+      inset-block-start: var(--space-md);
+      inset-inline-start: var(--space-md);
+      border-color: var(--map-ui-border);
+      background: var(--map-ui-surface);
+      color: var(--map-ui-icon);
+      box-shadow: var(--map-ui-shadow);
 
-    &:hover { border-color: var(--map-ui-icon); color: var(--map-ui-highlight); }
-    &:active { transform: scale(0.96); }
-    &:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-  }
+      &:hover { border-color: var(--map-ui-icon); color: var(--map-ui-highlight); }
+      &:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+    }
 
-  .app-shell.app-shell--carte .app-topbar { display: none; }
+    .app-topbar { display: none; }
 
-  .app-shell.app-shell--carte .app-content {
-    min-height: 100svh;
-    margin-inline-start: 0;
-    padding: 0;
-  }
+    .app-content {
+      min-height: 100svh;
+      padding: 0;
+    }
 
-  .app-shell.app-shell--carte .app-sidebar {
-    transform: translate3d(calc((-100% - var(--space-sm)) * var(--sens-ecriture, 1)), 0, 0);
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transition: transform var(--duration-base) var(--ease-out), opacity var(--duration-fast) var(--ease-out),
-      visibility 0s linear var(--duration-base);
-
-    // Le bouton de navigation reste au-dessus du volet : la marque lui laisse sa place
     .app-sidebar__brand { height: 4.5rem; padding-inline-start: 4.25rem; }
     .app-sidebar__footer { display: flex; }
-  }
-
-  .app-shell.app-shell--carte.app-shell--carte-menu-ouvert .app-sidebar {
-    transform: none;
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-    transition-delay: 0s;
-    box-shadow: var(--shadow-lg);
   }
 }
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 import { ButtonComponent } from '../button/button.directive';
@@ -26,9 +26,9 @@ interface SectionMenu {
 }
 
 /**
- * Coque de l'application : menu toujours ouvert et groupé par domaine, barre du haut (recherche, outils, thème, compte), tiroir
- * sur téléphone et tablette, mode carte (le menu cède la largeur à la carte, un bouton ouvre le volet), lien d'évitement
- * et zone de contenu. La recherche (`shell-recherche`) et les outils (`shell-outils`) sont projetés. Le contenu de l'écran courant est projeté ; la navigation, le thème et la déconnexion sont pilotés
+ * Coque de l'application : menu masqué, groupé par domaine, que le bouton hamburger révèle au survol par-dessus la page (KAN-367) ;
+ * au clavier et au doigt, le même bouton l'ouvre et le ferme. Barre du haut (recherche, outils, thème, compte), mode carte (la carte
+ * prend tout l'écran, sans barre du haut), lien d'évitement et zone de contenu. La recherche (`shell-recherche`) et les outils (`shell-outils`) sont projetés. Le contenu de l'écran courant est projeté ; la navigation, le thème et la déconnexion sont pilotés
  * par l'application (entrées et sorties), jamais codés ici.
  *
  *   <stp-app-shell [items]="…" [groupes]="…" [utilisateur]="…" [theme]="…" (basculerTheme)="…" (deconnecter)="…">
@@ -40,7 +40,8 @@ interface SectionMenu {
   imports: [RouterLink, RouterLinkActive, ButtonComponent, IconComponent, MenuButtonComponent],
   templateUrl: './app-shell.component.html',
   styleUrl: './app-shell.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown.escape)': 'fermerAuClavier()', '(document:pointerdown)': 'fermerSiDehors($event)' }
 })
 export class AppShellComponent {
   private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -51,16 +52,16 @@ export class AppShellComponent {
   readonly theme = input<'light' | 'dark'>('light');
   /** Faux sur les écrans publics (connexion…) : seul le contenu est affiché, sans navigation. */
   readonly navigationVisible = input(true);
-  /** Vrai sur l'écran carte : le rail se replie derrière un bouton. */
+  /** Vrai sur l'écran carte : la carte prend tout l'écran, sans barre du haut. */
   readonly modeCarte = input(false);
 
   readonly basculerTheme = output<void>();
   readonly deconnecter = output<void>();
 
-  /** Menu en tiroir (téléphone, tablette) : ouvert par le bouton de la barre du haut, fermé par le fond, Échap ou un choix. */
   protected readonly menuOuvert = signal(false);
-  protected readonly menuCarteOuvert = signal(false);
-  private fermetureMenuCarte?: number;
+  /** Type du dernier pointeur posé sur le bouton : la souris ouvre déjà au survol, son clic ne doit pas refermer. */
+  protected pointeur = '';
+  private fermeture?: number;
 
   protected readonly libelleTheme = computed(() => (this.theme() === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre'));
   protected readonly actionsCompte = computed<MenuAction[]>(() => [{ label: 'Se déconnecter', icon: 'log-out', command: () => this.deconnecter.emit() }]);
@@ -76,22 +77,54 @@ export class AppShellComponent {
   });
 
   constructor() {
-    effect(() => {
-      if (!this.modeCarte()) {
-        this.menuCarteOuvert.set(false);
-        this.annulerFermetureMenuCarte();
-      }
-    });
-    inject(DestroyRef).onDestroy(() => this.annulerFermetureMenuCarte());
+    inject(DestroyRef).onDestroy(() => this.annulerFermeture());
   }
 
-  protected basculerMenu(): void {
-    this.menuOuvert.update((ouvert) => !ouvert);
+  protected ouvrirAuSurvol(evenement: PointerEvent): void {
+    if (evenement.pointerType === 'mouse') this.ouvrir();
   }
 
-  protected fermerMenu(): void {
-    this.menuOuvert.set(false);
-    this.menuCarteOuvert.set(false);
+  /** La souris quitte le bouton ou le menu : court délai, le temps de passer de l'un à l'autre. Un menu parcouru au clavier reste ouvert. */
+  protected fermerAuDepart(evenement: PointerEvent): void {
+    if (evenement.pointerType !== 'mouse') return;
+    this.annulerFermeture();
+    this.fermeture = this.hote.nativeElement.ownerDocument.defaultView?.setTimeout(() => {
+      const zones = this.zones();
+      if (!zones.some((zone) => zone.matches(':hover, :focus-visible') || zone.querySelector(':focus-visible'))) this.menuOuvert.set(false);
+    }, 140);
+  }
+
+  /** Clavier (`detail` à 0) et doigt : le bouton ouvre puis ferme. */
+  protected cliquerMenu(evenement: MouseEvent): void {
+    if (this.menuOuvert() && (evenement.detail === 0 || this.pointeur !== 'mouse')) this.fermer();
+    else this.ouvrir();
+  }
+
+  protected fermerAuDepartDuFocus(evenement: FocusEvent): void {
+    const cible = evenement.relatedTarget as Node | null;
+    if (cible && !this.zones().some((zone) => zone.contains(cible))) this.fermer();
+  }
+
+  protected fermerSiDehors(evenement: Event): void {
+    if (this.menuOuvert() && !this.zones().some((zone) => zone.contains(evenement.target as Node))) this.fermer();
+  }
+
+  /** Échap : le focus resté dans le menu revient au bouton, il ne se perd pas dans un volet masqué. */
+  protected fermerAuClavier(): void {
+    if (!this.menuOuvert()) return;
+    const [bouton, menu] = this.zones();
+    if (menu?.contains(menu.ownerDocument.activeElement)) bouton?.focus();
+    this.fermer();
+  }
+
+  /** Un écran est choisi : le menu se referme et le focus passe au contenu. */
+  protected choisir(): void {
+    this.fermer();
+    this.hote.nativeElement.querySelector<HTMLElement>('main#contenu')?.focus({ preventScroll: true });
+  }
+
+  protected annulerFermeture(): void {
+    this.hote.nativeElement.ownerDocument.defaultView?.clearTimeout(this.fermeture);
   }
 
   /** Lien d'évitement : le focus passe au contenu (un `href="#…"` suivrait la balise `<base>` et rechargerait l'accueil). */
@@ -101,45 +134,18 @@ export class AppShellComponent {
     lien?.closest('.app-shell')?.querySelector<HTMLElement>('main#contenu')?.focus();
   }
 
-  protected ouvrirMenuCarteAuSurvol(evenement: PointerEvent): void {
-    if (evenement.pointerType === 'mouse') this.ouvrirMenuCarte();
+  private ouvrir(): void {
+    this.annulerFermeture();
+    this.menuOuvert.set(true);
   }
 
-  protected cliquerMenuCarte(): void {
-    const fenetre = this.hote.nativeElement.ownerDocument.defaultView;
-    if (fenetre?.matchMedia('(hover: hover)').matches) this.ouvrirMenuCarte();
-    else this.menuCarteOuvert.update((ouvert) => !ouvert);
+  private fermer(): void {
+    this.annulerFermeture();
+    this.menuOuvert.set(false);
   }
 
-  protected reporterFermetureMenuCarteAuPointeur(evenement: PointerEvent): void {
-    if (evenement.pointerType === 'mouse') this.reporterFermetureMenuCarte();
-  }
-
-  protected ouvrirMenuCarte(): void {
-    if (!this.modeCarte()) return;
-    this.annulerFermetureMenuCarte();
-    this.menuCarteOuvert.set(true);
-  }
-
-  protected reporterFermetureMenuCarte(): void {
-    if (!this.modeCarte()) return;
-    const fenetre = this.hote.nativeElement.ownerDocument.defaultView;
-    if (!fenetre) return;
-    this.annulerFermetureMenuCarte();
-    this.fermetureMenuCarte = fenetre.setTimeout(() => {
-      const racine = this.hote.nativeElement;
-      const bouton = racine.querySelector('.app-carte-menu');
-      const rail = racine.querySelector('.app-sidebar');
-      const pointeurDansZone = bouton?.matches(':hover') || rail?.matches(':hover');
-      const focusDansZone = bouton?.matches(':focus-visible') || rail?.matches(':focus-within');
-      if (!pointeurDansZone && !focusDansZone) this.menuCarteOuvert.set(false);
-      this.fermetureMenuCarte = undefined;
-    }, 140);
-  }
-
-  private annulerFermetureMenuCarte(): void {
-    if (this.fermetureMenuCarte === undefined) return;
-    this.hote.nativeElement.ownerDocument.defaultView?.clearTimeout(this.fermetureMenuCarte);
-    this.fermetureMenuCarte = undefined;
+  /** Bouton et menu : le pointeur ou le focus passe de l'un à l'autre sans refermer. */
+  private zones(): HTMLElement[] {
+    return Array.from(this.hote.nativeElement.querySelectorAll<HTMLElement>('.app-menu, .app-sidebar'));
   }
 }

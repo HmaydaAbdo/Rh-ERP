@@ -40,18 +40,15 @@ test('parcourt les domaines et vérifie les indicateurs Équipe avec et sans acc
   await page.getByRole('button', { name: 'Se connecter' }).click();
   const sessionAdmin = await (await connexionAdmin).json() as { accessToken: string };
   const adminToken = sessionAdmin.accessToken;
-  // Menu latéral : les destinations d'administration sont dans un groupe repliable ; un lien ouvre l'écran.
+  // Menu latéral : masqué, il s'ouvre au survol du bouton ; un lien ouvre l'écran.
   const navigation = page.getByRole('navigation', { name: 'Navigation principale' });
-  await expect(navigation).toBeVisible();
   for (const [url, titre] of [
     ['/employees', 'Employés'], ['/chantiers', 'Chantiers'], ['/functions', 'Fonctions'],
     ['/equipes', 'Équipes'], ['/paie', 'Paie'], ['/admin/users', 'Utilisateurs'],
     ['/admin/roles', 'Rôles'], ['/admin/parametres', 'Paramètres'], ['/audit', 'Journal d’audit']
   ] as const) {
     const lien = navigation.locator(`a[href^="${url}"]`).first();
-    if (!(await lien.isVisible())) {
-      await navigation.locator('summary', { hasText: 'Administration système' }).click();
-    }
+    await page.getByRole('button', { name: 'Menu', exact: true }).hover();
     await lien.click();
     await expect(page.getByRole('heading', { name: titre })).toBeVisible();
   }
