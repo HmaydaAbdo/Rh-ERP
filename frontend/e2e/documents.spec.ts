@@ -65,6 +65,8 @@ test.describe('Documents administratifs', () => {
     });
     await page.goto('/documents');
     await page.getByRole('link', { name: 'Certificat de travail' }).click();
+    // L'attestation a le même champ « Employé » : on attend la page du certificat avant de choisir.
+    await expect(page.getByRole('heading', { name: 'Certificat de travail' })).toBeVisible();
 
     await choisir(page, 'Employé', 'ALAMI YOUSSEF — AB123456');
     await expect(page.getByText('la date de fin de déclaration CNSS n’est pas renseignée')).toBeVisible();

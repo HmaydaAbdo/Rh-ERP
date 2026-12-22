@@ -2,7 +2,7 @@
  * Monte la vidéo d'un chapitre (KAN-359) à partir de son scénario et des vues prises par `frontend/e2e/scenarios.spec.ts`.
  *
  *   DOC_ECRIRE=1 npx playwright test scenarios     (dans frontend : prend les vues)
- *   node site/scenarios/video.mjs embauche         (voix, montage, MP4, affiche, sous-titres)
+ *   node site/scenarios/video.mjs embauche --rendre (voix, montage, MP4, affiche, sous-titres ; sans l'option, ni MP4 ni affiche)
  *
  * Demande HyperFrames 0.10.61 (`HYPERFRAMES_CLI` : chemin de son `dist/cli.js`), ffmpeg et ffprobe dans le PATH, et la voix
  * locale Kokoro (`HYPERFRAMES_PYTHON` : un Python avec kokoro-onnx et soundfile). Aucun service en ligne.
@@ -93,9 +93,9 @@ for (const plan of plans.filter((p) => p.vues.length)) {
   if (gestes.length) {
     const recul = gestes.length === 1 ? images.at(-1).quand - 0.35 : plan.debut + plan.duree - 0.65;
     anime(`tl.to('#camera', { scale: 1, x: 0, y: 0, duration: 0.6, ease: 'power2.inOut' }, ${r(recul)});`);
-    // Un seul geste, puis la voix commente le résultat : la caméra s'approche du haut de l'écran obtenu.
+    // Un seul geste, puis la voix commente le résultat : la caméra s'approche du haut de l'écran obtenu, à gauche, où est le titre.
     if (gestes.length === 1) {
-      anime(`tl.to('#camera', ${JSON.stringify({ ...camera(1.4, { x: 678, y: 0 }), duration: 1, ease: 'power2.inOut' })}, ${r(plan.debut + plan.duree * 0.42)});`);
+      anime(`tl.to('#camera', ${JSON.stringify({ ...camera(1.4, { x: 0, y: 0 }), duration: 1, ease: 'power2.inOut' })}, ${r(plan.debut + plan.duree * 0.42)});`);
     }
   } else {
     // Rien à faire à cette étape : le regard va vers le prochain geste, quand la voix le nomme.
