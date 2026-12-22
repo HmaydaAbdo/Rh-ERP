@@ -8,6 +8,8 @@ export const EMBAUCHE: Scenario = {
   recit:
     'Youssef commence sur le chantier C168. La chargée RH a son identité et son poste, mais pas encore son salaire. ' +
     'Les données de cet exemple sont fictives.',
+  ouverture: { titre: 'Embaucher un employé', voix: 'Voici comment embaucher un employé dans Staport Intelligence.' },
+  fin: { titre: 'Une personne, une seule fiche.', voix: 'Une personne, une seule fiche. Tout le reste part de là.' },
   etapes: [
     {
       id: '1-liste',
@@ -42,8 +44,7 @@ export const EMBAUCHE: Scenario = {
         { type: 'choisir', champ: 'Fonction', option: 'MACON' },
         { type: 'choisir', champ: 'Chantier', option: 'C168' }
       ],
-      attendu: ['Emploi'],
-      cadre: 'Emploi'
+      attendu: ['Emploi']
     },
     {
       id: '4-fiche',
