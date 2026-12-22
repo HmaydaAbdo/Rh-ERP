@@ -309,6 +309,8 @@ offerts au modèle avant d'accuser le modèle.
 
 Un avis moderate sur `semver` (transitif de `@copilotkit/angular`) a fait échouer l'étape « Audit dependencies and licences » de la CI. `npm audit fix` et `npm update --package-lock-only` supprimaient en plus 317 lignes du lockfile (binaires optionnels de `vite`). Une édition à la main de l'entrée `node_modules/semver` a cassé `npm ci` en CI (« Missing: semver@7.8.5 », des paquets Angular l'exigent exact). Correctif retenu : un `overrides` ciblé sur `@copilotkit/web-inspector` dans `package.json`, lockfile régénéré par `npm install --package-lock-only`, puis vérifié par `npm ci` et `npm audit --omit=dev` avant le push.
 
+Même piège le 2026-12-22 avec `parse5` (GHSA-wp8c-jm64-5g84) : `npm update parse5 --package-lock-only` retirait 17 entrées de `vite`. La plage `^8.0.0` acceptait déjà la version corrigée, donc sans `overrides` : seules les entrées `parse5` et `entities` du lockfile régénéré ont été reprises, puis vérifiées par `npm ci` et `npm audit --omit=dev`.
+
 ## 2026-12-17 : une migration publiée puis supprimée arrête la production
 
 `0027_salaire_nul_a_completer` a été retirée du code avec la mention « jamais appliquée en production », non vérifiée : elle
@@ -342,3 +344,10 @@ formulaire, la réembauche et l'import CNSS. L'audit dans l'application ne l'a m
 **Règle** : une règle entre deux champs se pose à chaque écriture (création, modification, action métier, chaque import),
 se teste par un refus, et sa première mise en place vient avec la reprise auditée des données existantes, rejouée sur une
 copie de la production (KAN-351, révision `0029`).
+
+## 2026-12-22 : une CI rouge dont aucun job n'a démarré ne vient pas du code
+
+Deux runs de `main` (KAN-349, KAN-360) étaient rouges en 7 secondes, tous les jobs en échec et sans aucune étape : GitHub
+refusait de les démarrer (paiement ou limite de dépenses du compte). **Règle** : quand un job n'a aucune étape, lire
+l'annotation du contrôle (`gh api repos/{depot}/check-runs/{job}/annotations`) avant de chercher dans le code, puis rejouer
+les contrôles en local, car un avis de sécurité publié entre-temps peut encore bloquer la CI une fois le compte rétabli.

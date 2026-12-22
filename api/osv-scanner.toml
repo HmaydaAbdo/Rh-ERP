@@ -27,3 +27,12 @@ reason = "orjson.loads : memoryview libérée ; pas de correctif publié, except
 id = "PYSEC-2026-4406"
 ignoreUntil = 2027-12-18
 reason = "orjson.dumps : débordement de tas (tableaux imbriqués) ; pas de correctif publié, exception du 2026-12-11 prolongée d'un an le 2026-12-18."
+
+# pillow 13.0.0 (dernière version publiée). Faille moyenne publiée le 2026-12-22 (CVE-2026-137940), sans version corrigée :
+# division entière d'ImageMath sur une image TIFF piégée, qui arrête le processus. Ni notre code (seul ImageFont est importé)
+# ni nos dépendances Python n'appellent ImageMath. Exception de 30 jours décidée par le propriétaire le 2026-12-22 (KAN-360) :
+# à retirer dès que Pillow publie un correctif (mise à jour de api/uv.lock et ia/uv.lock).
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"
+ignoreUntil = 2027-01-21
+reason = "ImageMath : division INT32_MIN par -1 ; pas de correctif publié, module jamais appelé, exception de 30 jours du 2026-12-22."
