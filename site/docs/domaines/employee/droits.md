@@ -133,9 +133,14 @@ Règles :
 | `GET /employees/import/modele` | `EMPLOYEE_IMPORT` (6 colonnes sans `EMPLOYEE_REMUNERATION_WRITE`, 7 avec) |
 | `POST /employees/import/cnss/analyse`, `POST /employees/import/cnss` | `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` |
 | `POST /employees/import/domiciliation` et `/analyse` | `EMPLOYEE_BANQUE_IMPORT` et `EMPLOYEE_BANQUE_WRITE` (détail dans [Banque](../banque/droits.md)) |
-| `POST /employees/{id}/domiciliation-salaire` | `DOCUMENT_ADMIN_EDITER` ; la civilité choisie ne reste sur la fiche qu'avec `EMPLOYEE_UPDATE` et `EMPLOYEE_IDENTITE_WRITE` |
+| `POST /employees/{id}/domiciliation-salaire` | `DOCUMENT_ADMIN_EDITER`, `EMPLOYEE_READ` et `EMPLOYEE_BANQUE_READ` ; la civilité choisie ne reste sur la fiche qu'avec `EMPLOYEE_UPDATE` et `EMPLOYEE_IDENTITE_WRITE`, le destinataire sur la banque qu'avec `BANQUE_WRITE` (KAN-358) |
 | `GET /employees/import/statuts/modele`, `POST /employees/import/statuts/analyse`, `POST /employees/import/statuts` | `EMPLOYEE_SORTIE` |
-| `POST /employees/{id}/attestation-travail` | `DOCUMENT_ADMIN_EDITER` ; même règle pour la civilité (KAN-356) |
+| `POST /employees/{id}/attestation-travail` | `DOCUMENT_ADMIN_EDITER`, `EMPLOYEE_READ` et `EMPLOYEE_CNSS_READ` ; même règle pour la civilité (KAN-356) |
+
+**Un document ne révèle rien que l'utilisateur ne puisse lire sur la fiche** (décision du 2026-12-22, KAN-358) :
+l'attestation imprime la CNSS et demande sa lecture, la lettre imprime la banque et le RIB et demande la leur. Un rôle qui
+délivre ces documents sans la lecture correspondante **perd l'accès au document** tant qu'on ne lui ajoute pas ce droit
+dans `/admin/roles`. Avec les rôles livrés, `PAIE_MANAGER` garde l'attestation et perd la lettre.
 
 Les assistants Paie et Heures supplémentaires, et la paie quand elle crée ou efface un départ, suivent ces mêmes droits
 ([domaine Paie](../paie/index.md), KAN-335).
@@ -161,7 +166,7 @@ Les assistants Paie et Heures supplémentaires, et la paie quand elle crée ou e
 | Type « Statuts de sortie » de l'assistant « Importer » | `EMPLOYEE_SORTIE` |
 | Bouton « Sortie » (liste, fiche d'un employé en poste) et « Rétablir en poste » (fiche d'un employé sorti) | `EMPLOYEE_SORTIE` |
 | Bouton « Supprimer » (liste) | `EMPLOYEE_DELETE` |
-| Lien sidebar « Documents » et route `/documents` (attestation de travail) | `DOCUMENT_ADMIN_EDITER` + `EMPLOYEE_READ` |
+| Lien sidebar « Documents » et route `/documents` (attestation de travail, domiciliation) | `DOCUMENT_ADMIN_EDITER` + `EMPLOYEE_READ` ; sans `EMPLOYEE_CNSS_READ` (attestation) ou `EMPLOYEE_BANQUE_READ` (lettre), la page dit quel droit demander et n'affiche pas le formulaire |
 
 ## Rôles (révision `0016_droits_employes`)
 
@@ -172,7 +177,7 @@ La révision crée les 17 nouvelles permissions, convertit les rôles et les ref
 |---|---|
 | `SYSTEM_ADMIN` | tout |
 | `PAIE_MANAGER` | tout sauf `EMPLOYEE_DELETE` |
-| `CHARGE_RH` | toute la gestion des fiches (actions et groupes, imports compris) sans `EMPLOYEE_DELETE` ni la Rémunération |
+| `CHARGE_RH` | toute la gestion des fiches (actions et groupes, imports compris) sans `EMPLOYEE_DELETE` ni la Rémunération ; ni la Paie ni les Heures sup. depuis `0030_charge_rh_sans_paie` (KAN-358) : il ne connaît les salaires par aucun écran |
 | les trois rôles | Entrants et STC / Sortie (lecture et export), la Carte (`CARTE_READ`) et les documents administratifs (`DOCUMENT_ADMIN_EDITER`) |
 | autres rôles | équivalents de leurs anciens droits : lectures Personnel et CNSS avec `EMPLOYEE_READ`, lecture Rémunération avec `EMPLOYEE_READ` et `PAIE_READ`, gestion avec `EMPLOYEE_WRITE`, écriture Rémunération avec `EMPLOYEE_WRITE` et `PAIE_WRITE`, import CNSS avec `EMPLOYEE_IMPORT`, lecture d'Entrants et STC / Sortie avec `EMPLOYEE_READ`, leur export avec `EMPLOYEE_EXPORT` |
 

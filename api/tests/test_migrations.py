@@ -22,7 +22,7 @@ RACINE = Path(__file__).resolve().parent.parent
 SCRIPTS_V44 = list((RACINE / "src" / "staport" / "migrations" / "base_v44").glob("V*.sql"))
 
 COMPTE_APP = "staport_app"
-TETE = "0029_declaration_cnss_par_cycle"
+TETE = "0030_charge_rh_sans_paie"
 MOT_DE_PASSE_APP = "mdp-app-essai"
 
 
@@ -441,6 +441,63 @@ def test_la_revision_0010_cree_le_role_charge_rh_et_le_compte_de_rania_atik(cree
             ).scalars()
         )
         assert actions == {"ROLE_CREATION", "UTILISATEUR_CREATION"}
+    moteur.dispose()
+
+
+def test_la_revision_0030_retire_la_paie_et_les_heures_sup_au_seul_charge_rh(creer_base: Callable[[str], str]) -> None:
+    url = creer_base("charge_rh_sans_paie")
+    command.upgrade(_config(url), "0029_declaration_cnss_par_cycle")
+
+    def droits() -> dict[str, set[str]]:
+        moteur = create_engine(url)
+        with moteur.connect() as c:
+            lignes = c.execute(
+                text(
+                    "SELECT r.nom, p.code FROM role r JOIN role_permission rp ON rp.role_id = r.id "
+                    "JOIN permission p ON p.id = rp.permission_id"
+                )
+            ).all()
+        moteur.dispose()
+        par_role: dict[str, set[str]] = {}
+        for nom, code in lignes:
+            par_role.setdefault(nom, set()).add(code)
+        return par_role
+
+    avant = droits()
+    retirees = {"HEURES_SUP_READ", "PAIE_EXPORT", "PAIE_READ"}
+    assert retirees <= avant["CHARGE_RH"]
+
+    command.upgrade(_config(url), "0030_charge_rh_sans_paie")
+
+    assert droits() == {**avant, "CHARGE_RH": avant["CHARGE_RH"] - retirees}
+    moteur = create_engine(url)
+    with moteur.connect() as c:
+        journal = c.execute(
+            text(
+                "SELECT action, nombre_elements, perimetre -> 'permissionsRetirees', revision_id FROM audit_journal "
+                "WHERE perimetre ->> 'migration' = '0030_charge_rh_sans_paie'"
+            )
+        ).one()
+        assert tuple(journal)[:3] == ("ROLE_MODIFICATION", 3, sorted(retirees))
+        assert (
+            c.execute(
+                text("SELECT count(*) FROM role_permission_aud WHERE rev = :rev AND revtype = 2"), {"rev": journal[3]}
+            ).scalar_one()
+            == 3
+        )
+    moteur.dispose()
+
+    # Rejouée sur un rôle déjà privé de la paie, la révision n'écrit rien de plus.
+    command.downgrade(_config(url), "0029_declaration_cnss_par_cycle")
+    command.upgrade(_config(url), "head")
+    moteur = create_engine(url)
+    with moteur.connect() as c:
+        assert (
+            c.execute(
+                text("SELECT count(*) FROM audit_journal WHERE perimetre ->> 'migration' = '0030_charge_rh_sans_paie'")
+            ).scalar_one()
+            == 1
+        )
     moteur.dispose()
 
 

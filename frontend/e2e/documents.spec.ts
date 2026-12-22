@@ -2,7 +2,7 @@ import { expect, Page, test } from '@playwright/test';
 
 import { mockApi, page as pageDe } from './support/api-mock';
 
-const DROITS = ['DOCUMENT_ADMIN_EDITER', 'EMPLOYEE_READ'];
+const DROITS = ['DOCUMENT_ADMIN_EDITER', 'EMPLOYEE_READ', 'EMPLOYEE_CNSS_READ'];
 const EMPLOYE = {
   id: 9, version: 0, nomPrenom: 'ALAMI YOUSSEF', cin: 'AB123456', dateNaissance: '1990-03-07', dateEmbauche: '2024-06-01',
   fonction: { id: 1, abreviation: 'CHAUFFEUR CAMION' }, chantier: { id: 2, code: 'C196' }, equipe: null, salaire: null,

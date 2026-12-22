@@ -366,8 +366,6 @@ EXIGENCES: dict[tuple[str, str], set[str]] = {
     ("POST", "/employees/mouvements-mois/pdf"): {"EMPLOYEE_EXPORT"},
     ("GET", "/employees/import/modele"): {"EMPLOYEE_IMPORT"},
     ("GET", "/employees/import/cnss/modele"): {"EMPLOYEE_CNSS_IMPORT"},
-    ("POST", "/employees/{identifiant}/attestation-travail"): {"DOCUMENT_ADMIN_EDITER"},
-    ("POST", "/employees/{identifiant}/domiciliation-salaire"): {"DOCUMENT_ADMIN_EDITER"},
     ("GET", "/employees/import/domiciliation/modele"): {"EMPLOYEE_BANQUE_IMPORT"},
     ("GET", "/paie/{identifiant}"): {"PAIE_READ"},
     ("POST", "/paie/search"): {"PAIE_READ"},
@@ -394,6 +392,16 @@ EXIGENCES: dict[tuple[str, str], set[str]] = {
 REQUIS_CUMULATIFS: dict[tuple[str, str], set[str]] = {
     ("POST", "/employees/cnss-a-declarer/export"): {"EMPLOYEE_EXPORT", "EMPLOYEE_CNSS_READ"},
     ("POST", "/employees/export"): {"EMPLOYEE_EXPORT", "EMPLOYEE_READ"},
+    ("POST", "/employees/{identifiant}/attestation-travail"): {
+        "DOCUMENT_ADMIN_EDITER",
+        "EMPLOYEE_READ",
+        "EMPLOYEE_CNSS_READ",
+    },
+    ("POST", "/employees/{identifiant}/domiciliation-salaire"): {
+        "DOCUMENT_ADMIN_EDITER",
+        "EMPLOYEE_READ",
+        "EMPLOYEE_BANQUE_READ",
+    },
     ("POST", "/employees"): {
         "EMPLOYEE_CREATE",
         "EMPLOYEE_READ",

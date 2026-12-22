@@ -4,6 +4,7 @@ import { form, FormField, FormRoot, required } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
+import { AuthService } from '../../../core/auth/services/auth.service';
 import { focaliserPremiereErreur } from '../../../shared/forms/focus-first-error';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
 import { NotificationService } from '../../../shared/ui/feedback/feedback.service';
@@ -25,17 +26,16 @@ interface DemandeDomiciliation {
   genreDirecteur: GenreDirecteur | null;
 }
 
-/** Le destinataire de la lettre, tel qu'il s'imprime ; le choix reste sur la banque pour la lettre suivante. */
+/** Le destinataire de la lettre, tel qu'il s'imprime ; le choix reste sur la banque pour qui peut la modifier. */
 export const DESTINATAIRE_OPTIONS: { label: string; value: GenreDirecteur }[] = [
   { label: 'Monsieur le Directeur', value: 'MONSIEUR' },
   { label: 'Madame la Directrice', value: 'MADAME' }
 ];
 
-/** Ce qui empêche d'imprimer la lettre, dans les mots du serveur : un employé en poste, avec sa banque et son RIB (si on peut les lire). */
-export function raisonsDomiciliationImpossible(employe: Employee, voitBanque = true): string[] {
+/** Ce qui empêche d'imprimer la lettre, dans les mots du serveur : un employé en poste, avec sa banque et son RIB. */
+export function raisonsDomiciliationImpossible(employe: Employee): string[] {
   const raisons: string[] = [];
   if (employe.statut !== 'ACTIF') raisons.push('l’employé n’est plus en poste');
-  if (!voitBanque) return raisons;
   if (!employe.banque) raisons.push('la banque n’est pas renseignée');
   if (!employe.rib) raisons.push('le RIB n’est pas renseigné');
   return raisons;
@@ -44,7 +44,8 @@ export function raisonsDomiciliationImpossible(employe: Employee, voitBanque = t
 /**
  * Lettre de domiciliation irrévocable du salaire : l'employé se cherche par nom ou CIN, la fiche montre ce qui sera
  * imprimé ; un employé sorti, ou sans banque ou RIB, est signalé et le bouton reste grisé. Le destinataire (directeur ou
- * directrice de la banque) se choisit sur place, pré-rempli par la banque. Word, à retoucher puis imprimer.
+ * directrice de la banque) se choisit sur place, pré-rempli par la banque. Word, à retoucher puis imprimer. Sans la lecture
+ * de la banque et du RIB, qu'elle imprime, elle n'est pas délivrée (KAN-358).
  */
 @Component({
   selector: 'app-domiciliation-salaire',
@@ -53,9 +54,12 @@ export function raisonsDomiciliationImpossible(employe: Employee, voitBanque = t
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class DomiciliationSalaireComponent {
+  private readonly authService = inject(AuthService);
   private readonly employeeService = inject(EmployeeService);
   protected readonly voitBanque = inject(EmployeeDroits).voitBanque;
-  protected readonly employes = employesPourDocument(this.employeeService, (employe) => raisonsDomiciliationImpossible(employe, this.voitBanque()));
+  /** Sans « modifier les banques », le destinataire choisi ne sert qu'à cette lettre (décision du 2026-12-22, KAN-358). */
+  protected readonly retientDestinataire = computed(() => this.authService.hasPermission('BANQUE_WRITE'));
+  protected readonly employes = employesPourDocument(this.employeeService, raisonsDomiciliationImpossible);
   private readonly notifications = inject(NotificationService);
 
   protected readonly civiliteOptions = CIVILITE_OPTIONS;
@@ -82,7 +86,7 @@ export class DomiciliationSalaireComponent {
   });
   protected readonly raisons = computed(() => {
     const employe = this.fiche.value();
-    return employe ? raisonsDomiciliationImpossible(employe, this.voitBanque()) : [];
+    return employe ? raisonsDomiciliationImpossible(employe) : [];
   });
 
   constructor() {

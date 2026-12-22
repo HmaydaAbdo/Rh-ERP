@@ -322,6 +322,26 @@ def test_le_destinataire_se_choisit_a_l_impression_et_reste_sur_la_banque(jeu: _
     assert "MADAME LA DIRECTRICE" in _texte(suivante.content).upper()
 
 
+def test_le_destinataire_ne_reste_sur_la_banque_que_pour_qui_peut_modifier_les_banques(
+    jeu: _Jeu, connecter: Callable[..., dict[str, Any]], creer_utilisateur: Any
+) -> None:
+    banque = jeu.banque(None)
+    employe = jeu.employe("A", banqueId=banque["id"], rib=_rib_unique())
+    nom = f"dest-{uuid.uuid4().hex[:8]}"
+    _, mot_de_passe = creer_utilisateur(username=nom, roles=("CHARGE_RH",), refusees=("BANQUE_WRITE",))
+
+    lettre = jeu.client.post(
+        f"/employees/{employe['id']}/domiciliation-salaire",
+        headers=_entetes(connecter(nom, mot_de_passe)),
+        json={"civilite": "MONSIEUR", "genreDirecteur": "MADAME"},
+    )
+
+    assert lettre.status_code == 200, lettre.text  # la lettre sort avec le destinataire choisi
+    assert "MADAME LA DIRECTRICE" in _texte(lettre.content).upper()
+    apres = jeu.client.get(f"/banks/{banque['id']}", headers=jeu.entetes).json()
+    assert (apres["genreDirecteur"], apres["version"]) == (None, banque["version"])
+
+
 def test_l_effectif_se_regroupe_par_banque_avec_les_sans_banque(
     jeu: _Jeu, plateforme: Plateforme, connecter: Callable[..., dict[str, Any]], creer_utilisateur: Any
 ) -> None:

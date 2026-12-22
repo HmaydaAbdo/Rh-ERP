@@ -44,13 +44,14 @@ sidebar_position: 1
   inconnue, un RIB faux ou en doublon **ignorent la ligne avec sa raison** sans bloquer le reste ; un employé déjà
   domicilié à l'identique est « inchangé » ; une domiciliation **différente est signalée** (RIB masqué) et ne change que si
   `mettreAJour` est demandé. L'import peut être rejoué à tout moment. Audit `EMPLOYE_IMPORT_DOMICILIATION`.
-- **Lettre Word.** `POST /employees/{id}/domiciliation-salaire` (permission `DOCUMENT_ADMIN_EDITER`, corps
+- **Lettre Word.** `POST /employees/{id}/domiciliation-salaire` (`DOCUMENT_ADMIN_EDITER` et `EMPLOYEE_BANQUE_READ`, corps
   `{civilite, genreDirecteur}`), sur le papier à en-tête de l'attestation de travail : « À Monsieur le Directeur d'… » ou
   « À Madame la Directrice … », objet « Domiciliation irrévocable du salaire », trois paragraphes (instruction irrévocable
   de virement, accord préalable de la banque pour tout changement, solde de tout compte en cas de départ). Le
-  **destinataire se choisit à l'impression** (champ « Destinataire », pré-rempli par la banque) : un choix nouveau reste
-  sur la banque (audit `BANQUE_MODIFICATION`, origine `DOMICILIATION_SALAIRE`), comme la civilité reste sur la fiche
-  (décision du 2026-12-18 : en production, 9 banques sur 10 n'avaient pas de genre et la lettre était refusée pour 272
+  **destinataire se choisit à l'impression** (champ « Destinataire », pré-rempli par la banque) : un choix nouveau ne
+  reste sur la banque (audit `BANQUE_MODIFICATION`, origine `DOMICILIATION_SALAIRE`) que pour qui a `BANQUE_WRITE` ; pour
+  les autres, il ne sert qu'à cette lettre (décision du 2026-12-22, KAN-358), comme la civilité sur la fiche. Le choix sur
+  place date du 2026-12-18 ( en production, 9 banques sur 10 n'avaient pas de genre et la lettre était refusée pour 272
   domiciliés). Refusée (`400`) si l'employé n'est pas en poste, sans banque ou RIB, ou sans destinataire ni sur la
   banque ni dans la demande ; l'écran affiche la raison donnée par le serveur, une seule fois.
 
@@ -88,7 +89,7 @@ banque et `ribMasque` aux seuls détenteurs de `EMPLOYEE_BANQUE_READ`. Aucun out
 | `/banks/cartes` | Vue Cartes : fiches des banques, puis descente banque, chantier, équipe | `BANQUE_READ` |
 | `/banks/analytique` | Vue Analytique : effectif **domicilié** par banque et répartitions (fiches courantes seulement, sans les fiches sans banque, aucun salaire) | `BANQUE_READ` |
 | `/banks/new`, `/banks/:id/edit`, `/banks/:id` | Création, modification, fiche | `BANQUE_WRITE`, `BANQUE_READ` |
-| `/documents/domiciliation` | Lettre de domiciliation (grisée avec avertissement si l'employé est sorti, sans banque ou sans RIB) | `DOCUMENT_ADMIN_EDITER` |
+| `/documents/domiciliation` | Lettre de domiciliation (grisée avec avertissement si l'employé est sorti, sans banque ou sans RIB) | `DOCUMENT_ADMIN_EDITER` et `EMPLOYEE_BANQUE_READ` |
 
 Cartes et Analytique utilisent les composants partagés du périmètre : la banque est une dimension (`BANQUE`, paramètre d'URL
 `banqueIds`) ajoutée à `POST /employees/regroupements?dimension=BANQUE` (groupe « Sans banque » inclus ; refusé `403` sans

@@ -29,10 +29,6 @@ describe('raisonsDomiciliationImpossible', () => {
     ]);
   });
 
-  it('ne dit pas manquant ce que l’utilisateur ne peut pas lire', () => {
-    expect(raisonsDomiciliationImpossible({ ...DOMICILIE, banque: null, rib: null }, false)).toEqual([]);
-  });
-
   it('groupe le RIB par quatre chiffres', () => {
     expect(ribLisible('111111111111111111111189')).toBe('1111 1111 1111 1111 1111 1189');
   });
@@ -41,13 +37,13 @@ describe('raisonsDomiciliationImpossible', () => {
 describe('DomiciliationSalaireComponent', () => {
   const service = { getById: vi.fn(), search: vi.fn(), domiciliationSalaire: vi.fn() };
 
-  function afficher(employe: Employee) {
+  function afficher(employe: Employee, permissions: string[] = ['EMPLOYEE_BANQUE_READ']) {
     service.getById.mockReset().mockReturnValue(of(employe));
     service.search.mockReturnValue(of({ content: [employe], page: { totalElements: 1, number: 0, size: 20, totalPages: 1 } }));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        fournirPermissions(['DOCUMENT_ADMIN_EDITER', 'EMPLOYEE_READ', 'EMPLOYEE_BANQUE_READ']).providers,
+        fournirPermissions(['DOCUMENT_ADMIN_EDITER', 'EMPLOYEE_READ', ...permissions]).providers,
         { provide: EmployeeService, useValue: service },
         { provide: NotificationService, useValue: { add: vi.fn() } }
       ]
@@ -69,6 +65,14 @@ describe('DomiciliationSalaireComponent', () => {
     expect((page.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('sans la lecture Banque, dit pourquoi la lettre n’est pas délivrée et garde l’accès à l’attestation', () => {
+    const { page } = afficher(DOMICILIE, []);
+
+    expect(page.textContent).toContain('Demandez la lecture Banque et RIB à l’administrateur');
+    expect(page.querySelector('form')).toBeNull();
+    expect(page.querySelector('a[href="/documents"]')).not.toBeNull();
+  });
+
   it('pré-remplit le destinataire par la banque et l’envoie avec la lettre', async () => {
     const { fixture, page } = afficher({ ...DOMICILIE, banque: { ...DOMICILIE.banque!, genreDirecteur: 'MADAME' } });
     await fixture.whenStable();
@@ -83,12 +87,21 @@ describe('DomiciliationSalaireComponent', () => {
   });
 
   it('propose de choisir le destinataire sur place quand la banque ne le connaît pas', async () => {
-    const { fixture, page } = afficher(DOMICILIE);
+    const { fixture, page } = afficher(DOMICILIE, ['EMPLOYEE_BANQUE_READ', 'BANQUE_WRITE']);
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(page.textContent).toContain('Votre choix sera retenu pour Banque de test.');
     expect(page.querySelector('#domiciliation-destinataire, [inputid="domiciliation-destinataire"]')).not.toBeNull();
+  });
+
+  it('sans le droit de modifier les banques, dit que le destinataire ne sert qu’à cette lettre', async () => {
+    const { fixture, page } = afficher(DOMICILIE);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(page.textContent).toContain('Votre choix ne sert qu’à cette lettre.');
+    expect(page.textContent).not.toContain('Votre choix sera retenu');
   });
 
   it('avertit pour un employé sorti et grise le bouton', async () => {

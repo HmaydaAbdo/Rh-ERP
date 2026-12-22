@@ -44,6 +44,7 @@ REVISIONS_PUBLIEES = frozenset(
         "0027_salaire_nul_a_completer",
         "0028_fusion_salaire_zero_accepte",
         "0029_declaration_cnss_par_cycle",
+        "0030_charge_rh_sans_paie",
     }
 )
 

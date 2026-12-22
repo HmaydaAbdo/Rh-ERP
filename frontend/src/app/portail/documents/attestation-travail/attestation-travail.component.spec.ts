@@ -32,10 +32,6 @@ describe('raisonsAttestationImpossible', () => {
     ]);
   });
 
-  it('ne dit pas manquant ce que l’utilisateur ne peut pas lire', () => {
-    expect(raisonsAttestationImpossible({ ...DECLARE, matriculeCnss: null, dateDeclarationCnss: null }, false)).toEqual([]);
-  });
-
   it('refuse la date d’avant le retour d’un employé à redéclarer', () => {
     expect(raisonsAttestationImpossible({ ...DECLARE, cnssARedeclarer: true })).toEqual(['la date de déclaration CNSS date d’avant son retour']);
   });
@@ -81,6 +77,14 @@ describe('AttestationTravailComponent', () => {
     expect(composant.form.civilite().value()).toBe('MONSIEUR');
     const bouton = page.querySelector('button[type="submit"]') as HTMLButtonElement;
     expect(bouton.disabled).toBe(false);
+  });
+
+  it('sans la lecture CNSS, dit pourquoi l’attestation n’est pas délivrée et garde l’accès à la domiciliation', () => {
+    const { page } = afficher(DECLARE, []);
+
+    expect(page.textContent).toContain('Demandez la lecture CNSS à l’administrateur');
+    expect(page.querySelector('form')).toBeNull();
+    expect(page.querySelector('a[href="/documents/domiciliation"]')).not.toBeNull();
   });
 
   it('montre le libellé complet de la fonction quand il est renseigné', async () => {

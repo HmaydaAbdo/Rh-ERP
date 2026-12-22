@@ -3,8 +3,9 @@
 Elle reprend le modèle de la Direction : papier à en-tête de la société (comme l'attestation de travail), date et lieu
 à droite, « A MONSIEUR LE DIRECTEUR D'Attijariwafa Bank », objet, trois paragraphes, « La Direction ». Le genre du
 directeur et la civilité de l'employé se choisissent à l'impression, pré-remplis par la banque et la fiche ; un choix
-nouveau reste sur la banque et sur la fiche (audités), pour la lettre suivante. Elle n'est délivrée qu'à un employé en
-poste, avec banque et RIB (décision du 2026-12-18 : le genre du directeur ne bloque plus, il se choisit sur place).
+nouveau y reste (audité) pour la lettre suivante, seulement si l'appelant peut modifier la banque ou la fiche. Elle
+n'est délivrée qu'à un employé en poste, avec banque et RIB (décision du 2026-12-18 : le genre du directeur ne bloque
+plus, il se choisit sur place).
 """
 
 from dataclasses import dataclass
@@ -156,9 +157,10 @@ class ServiceDomiciliation:
         genre_directeur: GenreDirecteur | None = None,
         *,
         memoriser_civilite: bool,
+        memoriser_destinataire: bool,
     ) -> DocumentGenere:
-        """Le Word et son nom de fichier ; le destinataire choisi reste sur la banque s'il a changé, la civilité sur la
-        fiche seulement si l'appelant peut la modifier (`memoriser_civilite`)."""
+        """Le Word et son nom de fichier ; la civilité choisie ne reste sur la fiche, et le destinataire sur la banque,
+        que si l'appelant peut les modifier (`memoriser_civilite`, `memoriser_destinataire`)."""
         async with s.begin():
             x = await repository.par_id(s, i)
             if x is None:
@@ -180,7 +182,7 @@ class ServiceDomiciliation:
                 capital_social=await self._parametres.capital_social(s),
             )
             a_enregistrer = memoriser_civilite and x.civilite != civilite
-            banque_id, genre_a_enregistrer = banque.id, genre != actuel
+            banque_id, genre_a_enregistrer = banque.id, memoriser_destinataire and genre != actuel
         if genre_a_enregistrer:
             action = self._auditeur.auditer(s, "BANQUE_MODIFICATION", TypeOperation.UPDATE, "Bank", banque_id)
             async with s.begin(), action as cible:

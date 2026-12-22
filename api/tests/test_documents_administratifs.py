@@ -411,6 +411,33 @@ def test_la_civilite_d_un_document_ne_reste_que_pour_qui_peut_modifier_l_identit
     assert (fiche["civilite"], fiche["version"]) == (declare["civilite"], declare["version"])
 
 
+def test_un_document_demande_aussi_la_lecture_de_ce_qu_il_imprime(
+    plateforme: Plateforme,
+    jeu: Jeu,
+    creer_utilisateur: Callable[..., tuple[int, str]],
+    connecter: Callable[[str, str], dict[str, Any]],
+) -> None:
+    """CNSS pour l'attestation, banque et RIB pour la lettre (KAN-358) : l'un manque, l'autre document reste ouvert."""
+    declare = _employe(plateforme, jeu, "M", matriculeCnss=_matricule(), dateDeclarationCnss="2024-06-01")
+    documents = ("attestation-travail", "domiciliation-salaire")
+
+    def codes(suffixe: str, refusee: str) -> list[int]:
+        nom = f"doc-{suffixe}-{jeu.marque.lower()}"
+        _id, mdp = creer_utilisateur(roles=("CHARGE_RH",), username=nom, refusees=(refusee,))
+        entetes = {"Authorization": f"Bearer {connecter(nom, mdp)['accessToken']}"}
+        return [
+            plateforme.client.post(
+                f"/employees/{declare['id']}/{document}", headers=entetes, json={"civilite": "MONSIEUR"}
+            ).status_code
+            for document in documents
+        ]
+
+    # 400 : le droit est là, c'est la banque de la fiche qui manque.
+    assert codes("cnss", "EMPLOYEE_CNSS_READ") == [403, 400]
+    assert codes("banque", "EMPLOYEE_BANQUE_READ") == [200, 403]
+    assert codes("fiche", "EMPLOYEE_READ") == [403, 403]
+
+
 def test_l_export_de_la_liste_suit_les_filtres_et_les_droits(
     plateforme: Plateforme,
     jeu: Jeu,

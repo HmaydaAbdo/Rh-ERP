@@ -24,14 +24,10 @@ interface DemandeAttestation {
   civilite: Civilite | null;
 }
 
-/**
- * Ce qui empêche d'attester, dans les mots du serveur : l'attestation dit « travaille… jusqu'à nos jours ». Sans la lecture
- * de la CNSS, ses champs arrivent vides : l'écran ne les dit pas manquants, le serveur tranche.
- */
-export function raisonsAttestationImpossible(employe: Employee, voitCnss = true): string[] {
+/** Ce qui empêche d'attester, dans les mots du serveur : l'attestation dit « travaille… jusqu'à nos jours ». */
+export function raisonsAttestationImpossible(employe: Employee): string[] {
   const raisons: string[] = [];
   if (employe.statut !== 'ACTIF') raisons.push('l’employé n’est plus en poste');
-  if (!voitCnss) return raisons;
   if (!employe.matriculeCnss) raisons.push('le matricule CNSS n’est pas renseigné');
   if (!employe.dateDeclarationCnss) raisons.push('la date de déclaration CNSS n’est pas renseignée');
   else if (employe.cnssARedeclarer) raisons.push('la date de déclaration CNSS date d’avant son retour');
@@ -41,7 +37,8 @@ export function raisonsAttestationImpossible(employe: Employee, voitCnss = true)
 /**
  * Attestation de travail (KAN-320) : l'employé se cherche par nom ou CIN, sa fiche montre ce qui sera imprimé, la civilité
  * se choisit (proposée depuis la fiche, puis conservée par le serveur). L'attestation se télécharge en Word, à retoucher
- * puis imprimer (le PDF a été retiré, décision du propriétaire du 2026-11-27).
+ * puis imprimer (le PDF a été retiré, décision du propriétaire du 2026-11-27). Sans la lecture de la CNSS, qu'elle imprime,
+ * elle n'est pas délivrée (KAN-358).
  */
 @Component({
   selector: 'app-attestation-travail',
@@ -54,7 +51,7 @@ export class AttestationTravailComponent {
   private readonly notifications = inject(NotificationService);
   private readonly droits = inject(EmployeeDroits);
   protected readonly voitCnss = this.droits.voitCnss;
-  protected readonly employes = employesPourDocument(this.employeeService, (employe) => raisonsAttestationImpossible(employe, this.voitCnss()));
+  protected readonly employes = employesPourDocument(this.employeeService, raisonsAttestationImpossible);
 
   protected readonly civiliteOptions = CIVILITE_OPTIONS;
   protected readonly generation = signal(false);
@@ -82,7 +79,7 @@ export class AttestationTravailComponent {
   });
   protected readonly raisons = computed(() => {
     const employe = this.fiche.value();
-    return employe ? raisonsAttestationImpossible(employe, this.voitCnss()) : [];
+    return employe ? raisonsAttestationImpossible(employe) : [];
   });
   /** Quand seule la redéclaration manque et qu'on a le droit de la saisir, elle se fait ici, pas dans Employés. */
   protected readonly conseil = computed(() =>

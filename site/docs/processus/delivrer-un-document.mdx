@@ -8,12 +8,13 @@ import BpmnViewer from "@site/src/components/BpmnViewer";
 
 # Délivrer une attestation ou une domiciliation
 
-**Acteur** : le chargé RH ou l'administrateur (`DOCUMENT_ADMIN_EDITER` et `EMPLOYEE_READ`). **Quand** : un employé demande une attestation de travail, ou une banque demande la domiciliation du salaire.
+**Acteur** : le chargé RH ou l'administrateur (`DOCUMENT_ADMIN_EDITER` et `EMPLOYEE_READ`, avec la lecture CNSS pour l'attestation, la lecture Banque et RIB pour la lettre). **Quand** : un employé demande une attestation de travail, ou une banque demande la domiciliation du salaire.
 
 <BpmnViewer src="bpmn/delivrer-un-document.bpmn" />
 
 ## Règles
 
+- Un document n'est délivré qu'à qui peut lire ce qu'il imprime. Sinon la page dit quel droit demander.
 - Seuls les employés **en poste** sont proposés. Ce qui manque à une fiche se lit à côté du nom.
 - L'attestation demande le matricule et une date de déclaration CNSS valable ; « depuis le » reprend cette date.
 - La lettre de domiciliation demande la banque, le RIB et le destinataire.
@@ -25,7 +26,7 @@ import BpmnViewer from "@site/src/components/BpmnViewer";
 | Module touché | Effet |
 |---|---|
 | Employé | la civilité choisie reste sur la fiche, seulement pour qui peut modifier l'identité |
-| Banque | le destinataire choisi (directeur ou directrice) est retenu pour la lettre suivante |
+| Banque | le destinataire choisi (directeur ou directrice) est retenu pour la lettre suivante, seulement pour qui peut modifier les banques |
 
 ## Ce que les autres modules changent ici
 

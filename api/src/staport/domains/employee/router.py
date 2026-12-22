@@ -69,6 +69,9 @@ GERER_COMPTES = "USER_MANAGE"
 PageEmployees = Annotated[Pagination, Depends(pagination("nomPrenom", TRIS_PUBLICS))]
 
 
+MODIFIER_BANQUES = "BANQUE_WRITE"
+
+
 def memorise_civilite(droits: DroitsEmploye) -> bool:
     """La civilité choisie pour un document ne reste sur la fiche que pour qui peut la modifier (KAN-356)."""
     return droits.peut(Action.MODIFIER) and droits.ecrit(Groupe.IDENTITE)
@@ -78,6 +81,12 @@ def ecrire(*groupes: Groupe) -> list[Any]:
     """Les dépendances qui exigent l'écriture de chaque groupe, donc aussi sa lecture et « Consulter »."""
     codes = {Action.CONSULTER.value} | {code for g in groupes for code in (GROUPES[g].lecture, GROUPES[g].ecriture)}
     return [Depends(exiger(code)) for code in sorted(codes)]
+
+
+def delivrer(groupe: Groupe) -> list[Any]:
+    """Un document ne révèle rien que l'appelant ne puisse lire sur la fiche : la rubrique Documents, « Consulter » et
+    la lecture du groupe imprimé (décision du 2026-12-22, KAN-358)."""
+    return [Depends(exiger(code)) for code in ("DOCUMENT_ADMIN_EDITER", Action.CONSULTER, GROUPES[groupe].lecture)]
 
 
 # Embaucher : Identité, Emploi et Données personnelles modifiables ; sans la Rémunération, la fiche naît sans salaire.
@@ -446,7 +455,7 @@ async def importer_statuts(
     return await contexte.employees.importer_statuts(session, corps)
 
 
-@employees.post("/{identifiant}/attestation-travail", dependencies=[Depends(exiger("DOCUMENT_ADMIN_EDITER"))])
+@employees.post("/{identifiant}/attestation-travail", dependencies=delivrer(Groupe.CNSS))
 async def attestation_travail(
     identifiant: int, corps: AttestationTravailRequete, session: Session, contexte: Contexte, droits: Droits
 ) -> Response:
@@ -460,13 +469,13 @@ async def attestation_travail(
     )
 
 
-@employees.post("/{identifiant}/domiciliation-salaire", dependencies=[Depends(exiger("DOCUMENT_ADMIN_EDITER"))])
+@employees.post("/{identifiant}/domiciliation-salaire", dependencies=delivrer(Groupe.BANQUE))
 async def domiciliation_salaire(
     identifiant: int, corps: DomiciliationSalaireRequete, session: Session, contexte: Contexte, droits: Droits
 ) -> Response:
     """Lettre de domiciliation irrévocable du salaire d'un employé en poste, avec banque et RIB, en Word ; la civilité
     choisie reste sur la fiche si l'appelant peut modifier l'Identité, le destinataire (directeur ou directrice) sur la
-    banque."""
+    banque s'il peut modifier les banques (décision du 2026-12-22, KAN-358)."""
     document = await contexte.domiciliations.generer(
         session,
         identifiant,
@@ -474,6 +483,7 @@ async def domiciliation_salaire(
         date.today(),
         corps.genre_directeur,
         memoriser_civilite=memorise_civilite(droits),
+        memoriser_destinataire=MODIFIER_BANQUES in droits.autorites,
     )
     return Response(
         document.contenu, media_type=TYPE_DOCX, headers={"Content-Disposition": f"attachment; filename={document.nom}"}
