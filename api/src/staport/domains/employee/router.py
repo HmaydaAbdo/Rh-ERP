@@ -14,6 +14,7 @@ from .attestation import TYPE_DOCX
 from .cnss import classeur as classeur_cnss
 from .cycles import classeur as classeur_cycles
 from .droits import GROUPES, GROUPES_EMBAUCHE, Action, Cycles, DroitsEmploye, Groupe, Mouvements
+from .export_liste import classeur as classeur_liste
 from .import_cnss import importer_cnss, modele_cnss
 from .import_domiciliation import importer_domiciliations, modele_domiciliation
 from .import_statuts import modele_statuts
@@ -66,6 +67,11 @@ Droits = Annotated[DroitsEmploye, Depends(droits_employe)]
 # Réactiver un compte de connexion à la réembauche : le droit de l'écran Comptes.
 GERER_COMPTES = "USER_MANAGE"
 PageEmployees = Annotated[Pagination, Depends(pagination("nomPrenom", TRIS_PUBLICS))]
+
+
+def memorise_civilite(droits: DroitsEmploye) -> bool:
+    """La civilité choisie pour un document ne reste sur la fiche que pour qui peut la modifier (KAN-356)."""
+    return droits.peut(Action.MODIFIER) and droits.ecrit(Groupe.IDENTITE)
 
 
 def ecrire(*groupes: Groupe) -> list[Any]:
@@ -176,6 +182,18 @@ async def rechercher(
     corps: EmployeeRecherche | None = None,
 ):
     return await contexte.employees.rechercher(session, corps, page, droits)
+
+
+@employees.post("/export", dependencies=[Depends(exiger(Action.EXPORTER)), Depends(exiger(Action.CONSULTER))])
+async def exporter_liste(
+    session: Session, contexte: Contexte, droits: Droits, corps: EmployeeRecherche | None = None
+) -> StreamingResponse:
+    """La liste filtrée en Excel ; rémunération, CNSS, banque et naissance seulement pour qui les lit."""
+    return StreamingResponse(
+        classeur_liste(await contexte.employees.lister(session, corps, droits), droits),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=Employes.xlsx"},
+    )
 
 
 @employees.post(
@@ -430,11 +448,13 @@ async def importer_statuts(
 
 @employees.post("/{identifiant}/attestation-travail", dependencies=[Depends(exiger("DOCUMENT_ADMIN_EDITER"))])
 async def attestation_travail(
-    identifiant: int, corps: AttestationTravailRequete, session: Session, contexte: Contexte
+    identifiant: int, corps: AttestationTravailRequete, session: Session, contexte: Contexte, droits: Droits
 ) -> Response:
     """Attestation de travail d'un employé en poste et déclaré à la CNSS, en Word ; la civilité choisie reste sur la
-    fiche."""
-    document = await contexte.attestations.generer(session, identifiant, corps.civilite, date.today())
+    fiche si l'appelant peut modifier l'Identité."""
+    document = await contexte.attestations.generer(
+        session, identifiant, corps.civilite, date.today(), memoriser_civilite=memorise_civilite(droits)
+    )
     return Response(
         document.contenu, media_type=TYPE_DOCX, headers={"Content-Disposition": f"attachment; filename={document.nom}"}
     )
@@ -442,12 +462,18 @@ async def attestation_travail(
 
 @employees.post("/{identifiant}/domiciliation-salaire", dependencies=[Depends(exiger("DOCUMENT_ADMIN_EDITER"))])
 async def domiciliation_salaire(
-    identifiant: int, corps: DomiciliationSalaireRequete, session: Session, contexte: Contexte
+    identifiant: int, corps: DomiciliationSalaireRequete, session: Session, contexte: Contexte, droits: Droits
 ) -> Response:
     """Lettre de domiciliation irrévocable du salaire d'un employé en poste, avec banque et RIB, en Word ; la civilité
-    choisie reste sur la fiche, le destinataire (directeur ou directrice) sur la banque."""
+    choisie reste sur la fiche si l'appelant peut modifier l'Identité, le destinataire (directeur ou directrice) sur la
+    banque."""
     document = await contexte.domiciliations.generer(
-        session, identifiant, corps.civilite, date.today(), corps.genre_directeur
+        session,
+        identifiant,
+        corps.civilite,
+        date.today(),
+        corps.genre_directeur,
+        memoriser_civilite=memorise_civilite(droits),
     )
     return Response(
         document.contenu, media_type=TYPE_DOCX, headers={"Content-Disposition": f"attachment; filename={document.nom}"}

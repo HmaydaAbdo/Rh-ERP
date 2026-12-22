@@ -177,12 +177,16 @@ Principes communs :
 |---|---|---|
 | Attestation de travail | Atteste que la personne travaille dans l'entreprise depuis sa date de déclaration | Employé en poste, avec matricule et date de déclaration CNSS valables |
 | Lettre de domiciliation de salaire | Engagement de verser le salaire sur le compte indiqué, adressée à la banque | Employé en poste, avec banque et RIB |
+| Liste des employés (Excel) | Les employés affichés, avec les filtres de l'écran | Chacun n'y trouve que les informations qu'il a le droit de lire |
 | Mouvements du mois (PDF) | Les sortants et les entrants d'un mois | — |
 | CNSS à déclarer (Excel) | La liste des employés à déclarer ou à redéclarer | — |
 | Cycles d'emploi (Excel) | Les périodes d'emploi filtrées | — |
 
 Quand une condition manque, le document n'est pas produit et l'écran **dit pourquoi** ; l'information manquante se
-complète sur place.
+complète sur place. Seuls les employés en poste sont proposés pour une attestation ou une lettre.
+
+Une date de naissance au **1er janvier** signifie que la date est inconnue : la fiche affiche « Date inconnue » et un
+âge approximatif.
 
 ## 8. Les liens avec les autres modules
 

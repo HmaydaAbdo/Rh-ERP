@@ -175,6 +175,11 @@ export class EmployeeService {
     return this.http.get(`${this.baseUrl}/import/statuts/modele`, { responseType: 'blob' });
   }
 
+  /** La liste filtrée en Excel ; le serveur retire les colonnes des groupes que l'utilisateur ne lit pas. */
+  exporterListe(criteres: EmployeeSearchCriteria): Observable<Blob> {
+    return this.http.post(`${this.baseUrl}/export`, criteres, { responseType: 'blob' });
+  }
+
   /** La liste Excel des employés à déclarer à la CNSS, parmi ceux des filtres. */
   exporterCnssADeclarer(criteres: EmployeeSearchCriteria): Observable<Blob> {
     return this.http.post(`${this.baseUrl}/cnss-a-declarer/export`, criteres, { responseType: 'blob' });

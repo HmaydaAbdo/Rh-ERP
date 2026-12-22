@@ -22,8 +22,8 @@
       <dl class="app-facts app-form__wide" aria-label="Informations imprimées sur la lettre">
         <div><dt>Nom et prénom</dt><dd>{{ employe.nomPrenom }}</dd></div>
         <div><dt>CIN</dt><dd>{{ employe.cin }}</dd></div>
-        <div><dt>Banque</dt><dd>{{ employe.banque?.nom ?? 'Non renseignée' }}</dd></div>
-        <div><dt>RIB</dt><dd>{{ employe.rib ? ribLisible(employe.rib) : 'Non renseigné' }}</dd></div>
+        <div><dt>Banque</dt><dd>{{ employe.banque?.nom ?? (voitBanque() ? 'Non renseignée' : 'Non visible avec vos droits') }}</dd></div>
+        <div><dt>RIB</dt><dd>{{ employe.rib ? ribLisible(employe.rib) : voitBanque() ? 'Non renseigné' : 'Non visible avec vos droits' }}</dd></div>
         <div><dt>Statut</dt><dd>{{ employe.statut === 'ACTIF' ? 'En poste' : 'Sorti' }}</dd></div>
       </dl>
       @if (raisons().length > 0) {

@@ -390,6 +390,61 @@ def test_l_attestation_se_telecharge_et_garde_la_civilite_choisie(
     assert interdit.status_code == 403
 
 
+def test_la_civilite_d_un_document_ne_reste_que_pour_qui_peut_modifier_l_identite(
+    plateforme: Plateforme,
+    jeu: Jeu,
+    creer_utilisateur: Callable[..., tuple[int, str]],
+    connecter: Callable[[str, str], dict[str, Any]],
+) -> None:
+    declare = _employe(plateforme, jeu, "J", matriculeCnss=_matricule(), dateDeclarationCnss="2024-06-01")
+    nom = f"doc-{jeu.marque.lower()}"
+    _id, mdp = creer_utilisateur(roles=("CHARGE_RH",), username=nom, refusees=("EMPLOYEE_IDENTITE_WRITE",))
+    entetes = {"Authorization": f"Bearer {connecter(nom, mdp)['accessToken']}"}
+
+    reponse = plateforme.client.post(
+        f"/employees/{declare['id']}/attestation-travail", headers=entetes, json={"civilite": "MADAME"}
+    )
+
+    assert reponse.status_code == 200, reponse.text  # le document sort avec la civilité choisie
+    assert any("Mme" in p.text for p in Document(BytesIO(reponse.content)).paragraphs)
+    fiche = plateforme.client.get(f"/employees/{declare['id']}", headers=jeu.entetes).json()
+    assert (fiche["civilite"], fiche["version"]) == (declare["civilite"], declare["version"])
+
+
+def test_l_export_de_la_liste_suit_les_filtres_et_les_droits(
+    plateforme: Plateforme,
+    jeu: Jeu,
+    creer_utilisateur: Callable[..., tuple[int, str]],
+    connecter: Callable[[str, str], dict[str, Any]],
+) -> None:
+    inconnu = _employe(plateforme, jeu, "K", dateNaissance="1985-01-01")
+    _employe(plateforme, jeu, "L", nomPrenom="=BENALI SARA")
+    nom = f"exp-{jeu.marque.lower()}"
+    refusees = ("EMPLOYEE_REMUNERATION_READ", "EMPLOYEE_CNSS_READ", "EMPLOYEE_BANQUE_READ", "EMPLOYEE_PERSONNEL_READ")
+    _id, mdp = creer_utilisateur(roles=("SYSTEM_ADMIN",), username=nom, refusees=refusees)
+    limite = {"Authorization": f"Bearer {connecter(nom, mdp)['accessToken']}"}
+
+    def exporter(entetes: dict[str, str], **criteres: Any) -> list[tuple[Any, ...]]:
+        corps = {"chantierIds": [jeu.chantier["id"]], **criteres}
+        reponse = plateforme.client.post("/employees/export", headers=entetes, json=corps)
+        assert reponse.status_code == 200, reponse.text
+        return list(load_workbook(BytesIO(reponse.content)).worksheets[0].iter_rows(values_only=True))
+
+    entete, *lignes = exporter(jeu.entetes)
+    assert len(entete) == 15
+    assert [ligne[0] for ligne in lignes] == ["ALAMI YOUSSEF K", "=BENALI SARA"]
+    par_colonne = dict(zip(entete, lignes[0], strict=True))
+    assert (par_colonne["Date de naissance"], par_colonne["Salaire (DH)"], par_colonne["Statut"]) == (
+        "Date inconnue",
+        4000,
+        "En poste",
+    )
+    assert [ligne[1] for ligne in exporter(jeu.entetes, cin=inconnu["cin"])[1:]] == [inconnu["cin"]]
+
+    entete_limitee, *_ = exporter(limite)
+    assert entete_limitee == ("Nom et prénom", "CIN", "Statut", "Date d'embauche", "Fonction", "Chantier", "Équipe")
+
+
 def test_un_employe_sorti_n_a_pas_d_attestation_de_travail(plateforme: Plateforme, jeu: Jeu) -> None:
     sorti = _employe(plateforme, jeu, "I", matriculeCnss=_matricule(), dateDeclarationCnss="2024-06-01")
     sortie = {"version": sorti["version"], "periode": date.today().strftime("%Y-%m"), "motif": "Abandon"}

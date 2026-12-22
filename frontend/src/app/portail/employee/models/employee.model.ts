@@ -97,6 +97,8 @@ export interface EmployeeUpdateRequest {
 }
 
 export interface EmployeeSearchCriteria {
+  /** Nom, prénom ou CIN, dans n'importe quel ordre : chaque mot est cherché dans les deux. */
+  recherche?: string;
   banqueIds?: number[];
   ribManquant?: boolean;
   nomPrenom?: string;

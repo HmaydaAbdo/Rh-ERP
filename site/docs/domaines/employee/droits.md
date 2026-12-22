@@ -25,7 +25,7 @@ Décision du 2026-12-04 (KAN-338). La déclaration unique est `api/src/staport/d
 | Importer les fiches | `EMPLOYEE_IMPORT` |
 | Importer les déclarations CNSS | `EMPLOYEE_CNSS_IMPORT` |
 | Importer les domiciliations (banque et RIB) | `EMPLOYEE_BANQUE_IMPORT` |
-| Exporter (PDF « Mouvements du mois » de l'écran Employés) | `EMPLOYEE_EXPORT` |
+| Exporter la liste filtrée en Excel (KAN-356) et le PDF « Mouvements du mois » de l'écran Employés | `EMPLOYEE_EXPORT` |
 | Écran Entrants : consulter, exporter en PDF | `ENTRANT_READ`, `ENTRANT_EXPORT` |
 | Écran STC / Sortie : consulter, exporter en PDF | `SORTIE_READ`, `SORTIE_EXPORT` |
 | Écran Cycles d'emploi : consulter, exporter en Excel (KAN-339) | `CYCLE_READ`, `CYCLE_EXPORT` |
@@ -113,6 +113,7 @@ Règles :
 | `POST /employees/{id}/reembauche` | `EMPLOYEE_REEMBAUCHE` et l'écriture de l'Emploi ; salaire changé : `EMPLOYEE_REMUNERATION_WRITE` ; chantier clôturé : `CHANTIER_WRITE` ; comptes : `USER_MANAGE` |
 | `GET /employees/{id}` | `EMPLOYEE_READ` (groupes filtrés par leur lecture) |
 | `POST /employees/search` | `EMPLOYEE_READ` |
+| `POST /employees/export` | `EMPLOYEE_EXPORT` et `EMPLOYEE_READ` (une colonne par champ lisible : naissance, rémunération, CNSS et banque demandent la lecture de leur groupe) |
 | `POST /employees/regroupements` | `EMPLOYEE_READ` |
 | `POST /employees/analytique` | `EMPLOYEE_READ` (âges : `EMPLOYEE_PERSONNEL_READ`) |
 | `GET /employees/{id}/periodes` | `EMPLOYEE_READ` |
@@ -132,9 +133,9 @@ Règles :
 | `GET /employees/import/modele` | `EMPLOYEE_IMPORT` (6 colonnes sans `EMPLOYEE_REMUNERATION_WRITE`, 7 avec) |
 | `POST /employees/import/cnss/analyse`, `POST /employees/import/cnss` | `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` |
 | `POST /employees/import/domiciliation` et `/analyse` | `EMPLOYEE_BANQUE_IMPORT` et `EMPLOYEE_BANQUE_WRITE` (détail dans [Banque](../banque/droits.md)) |
-| `POST /employees/{id}/domiciliation-salaire` | `DOCUMENT_ADMIN_EDITER` |
+| `POST /employees/{id}/domiciliation-salaire` | `DOCUMENT_ADMIN_EDITER` ; la civilité choisie ne reste sur la fiche qu'avec `EMPLOYEE_UPDATE` et `EMPLOYEE_IDENTITE_WRITE` |
 | `GET /employees/import/statuts/modele`, `POST /employees/import/statuts/analyse`, `POST /employees/import/statuts` | `EMPLOYEE_SORTIE` |
-| `POST /employees/{id}/attestation-travail` | `DOCUMENT_ADMIN_EDITER` |
+| `POST /employees/{id}/attestation-travail` | `DOCUMENT_ADMIN_EDITER` ; même règle pour la civilité (KAN-356) |
 
 Les assistants Paie et Heures supplémentaires, et la paie quand elle crée ou efface un départ, suivent ces mêmes droits
 ([domaine Paie](../paie/index.md), KAN-335).
@@ -156,7 +157,7 @@ Les assistants Paie et Heures supplémentaires, et la paie quand elle crée ou e
 | Section « Périodes d'emploi » de la fiche | `EMPLOYEE_READ` |
 | Montants des cartes, de l'analytique et des listes Entrants et STC / Sortie | `EMPLOYEE_REMUNERATION_READ` |
 | Analytique Employés : masses et tranches de salaire | `PAIE_READ` et `EMPLOYEE_REMUNERATION_READ` ; « Mouvements mois par mois » (décomptes sans montant) : `PAIE_READ` seul |
-| Bouton « Exporter » de la page Employés (menu : Mouvements du mois en PDF, CNSS à déclarer en Excel) et « Exporter en PDF » | `EMPLOYEE_EXPORT` (CNSS à déclarer : aussi la lecture CNSS) |
+| Bouton « Exporter » de la page Employés (menu : liste des employés en Excel avec `EMPLOYEE_READ`, Mouvements du mois en PDF, CNSS à déclarer en Excel) et « Exporter en PDF » | `EMPLOYEE_EXPORT` (CNSS à déclarer : aussi la lecture CNSS) |
 | Type « Statuts de sortie » de l'assistant « Importer » | `EMPLOYEE_SORTIE` |
 | Bouton « Sortie » (liste, fiche d'un employé en poste) et « Rétablir en poste » (fiche d'un employé sorti) | `EMPLOYEE_SORTIE` |
 | Bouton « Supprimer » (liste) | `EMPLOYEE_DELETE` |

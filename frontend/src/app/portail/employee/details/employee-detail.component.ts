@@ -20,6 +20,7 @@ import { Employee } from '../models/employee.model';
 import { libelleStatutEmploye } from '../models/employee-statut';
 import { EmployeeService } from '../services/employee.service';
 import { EmployeePeriodesComponent } from '../periodes/employee-periodes.component';
+import { naissanceInconnue } from '../models/age-embauche';
 import { ribLisible } from '../models/rib';
 import { EmployeeCnssRedeclarationComponent } from '../cnss/employee-cnss-redeclaration.component';
 import { EmployeeReembaucheComponent } from '../reembauche/employee-reembauche.component';
@@ -126,6 +127,7 @@ export class EmployeeDetailComponent {
     return morceaux.length > 0 ? morceaux.join(' et ') : 'Moins d’un mois';
   });
 
+  protected readonly naissanceInconnue = computed(() => naissanceInconnue(this.employee()?.dateNaissance));
   protected readonly age = computed(() => {
     const employe = this.employee();
     return employe?.dateNaissance ? duree(employe.dateNaissance, new Date()).annees : 0;

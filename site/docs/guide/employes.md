@@ -96,7 +96,7 @@ habituel convient. Toutes les sorties se posent au **dernier mois de paie import
 par une ou par « Tout confirmer » / « Tout décocher ». Un CIN inconnu, un statut illisible ou un employé sans paie ce
 mois-là est listé dans « Non traitées » sans bloquer le reste.
 
-Les exports (Mouvements du mois en PDF, CNSS à déclarer en Excel quand ce filtre est posé) sont réunis dans le menu
+Les exports (liste des employés en Excel avec les filtres affichés, Mouvements du mois en PDF, CNSS à déclarer en Excel quand ce filtre est posé) sont réunis dans le menu
 du bouton « Exporter ».
 
 ## Ce que la paie fait aux fiches
@@ -133,5 +133,5 @@ la date réelle.
 ## Attestation de travail
 
 Écran **Documents**. Elle est disponible pour un employé en poste et déclaré à la CNSS (après un retour : redéclaré) ;
-sinon l'application indique ce qui manque. La date « depuis le » est celle de la déclaration CNSS. Le document Word peut être retouché avant
+la liste ne propose que les employés en poste et indique à côté du nom ce qui manque. La date « depuis le » est celle de la déclaration CNSS. Le document Word peut être retouché avant
 impression.

@@ -154,9 +154,11 @@ class ServiceDomiciliation:
         civilite: Civilite,
         aujourd_hui: date,
         genre_directeur: GenreDirecteur | None = None,
+        *,
+        memoriser_civilite: bool,
     ) -> DocumentGenere:
-        """Le Word et son nom de fichier ; la civilité et le destinataire choisis restent sur la fiche et sur la banque
-        s'ils ont changé."""
+        """Le Word et son nom de fichier ; le destinataire choisi reste sur la banque s'il a changé, la civilité sur la
+        fiche seulement si l'appelant peut la modifier (`memoriser_civilite`)."""
         async with s.begin():
             x = await repository.par_id(s, i)
             if x is None:
@@ -177,7 +179,7 @@ class ServiceDomiciliation:
                 fait_le=aujourd_hui,
                 capital_social=await self._parametres.capital_social(s),
             )
-            a_enregistrer = x.civilite != civilite
+            a_enregistrer = memoriser_civilite and x.civilite != civilite
             banque_id, genre_a_enregistrer = banque.id, genre != actuel
         if genre_a_enregistrer:
             action = self._auditeur.auditer(s, "BANQUE_MODIFICATION", TypeOperation.UPDATE, "Bank", banque_id)

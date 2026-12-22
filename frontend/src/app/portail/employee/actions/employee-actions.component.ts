@@ -18,7 +18,7 @@ import { EmployeeService } from '../services/employee.service';
 /**
  * Les actions des employés — Exporter, Importer et Nouvel employé — posées une seule fois dans l'en-tête de la page (voir
  * `EmployeeVuesComponent`). Chaque bouton et chaque entrée de menu n'apparaît qu'avec sa permission. « Exporter » regroupe
- * dans un menu les fichiers à télécharger (Mouvements du mois, CNSS à déclarer quand ce filtre est posé). « Importer »
+ * dans un menu les fichiers à télécharger (liste des employés, Mouvements du mois, CNSS à déclarer quand ce filtre est posé). « Importer »
  * est le seul point d'entrée des imports (Employés, Déclarations CNSS, Statuts de sortie) : il ouvre l'assistant (KAN-331). Un import prévient la page par
  * `importe`, qui recharge la vue.
  */
@@ -53,6 +53,7 @@ export class EmployeeActionsComponent {
       return [];
     }
     return [
+      ...(this.droits.peut('consulter') ? [{ label: 'Liste des employés (Excel)', icon: 'file-spreadsheet', command: () => this.telechargerListe() } satisfies MenuAction] : []),
       { label: 'Mouvements du mois (PDF)', icon: 'file-text', command: () => this.ouvrirMouvements() },
       ...(this.voitCnss() && this.filtres().cnssADeclarer
         ? [{ label: 'CNSS à déclarer (Excel)', icon: 'file-spreadsheet', command: () => this.telechargerCnss() }]
@@ -67,17 +68,29 @@ export class EmployeeActionsComponent {
     ...(this.peutOuvrirImport() ? [{ label: 'Importer', icon: 'upload', command: () => this.assistantImport.set(true) }] : [])
   ]);
   protected readonly voitCnss = this.droits.voitCnss;
-  protected readonly cnssEnCours = signal(false);
+  protected readonly excelEnCours = signal(false);
 
   protected readonly dialogueMouvements = signal(false);
   protected readonly moisMouvements = signal(moisCourant());
   protected readonly mouvementsEnCours = signal(false);
 
+  /** La liste affichée, avec ses filtres : toutes les pages, et les seules colonnes que l'utilisateur peut lire. */
+  protected telechargerListe(): void {
+    this.excelEnCours.set(true);
+    this.employeeService
+      .exporterListe(versCriteres(this.filtres()))
+      .pipe(finalize(() => this.excelEnCours.set(false)))
+      .subscribe({
+        next: (fichier) => telechargerFichier(fichier, 'Employes.xlsx'),
+        error: () => this.messageService.add({ severity: 'error', summary: 'Impossible de générer la liste.' })
+      });
+  }
+
   protected telechargerCnss(): void {
-    this.cnssEnCours.set(true);
+    this.excelEnCours.set(true);
     this.employeeService
       .exporterCnssADeclarer(versCriteres(this.filtres()))
-      .pipe(finalize(() => this.cnssEnCours.set(false)))
+      .pipe(finalize(() => this.excelEnCours.set(false)))
       .subscribe({
         next: (fichier) => telechargerFichier(fichier, 'CNSS_a_declarer.xlsx'),
         error: () => this.messageService.add({ severity: 'error', summary: 'Impossible de générer la liste.' })

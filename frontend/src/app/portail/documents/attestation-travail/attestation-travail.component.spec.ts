@@ -6,7 +6,6 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { fournirPermissions } from '../../../shared/testing/ecrans';
-import { EmployeeReferenceService } from '../../../shared/reference-data/employee-reference.service';
 import { NotificationService } from '../../../shared/ui/feedback/feedback.service';
 import { Employee } from '../../employee/models/employee.model';
 import { EmployeeService } from '../../employee/services/employee.service';
@@ -33,30 +32,31 @@ describe('raisonsAttestationImpossible', () => {
     ]);
   });
 
+  it('ne dit pas manquant ce que l’utilisateur ne peut pas lire', () => {
+    expect(raisonsAttestationImpossible({ ...DECLARE, matriculeCnss: null, dateDeclarationCnss: null }, false)).toEqual([]);
+  });
+
   it('refuse la date d’avant le retour d’un employé à redéclarer', () => {
     expect(raisonsAttestationImpossible({ ...DECLARE, cnssARedeclarer: true })).toEqual(['la date de déclaration CNSS date d’avant son retour']);
   });
 });
 
 describe('AttestationTravailComponent', () => {
-  const service = { getById: vi.fn(), attestationTravail: vi.fn() };
-  const references = { fetchPage: vi.fn(), fetchById: vi.fn() };
+  const service = { getById: vi.fn(), search: vi.fn(), attestationTravail: vi.fn() };
   const notifications = { add: vi.fn() };
 
   afterEach(() => vi.restoreAllMocks());
 
-  function afficher(employe: Employee, permissions: string[] = []) {
+  function afficher(employe: Employee, permissions: string[] = ['EMPLOYEE_CNSS_READ']) {
     service.getById.mockReset().mockReturnValue(of(employe));
     service.attestationTravail.mockReset().mockReturnValue(of(new Blob(['%PDF'], { type: 'application/pdf' })));
-    references.fetchPage.mockReturnValue(of({ items: [], totalRecords: 0 }));
-    references.fetchById.mockReturnValue(of({ ...employe, displayLabel: `${employe.nomPrenom} — ${employe.cin}` }));
+    service.search.mockReturnValue(of({ content: [employe], page: { totalElements: 1, number: 0, size: 20, totalPages: 1 } }));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: LOCALE_ID, useValue: 'fr-FR' },
         fournirPermissions(['DOCUMENT_ADMIN_EDITER', 'EMPLOYEE_READ', ...permissions]).providers,
         { provide: EmployeeService, useValue: service },
-        { provide: EmployeeReferenceService, useValue: references },
         { provide: NotificationService, useValue: notifications }
       ]
     });
@@ -105,7 +105,7 @@ describe('AttestationTravailComponent', () => {
 
   it.each([
     { permissions: ['EMPLOYEE_CNSS_READ', 'EMPLOYEE_CNSS_WRITE'], conseil: 'Saisissez la nouvelle date ci-dessous.' },
-    { permissions: [], conseil: 'Complétez la fiche depuis l’écran Employés.' }
+    { permissions: ['EMPLOYEE_CNSS_READ'], conseil: 'Complétez la fiche depuis l’écran Employés.' }
   ])('à redéclarer, conseille selon le droit de saisir : $conseil', async ({ permissions, conseil }) => {
     const { fixture, page } = afficher({ ...DECLARE, cnssARedeclarer: true }, permissions);
     await fixture.whenStable();

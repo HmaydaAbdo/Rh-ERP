@@ -6,7 +6,6 @@ import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import { focaliserPremiereErreur } from '../../../shared/forms/focus-first-error';
-import { EmployeeReferenceService } from '../../../shared/reference-data/employee-reference.service';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
 import { NotificationService } from '../../../shared/ui/feedback/feedback.service';
 import { FieldErrorComponent } from '../../../shared/ui/field-error/field-error.component';
@@ -18,16 +17,21 @@ import { Civilite, CIVILITE_OPTIONS, Employee } from '../../employee/models/empl
 import { EmployeeCnssRedeclarationComponent } from '../../employee/cnss/employee-cnss-redeclaration.component';
 import { EmployeeDroits } from '../../employee/models/employee-droits';
 import { EmployeeService } from '../../employee/services/employee.service';
+import { employesPourDocument } from '../employes-document.source';
 
 interface DemandeAttestation {
   employeeId: number | null;
   civilite: Civilite | null;
 }
 
-/** Ce qui empêche d'attester, dans les mots du serveur : l'attestation dit « travaille… jusqu'à nos jours ». */
-export function raisonsAttestationImpossible(employe: Employee): string[] {
+/**
+ * Ce qui empêche d'attester, dans les mots du serveur : l'attestation dit « travaille… jusqu'à nos jours ». Sans la lecture
+ * de la CNSS, ses champs arrivent vides : l'écran ne les dit pas manquants, le serveur tranche.
+ */
+export function raisonsAttestationImpossible(employe: Employee, voitCnss = true): string[] {
   const raisons: string[] = [];
   if (employe.statut !== 'ACTIF') raisons.push('l’employé n’est plus en poste');
+  if (!voitCnss) return raisons;
   if (!employe.matriculeCnss) raisons.push('le matricule CNSS n’est pas renseigné');
   if (!employe.dateDeclarationCnss) raisons.push('la date de déclaration CNSS n’est pas renseignée');
   else if (employe.cnssARedeclarer) raisons.push('la date de déclaration CNSS date d’avant son retour');
@@ -46,10 +50,11 @@ export function raisonsAttestationImpossible(employe: Employee): string[] {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AttestationTravailComponent {
-  protected readonly employes = inject(EmployeeReferenceService);
   private readonly employeeService = inject(EmployeeService);
   private readonly notifications = inject(NotificationService);
   private readonly droits = inject(EmployeeDroits);
+  protected readonly voitCnss = this.droits.voitCnss;
+  protected readonly employes = employesPourDocument(this.employeeService, (employe) => raisonsAttestationImpossible(employe, this.voitCnss()));
 
   protected readonly civiliteOptions = CIVILITE_OPTIONS;
   protected readonly generation = signal(false);
@@ -77,7 +82,7 @@ export class AttestationTravailComponent {
   });
   protected readonly raisons = computed(() => {
     const employe = this.fiche.value();
-    return employe ? raisonsAttestationImpossible(employe) : [];
+    return employe ? raisonsAttestationImpossible(employe, this.voitCnss()) : [];
   });
   /** Quand seule la redéclaration manque et qu'on a le droit de la saisir, elle se fait ici, pas dans Employés. */
   protected readonly conseil = computed(() =>

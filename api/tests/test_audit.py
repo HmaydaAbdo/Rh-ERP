@@ -522,6 +522,7 @@ LECTURES_PAR_POST = {
     ("POST", "/employees/cycles"),
     ("POST", "/employees/cycles/export"),
     ("POST", "/employees/cnss-a-declarer/export"),
+    ("POST", "/employees/export"),
     ("POST", "/paie/search"),
     ("POST", "/heures-supp/search"),
     ("POST", "/heures-supp/analytique"),

@@ -5,7 +5,6 @@ import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import { focaliserPremiereErreur } from '../../../shared/forms/focus-first-error';
-import { EmployeeReferenceService } from '../../../shared/reference-data/employee-reference.service';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
 import { NotificationService } from '../../../shared/ui/feedback/feedback.service';
 import { FieldErrorComponent } from '../../../shared/ui/field-error/field-error.component';
@@ -16,7 +15,9 @@ import { telechargerFichier } from '../../../shared/utils/telecharger-fichier';
 import { GenreDirecteur } from '../../banque/models/banque.model';
 import { Civilite, CIVILITE_OPTIONS, Employee } from '../../employee/models/employee.model';
 import { ribLisible } from '../../employee/models/rib';
+import { EmployeeDroits } from '../../employee/models/employee-droits';
 import { EmployeeService } from '../../employee/services/employee.service';
+import { employesPourDocument } from '../employes-document.source';
 
 interface DemandeDomiciliation {
   employeeId: number | null;
@@ -30,10 +31,11 @@ export const DESTINATAIRE_OPTIONS: { label: string; value: GenreDirecteur }[] = 
   { label: 'Madame la Directrice', value: 'MADAME' }
 ];
 
-/** Ce qui empêche d'imprimer la lettre, dans les mots du serveur : un employé en poste, avec sa banque et son RIB. */
-export function raisonsDomiciliationImpossible(employe: Employee): string[] {
+/** Ce qui empêche d'imprimer la lettre, dans les mots du serveur : un employé en poste, avec sa banque et son RIB (si on peut les lire). */
+export function raisonsDomiciliationImpossible(employe: Employee, voitBanque = true): string[] {
   const raisons: string[] = [];
   if (employe.statut !== 'ACTIF') raisons.push('l’employé n’est plus en poste');
+  if (!voitBanque) return raisons;
   if (!employe.banque) raisons.push('la banque n’est pas renseignée');
   if (!employe.rib) raisons.push('le RIB n’est pas renseigné');
   return raisons;
@@ -51,8 +53,9 @@ export function raisonsDomiciliationImpossible(employe: Employee): string[] {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class DomiciliationSalaireComponent {
-  protected readonly employes = inject(EmployeeReferenceService);
   private readonly employeeService = inject(EmployeeService);
+  protected readonly voitBanque = inject(EmployeeDroits).voitBanque;
+  protected readonly employes = employesPourDocument(this.employeeService, (employe) => raisonsDomiciliationImpossible(employe, this.voitBanque()));
   private readonly notifications = inject(NotificationService);
 
   protected readonly civiliteOptions = CIVILITE_OPTIONS;
@@ -79,7 +82,7 @@ export class DomiciliationSalaireComponent {
   });
   protected readonly raisons = computed(() => {
     const employe = this.fiche.value();
-    return employe ? raisonsDomiciliationImpossible(employe) : [];
+    return employe ? raisonsDomiciliationImpossible(employe, this.voitBanque()) : [];
   });
 
   constructor() {

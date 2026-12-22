@@ -35,6 +35,11 @@ def type_pour(salaire: Decimal) -> TypeSalaire:
     return TypeSalaire.JOURNALIER if salaire <= SEUIL_JOURNALIER else TypeSalaire.MENSUEL
 
 
+def naissance_inconnue(naissance: date | None) -> bool:
+    """Le 1er janvier vaut « date inconnue » (décision du propriétaire, 2026-12-18) : seule l'année est connue."""
+    return naissance is not None and (naissance.month, naissance.day) == (1, 1)
+
+
 class Employee(Base):
     __tablename__ = "employe"
     __table_args__ = {"extend_existing": True}  # noqa: RUF012

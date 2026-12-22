@@ -1,13 +1,13 @@
 <div class="app-page__actions app-page__actions--liste">
   @if (exports().length > 0) {
-    <stp-menu-button class="app-action-large" label="Exporter" icon="download" [items]="exports()" [disabled]="cnssEnCours()" />
+    <stp-menu-button class="app-action-large" label="Exporter" icon="download" [items]="exports()" [disabled]="excelEnCours()" />
   }
   @if (peutOuvrirImport()) {
     <button stp-button class="app-action-large" icon="upload" type="button" variant="secondary" (click)="assistantImport.set(true)">Importer</button>
   }
   @if (actionsTelephone().length > 0) {
     <!-- Tablette et téléphone : les fichiers dans un seul menu. -->
-    <stp-menu-button class="app-action-etroite" variant="secondary" icon="ellipsis" ariaLabel="Importer et exporter" [items]="actionsTelephone()" [disabled]="cnssEnCours()" />
+    <stp-menu-button class="app-action-etroite" variant="secondary" icon="ellipsis" ariaLabel="Importer et exporter" [items]="actionsTelephone()" [disabled]="excelEnCours()" />
   }
   @if (canWrite()) {
     <button stp-button class="app-action-haute" icon="plus" type="button" routerLink="/employees/new">Nouvel employé</button>

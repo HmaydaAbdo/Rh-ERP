@@ -146,7 +146,7 @@ Table `employe`, entité `Employee`, auditée et modifiable avec verrou optimist
 | `version` | `BIGINT` | Obligatoire; version de modification concurrente |
 | `nom_prenom` | `VARCHAR(150)` | Obligatoire; identité affichée |
 | `cin` | `VARCHAR(30)` | Obligatoire; unique sur `UPPER(BTRIM(cin))`, sans espaces extérieurs |
-| `date_naissance` | `DATE` | Obligatoire; naissance |
+| `date_naissance` | `DATE` | Obligatoire; naissance. Un 1er janvier signifie « date inconnue » (seule l'année est connue, décision du 2026-12-18) : la fiche et l'export Excel l'affichent ainsi (`models.py::naissance_inconnue`, KAN-356) |
 | `date_embauche` | `DATE` | Obligatoire; embauche |
 | `fonction_id` | `BIGINT` | FK obligatoire vers `fonction` |
 | `chantier_id` | `BIGINT` | FK vers `chantier`; obligatoire en poste, vide après sortie |
@@ -156,7 +156,7 @@ Table `employe`, entité `Employee`, auditée et modifiable avec verrou optimist
 | `statut` | `VARCHAR(20)` | Obligatoire; `ACTIF` à la création, ou `INACTIF` |
 | `matricule_cnss` | `VARCHAR(20)` | Facultatif; chiffres seulement (`ck_employe_matricule_cnss`), unique (`uk_employe_matricule_cnss`) ; révision `0012`, KAN-320 |
 | `date_declaration_cnss` | `DATE` | Facultative; non future ; « depuis le » de l’attestation de travail. Jamais antérieure à `date_embauche` à l'écriture (KAN-351). Un employé en poste sans elle, revenu après une sortie sans déclaration postérieure, ou dont elle précède l'embauche en cours, est « CNSS à déclarer » (`cnss.a_declarer`, décisions du 2026-12-15 et du 2026-12-18) : filtre, export Excel et badge de la fiche (`cnssADeclarer`) ; l'attestation de travail garde `cnssARedeclarer` (le retour seul) |
-| `civilite` | `VARCHAR(12)` | Facultative; `MONSIEUR` ou `MADAME` (`ck_employe_civilite`, « Mademoiselle » retirée par la révision 0013) ; choisie à l’impression d’une attestation et conservée |
+| `civilite` | `VARCHAR(12)` | Facultative; `MONSIEUR` ou `MADAME` (`ck_employe_civilite`, « Mademoiselle » retirée par la révision 0013) ; choisie à l’impression d’un document ; conservée seulement si l’appelant peut modifier l’Identité (KAN-356) |
 
 Les relations, statut et date d’embauche sont indexés. Les contraintes de base protègent les
 références, le CIN et l’absence d’affectation des fiches sorties. Le modèle transverse est dans
@@ -263,12 +263,13 @@ Les tranches sont : âge `<25`, `25–34`, `35–44`, `45–54`, `55+`; ancienne
 | `POST /employees/entrants-mois` | `ENTRANT_READ` | Entrants du mois : payés ce mois-ci mais pas le mois civil précédent (même définition que le rapport de paie et `/paie/effectifs`). Type `NOUVELLE_EMBAUCHE` (aucun bulletin antérieur) ou `RETOUR` (déjà payé auparavant). `comparable=false` et liste vide si le mois ou le précédent n'a aucun bulletin. Mêmes filtres que les sorties, plus `types`. Montants rendus avec `EMPLOYEE_REMUNERATION_READ` seulement ; page **Entrants** du portail |
 | `POST /employees/sorties-mois/pdf`, `POST /employees/entrants-mois/pdf` | `SORTIE_EXPORT`, `ENTRANT_EXPORT` | PDF A4 paysage du périmètre filtré : chiffres du mois en tête, liste triée par ordre alphabétique du nom (sans regroupement par chantier), pied « Page n/N ». Non audité (lecture) ; montants masqués sans `EMPLOYEE_REMUNERATION_READ` |
 | `GET /employees/mouvements-mois/dernier` | `SORTIE_READ`, `ENTRANT_READ` ou `EMPLOYEE_EXPORT` | Le dernier mois qui a une paie (`{"periode": null}` sans aucune paie). Les pages **Entrants**, **STC / Sortie** et le PDF « Mouvements du mois » s'ouvrent dessus quand l'adresse ne nomme pas de mois |
+| `POST /employees/export` | `EMPLOYEE_EXPORT` et `EMPLOYEE_READ` | La liste en Excel, avec les critères de `POST /employees/search` et toutes les pages. Les colonnes d'un groupe non lisible n'y sont pas ; les textes restent des textes (jamais des formules). Entrée « Liste des employés (Excel) » du menu « Exporter » (`employee/export_liste.py`) |
 | `POST /employees/mouvements-mois/pdf` | `EMPLOYEE_EXPORT` | PDF combiné des entrées et sorties du mois : cartes de synthèse (entrants, sortants, solde net, effectif payé, chantiers concernés, masses), puis un tableau de sortants et un tableau d'entrants, triés par ordre alphabétique du nom. Entrée « Mouvements du mois (PDF) » du menu « Exporter » de la page Employés |
 | `DELETE /employees/{id}` | `EMPLOYEE_DELETE` | `204`; absent `404`, fiche utilisée `409` |
 | `POST /employees/import` | `EMPLOYEE_IMPORT` et les écritures de la création | Multipart `file`, `creerFonctions` et `creerChantiers` (répétables : références inconnues confirmées), paramètre `confirmerMineurs` ; `200` avec les lignes ignorées, fichier non conforme `400`. `POST /employees/import/analyse` donne la vérification sans écrire. Audité `EMPLOYE_IMPORT` (nom, taille et empreinte du fichier, lignes lues, fiches créées) |
 | `GET /employees/import/statuts/modele`, `POST /employees/import/statuts/analyse`, `POST /employees/import/statuts` | `EMPLOYEE_SORTIE` | Statuts de sortie en lot (voir [Import des statuts de sortie](#import-des-statuts-de-sortie)). Audité `EMPLOYE_SORTIE_IMPORT` à la confirmation |
 | `POST /employees/import/cnss/analyse`, `POST /employees/import/cnss` | `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` | Multipart `file` : déclarations CNSS par CIN, vérifiées puis enregistrées (voir [Import des déclarations CNSS](#import-des-déclarations-cnss)) ; `200` avec `ecrit`, `misAJour`, `inchanges`, `sansDeclaration`, `doublons`, `remplacements`, `lignesIgnorees` ; fichier non conforme `400`. L’enregistrement est audité `EMPLOYE_IMPORT_CNSS` |
-| `POST /employees/{id}/attestation-travail` | `DOCUMENT_ADMIN_EDITER` | Corps `{ civilite }` ; attestation de travail en Word A4 (`.docx`), à retoucher puis imprimer (le PDF a été retiré le 2026-11-27). Bahnschrift Light, contenu en 14 pt, titre et signature en 16 pt ; raison sociale et données de l’employé en gras. En-tête : le logo seul ; pied de page : le bandeau des coordonnées légales, dont le capital social lu dans le paramètre `societe.capital-social`. `400` si l’employé est sorti ou si le matricule ou la date de déclaration CNSS manque ; la civilité choisie est enregistrée sur la fiche (`EMPLOYE_MODIFICATION`, périmètre `origine = ATTESTATION_TRAVAIL`) |
+| `POST /employees/{id}/attestation-travail` | `DOCUMENT_ADMIN_EDITER` | Corps `{ civilite }` ; attestation de travail en Word A4 (`.docx`), à retoucher puis imprimer (le PDF a été retiré le 2026-11-27). Bahnschrift Light, contenu en 14 pt, titre et signature en 16 pt ; raison sociale et données de l’employé en gras. En-tête : le logo seul ; pied de page : le bandeau des coordonnées légales, dont le capital social lu dans le paramètre `societe.capital-social`. `400` si l’employé est sorti ou si le matricule ou la date de déclaration CNSS manque ; la civilité choisie s’imprime toujours ; elle n’est enregistrée sur la fiche (`EMPLOYE_MODIFICATION`, périmètre `origine = ATTESTATION_TRAVAIL`) que pour qui a `EMPLOYEE_UPDATE` et `EMPLOYEE_IDENTITE_WRITE` |
 | `GET /employees/import/modele` | `EMPLOYEE_IMPORT` | Modèle XLSX à remplir, avec les listes des fonctions et des chantiers ouverts |
 
 Chaque route exige une authentification. Le [catalogue RBAC Employé](droits.md) décrit
@@ -456,7 +457,8 @@ Ces écritures ne sont pas exposées à l'assistant IA : il reste en lecture seu
 ## Documents administratifs
 
 Rubrique **Documents** du portail (`/documents`, permission `DOCUMENT_ADMIN_EDITER`, accordée au chargé RH
-et à l’administrateur, KAN-320). L’employé se cherche par nom ou CIN ; la page montre ce qui sera imprimé
+et à l’administrateur, KAN-320). L’employé se cherche par nom ou CIN, parmi les seuls employés en poste ; ce qui manque à une fiche se lit à côté du nom,
+avant de la choisir (KAN-356). La page montre ce qui sera imprimé
 (nom, CIN, fonction, matricule CNSS, date de déclaration, statut) et la civilité proposée depuis la fiche.
 L’**attestation de travail** reprend le modèle de la Direction (STE STAPORT S.A., Marrakech) : « depuis le »
 est la date de déclaration CNSS, la fonction est le libellé complet actuel de la fonction, à défaut son abréviation (décision du 2026-12-15 ; décisions du propriétaire,

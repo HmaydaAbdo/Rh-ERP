@@ -248,8 +248,11 @@ class ServiceAttestation:
         self._auditeur = auditeur
         self._parametres = parametres
 
-    async def generer(self, s: AsyncSession, i: int, civilite: Civilite, aujourd_hui: date) -> DocumentGenere:
-        """Le Word et son nom de fichier ; la civilité choisie est enregistrée sur la fiche si elle a changé."""
+    async def generer(
+        self, s: AsyncSession, i: int, civilite: Civilite, aujourd_hui: date, *, memoriser_civilite: bool
+    ) -> DocumentGenere:
+        """Le Word et son nom de fichier ; la civilité choisie reste sur la fiche si elle a changé et que l'appelant
+        peut la modifier (`memoriser_civilite`), sinon elle ne sert qu'à ce document."""
         async with s.begin():
             x = await repository.par_id(s, i)
             if x is None:
@@ -271,7 +274,7 @@ class ServiceAttestation:
                 fait_le=aujourd_hui,
                 capital_social=await self._parametres.capital_social(s),
             )
-            a_enregistrer = x.civilite != civilite
+            a_enregistrer = memoriser_civilite and x.civilite != civilite
         if a_enregistrer:
             action = self._auditeur.auditer(s, "EMPLOYE_MODIFICATION", TypeOperation.UPDATE, "Employee", i)
             async with s.begin(), action as cible:

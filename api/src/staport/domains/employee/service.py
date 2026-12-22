@@ -489,6 +489,19 @@ class ServiceEmployee:
             contenu = await reponses(s, list(rows))
         return creer_page([masquer(r, droits) for r in contenu], p.taille, p.page, total)
 
+    async def lister(
+        self, s: AsyncSession, c: EmployeeRecherche | None, droits: DroitsEmploye
+    ) -> list[EmployeeReponse]:
+        """Tous les employés des filtres, par nom, sans les champs que l'appelant ne lit pas (export Excel)."""
+        async with s.begin():
+            trouves = await s.execute(
+                select(Employee)
+                .where(*repository.filtres(criteres_autorises(c, droits)))
+                .order_by(Employee.nom_prenom, Employee.id)
+            )
+            contenu = await reponses(s, list(trouves.scalars()))
+        return [masquer(r, droits) for r in contenu]
+
     async def a_declarer_cnss(
         self, s: AsyncSession, c: EmployeeRecherche | None, droits: DroitsEmploye
     ) -> list[EmployeeReponse]:

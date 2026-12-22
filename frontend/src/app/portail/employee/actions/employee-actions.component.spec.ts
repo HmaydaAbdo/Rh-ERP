@@ -11,11 +11,11 @@ const EMBAUCHE = ['EMPLOYEE_READ', 'EMPLOYEE_IDENTITE_WRITE', 'EMPLOYEE_EMPLOI_W
 
 describe('EmployeeActionsComponent', () => {
   let fixture: ComponentFixture<EmployeeActionsComponent>;
-  let service: { exporterMouvementsPdf: ReturnType<typeof vi.fn> };
+  let service: { exporterMouvementsPdf: ReturnType<typeof vi.fn>; exporterListe: ReturnType<typeof vi.fn> };
   const racine = () => fixture.nativeElement as HTMLElement;
 
   function afficher(permissions: string[]): void {
-    service = { exporterMouvementsPdf: vi.fn().mockReturnValue(of(new Blob(['pdf']))) };
+    service = { exporterMouvementsPdf: vi.fn().mockReturnValue(of(new Blob(['pdf']))), exporterListe: vi.fn().mockReturnValue(of(new Blob(['xlsx']))) };
     TestBed.configureTestingModule({
       providers: [provideRouter([]), fournirPermissions(permissions).providers, { provide: EmployeeService, useValue: service }]
     });
@@ -52,6 +52,19 @@ describe('EmployeeActionsComponent', () => {
     expect(racine().textContent).toContain('Exporter');
     expect(racine().textContent).not.toContain('Mouvements du mois (PDF)');
     expect(exports().map((e) => e.label)).toEqual(['Mouvements du mois (PDF)']);
+  });
+
+  it('exporte la liste avec les filtres de la page', () => {
+    afficher(['EMPLOYEE_READ', 'EMPLOYEE_EXPORT']);
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+    vi.spyOn(URL, 'revokeObjectURL').mockReturnValue();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue();
+    fixture.componentRef.setInput('filtres', { nomPrenom: 'ali', cin: '', fonctionIds: [], chantierIds: [3], equipeIds: [], statut: 'ACTIF', banqueIds: [], ribManquant: false });
+    const { exports } = fixture.componentInstance as unknown as { exports(): { label: string; command: () => void }[] };
+
+    exports().find((e) => e.label === 'Liste des employés (Excel)')?.command();
+
+    expect(service.exporterListe.mock.calls[0][0]).toMatchObject({ nomPrenom: 'ali', chantierIds: [3], statut: 'ACTIF' });
   });
 
   it('ne propose rien à qui peut seulement lire', () => {

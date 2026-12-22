@@ -58,7 +58,7 @@ sidebar_position: 13
 | | `CYCLE_READ` · `CYCLE_EXPORT` | Écran Cycles d'emploi : consulter, exporter en Excel (donnés aux rôles qui ont la même action sur les sorties) | `0019_departs_dates_embauche` |
 | | `EMPLOYEE_DELETE` | Supprimer | V4 |
 | | `EMPLOYEE_IMPORT` | Importer depuis Excel (et télécharger le modèle) | V4 |
-| | `EMPLOYEE_EXPORT` | Générer le PDF « Mouvements du mois » de l'écran Employés (les PDF des écrans Entrants et STC / Sortie ont leurs propres permissions depuis `0016`) ; accordée à `SYSTEM_ADMIN` et aux rôles qui ont `PAIE_EXPORT` | V5 (`0005_permission_employee_export`) |
+| | `EMPLOYEE_EXPORT` | Exporter la liste des employés en Excel (KAN-356) et générer le PDF « Mouvements du mois » de l'écran Employés (les PDF des écrans Entrants et STC / Sortie ont leurs propres permissions depuis `0016`) ; accordée à `SYSTEM_ADMIN` et aux rôles qui ont `PAIE_EXPORT` | V5 (`0005_permission_employee_export`) |
 | | `DOCUMENT_ADMIN_EDITER` | Imprimer les documents administratifs (attestation de travail) ; accordée à `SYSTEM_ADMIN` et `CHARGE_RH`, puis à `PAIE_MANAGER` (`0016`) | `0012_documents_administratifs` (KAN-320) |
 | Fonction | `FUNCTION_READ` | Consulter | V4 |
 | | `FUNCTION_WRITE` | Créer, modifier | V4 |

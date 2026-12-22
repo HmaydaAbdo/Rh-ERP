@@ -3,7 +3,6 @@ import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { fournirPermissions } from '../../../shared/testing/ecrans';
-import { EmployeeReferenceService } from '../../../shared/reference-data/employee-reference.service';
 import { NotificationService } from '../../../shared/ui/feedback/feedback.service';
 import { Employee } from '../../employee/models/employee.model';
 import { ribLisible } from '../../employee/models/rib';
@@ -30,25 +29,26 @@ describe('raisonsDomiciliationImpossible', () => {
     ]);
   });
 
+  it('ne dit pas manquant ce que l’utilisateur ne peut pas lire', () => {
+    expect(raisonsDomiciliationImpossible({ ...DOMICILIE, banque: null, rib: null }, false)).toEqual([]);
+  });
+
   it('groupe le RIB par quatre chiffres', () => {
     expect(ribLisible('111111111111111111111189')).toBe('1111 1111 1111 1111 1111 1189');
   });
 });
 
 describe('DomiciliationSalaireComponent', () => {
-  const service = { getById: vi.fn(), domiciliationSalaire: vi.fn() };
-  const references = { fetchPage: vi.fn(), fetchById: vi.fn() };
+  const service = { getById: vi.fn(), search: vi.fn(), domiciliationSalaire: vi.fn() };
 
   function afficher(employe: Employee) {
     service.getById.mockReset().mockReturnValue(of(employe));
-    references.fetchPage.mockReturnValue(of({ items: [], totalRecords: 0 }));
-    references.fetchById.mockReturnValue(of({ ...employe, displayLabel: employe.nomPrenom }));
+    service.search.mockReturnValue(of({ content: [employe], page: { totalElements: 1, number: 0, size: 20, totalPages: 1 } }));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        fournirPermissions(['DOCUMENT_ADMIN_EDITER', 'EMPLOYEE_READ']).providers,
+        fournirPermissions(['DOCUMENT_ADMIN_EDITER', 'EMPLOYEE_READ', 'EMPLOYEE_BANQUE_READ']).providers,
         { provide: EmployeeService, useValue: service },
-        { provide: EmployeeReferenceService, useValue: references },
         { provide: NotificationService, useValue: { add: vi.fn() } }
       ]
     });

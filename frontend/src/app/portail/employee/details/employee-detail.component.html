@@ -85,7 +85,11 @@
           @if (voitPersonnel()) {
             <div>
               <dt>Âge</dt>
-              <dd>{{ age() }} ans <small>né le {{ employee.dateNaissance | date: 'dd/MM/yyyy' }}</small></dd>
+              @if (naissanceInconnue()) {
+                <dd>Date inconnue <small>environ {{ age() }} ans, année {{ employee.dateNaissance | date: 'yyyy' }}</small></dd>
+              } @else {
+                <dd>{{ age() }} ans <small>né le {{ employee.dateNaissance | date: 'dd/MM/yyyy' }}</small></dd>
+              }
             </div>
           }
           @if (voitBanque()) {

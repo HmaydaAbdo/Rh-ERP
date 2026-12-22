@@ -30,6 +30,7 @@
       <div class="field">
         <label for="dateNaissance">Date de naissance <span class="field__req" aria-hidden="true">*</span></label>
         <stp-date-input inputId="dateNaissance" [formField]="form.dateNaissance" />
+        <small class="app-muted">Date inconnue : saisissez le 1er janvier de l’année.</small>
         <stp-field-error [field]="form.dateNaissance" />
       </div>
     }

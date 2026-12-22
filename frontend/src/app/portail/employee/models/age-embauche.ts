@@ -2,6 +2,11 @@
 export const AGE_MINIMUM = 15;
 export const AGE_MAJORITE = 18;
 
+/** Le 1er janvier vaut « date inconnue » (décision du propriétaire, 2026-12-18) : la même règle que l'API. */
+export function naissanceInconnue(naissance: string | null | undefined): boolean {
+  return !!naissance && naissance.slice(5, 10) === '01-01';
+}
+
 export function ageALEmbauche(naissance: Date, embauche: Date): number {
   const anniversairePasse =
     embauche.getMonth() > naissance.getMonth() ||

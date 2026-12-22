@@ -23,8 +23,8 @@
         <div><dt>Nom et prénom</dt><dd>{{ employe.nomPrenom }}</dd></div>
         <div><dt>CIN</dt><dd>{{ employe.cin }}</dd></div>
         <div><dt>Fonction</dt><dd>{{ employe.fonction.libelle || employe.fonction.abreviation }}</dd></div>
-        <div><dt>Matricule CNSS</dt><dd>{{ employe.matriculeCnss ?? 'Non renseigné' }}</dd></div>
-        <div><dt>Depuis le</dt><dd>{{ employe.dateDeclarationCnss ? (employe.dateDeclarationCnss | date: 'dd/MM/yyyy') : 'Non renseigné' }}</dd></div>
+        <div><dt>Matricule CNSS</dt><dd>{{ employe.matriculeCnss ?? (voitCnss() ? 'Non renseigné' : 'Non visible avec vos droits') }}</dd></div>
+        <div><dt>Depuis le</dt><dd>{{ employe.dateDeclarationCnss ? (employe.dateDeclarationCnss | date: 'dd/MM/yyyy') : voitCnss() ? 'Non renseigné' : 'Non visible avec vos droits' }}</dd></div>
         <div><dt>Statut</dt><dd>{{ employe.statut === 'ACTIF' ? 'En poste' : 'Sorti' }}</dd></div>
       </dl>
       @if (raisons().length > 0) {
