@@ -46,7 +46,7 @@ export class ColumnChooserComponent {
   protected readonly selection = linkedSignal<string[]>(() => [...this.state().selectedFields]);
 
   protected options(): SelectOption<string>[] {
-    return this.state().all.map((column) => ({ label: column.header, value: column.field }));
+    return this.state().all.map((column) => ({ label: column.header, value: column.field, groupe: column.theme }));
   }
 
   /** La sélection retenue (jamais vide) est reportée dans le champ, qui se resynchronise si la sienne a été ignorée. */

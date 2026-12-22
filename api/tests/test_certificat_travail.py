@@ -14,7 +14,10 @@ from openpyxl import Workbook, load_workbook
 
 from staport.domains.employee.attestation import APOSTROPHE
 from staport.domains.employee.certificat import Certificat, construire_docx
-from staport.domains.employee.models import Civilite
+from staport.domains.employee.droits import DroitsEmploye
+from staport.domains.employee.models import Civilite, EmployeeStatut
+from staport.domains.employee.schemas import EmployeeReponse, FonctionResume
+from staport.domains.employee.service import masquer
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 ENTETE = ["CIN", "Mois de sortie", "Matricule CNSS", "Début de déclaration", "Fin de déclaration"]
@@ -344,3 +347,50 @@ def test_le_charge_rh_complete_les_dates_et_delivre_le_certificat(
 
     charge.importer([x["cin"], None, None, datetime(2024, 2, 5), datetime(2024, 6, 30)])
     assert charge.certificat(x["id"], "2024-06").status_code == 200
+
+
+def test_liste_montre_la_sortie_d_un_employe_sorti(rh: Rh) -> None:
+    """Vue Tableau (KAN-368) : dernière sortie d'un sorti, rien pour qui est revenu, et tri sur ces colonnes."""
+
+    def liste(tri: str) -> list[dict[str, Any]]:
+        return rh.appeler("POST", f"/search?sort={tri}", {"cin": f"CT{rh.marque}"})["content"]
+
+    parti = rh.embaucher("Q", dateDeclarationCnss="2024-02-05")
+    rh.sortir(parti["id"], "2024-06", dateFinDeclarationCnss="2024-06-28")
+    revenu = rh.embaucher("R")
+    rh.sortir(revenu["id"], "2024-05")
+    rh.reembaucher(revenu["id"], "2024-09-02")
+    tard = rh.embaucher("S")
+    rh.sortir(tard["id"], "2024-08", motif="Abandon")
+    ids = {parti["id"], revenu["id"], tard["id"]}
+
+    lignes = {x["id"]: x for x in liste("nomPrenom,asc")}
+    vus = {i: (lignes[i]["periodeSortie"], lignes[i]["motifSortie"], lignes[i]["dateFinDeclarationCnss"]) for i in ids}
+    assert vus == {
+        parti["id"]: ("2024-06", "STC", "2024-06-28"),
+        revenu["id"]: (None, None, None),
+        tard["id"]: ("2024-08", "Abandon", None),
+    }
+
+    def ordre(tri: str) -> list[int]:
+        return [x["id"] for x in liste(tri) if x["id"] in ids]
+
+    assert ordre("periodeSortie,desc") == [tard["id"], parti["id"], revenu["id"]]
+    assert ordre("periodeSortie,asc") == [parti["id"], tard["id"], revenu["id"]]
+    assert ordre("dateFinDeclarationCnss,desc")[0] == parti["id"]
+    for tri in ("civilite", "rib", "matriculeCnss", "dateDeclarationCnss", "motifSortie"):
+        assert set(ordre(f"{tri},asc")) == ids
+
+
+def test_fin_de_declaration_et_tris_suivent_les_droits() -> None:
+    lecteur = DroitsEmploye.de({"EMPLOYEE_READ"})
+    assert {"dateFinDeclarationCnss", "matriculeCnss", "rib"} <= lecteur.tris_interdits()
+    assert not {"periodeSortie", "motifSortie", "civilite"} & lecteur.tris_interdits()
+    fiche = EmployeeReponse(
+        id=1, version=0, nom_prenom="X", cin="X1", date_naissance=None, date_embauche=date(2024, 1, 1),
+        fonction=FonctionResume(id=1, abreviation="F"), chantier=None, equipe=None, salaire=None, type_salaire=None,
+        statut=EmployeeStatut.INACTIF, matricule_cnss=None, date_declaration_cnss=None, civilite=None,
+        periode_sortie=202406, motif_sortie="STC", date_fin_declaration_cnss=date(2024, 6, 28),
+    )  # fmt: skip
+    vue = masquer(fiche, lecteur)
+    assert (vue.periode_sortie, vue.motif_sortie, vue.date_fin_declaration_cnss) == (202406, "STC", None)

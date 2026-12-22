@@ -1,9 +1,11 @@
 from collections.abc import Sequence
+from datetime import date
 from typing import Any
 
 from pydantic.alias_generators import to_camel
 from sqlalchemy import ColumnElement, and_, case, extract, func, or_, select
 from sqlalchemy import inspect as sa_inspect
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -23,11 +25,25 @@ _FONCTION = aliased(Fonction)
 _CHANTIER = aliased(Chantier)
 _EQUIPE = aliased(Equipe)
 _BANQUE = aliased(Banque)
+# La dernière sortie de chacun, celle de la période que montre la fiche d'un employé sorti.
+_SORTIE = (
+    select(
+        EmployeeSortie.employee_id,
+        EmployeeSortie.periode,
+        EmployeeSortie.motif,
+        EmployeeSortie.date_fin_declaration_cnss,
+    )
+    .ext(distinct_on(EmployeeSortie.employee_id))
+    .order_by(EmployeeSortie.employee_id, EmployeeSortie.periode.desc(), EmployeeSortie.id.desc())
+    .subquery("derniere_sortie")
+)
 _JOINTURES: dict[str, tuple[Any, ColumnElement[bool]]] = {
     "fonction": (_FONCTION, _FONCTION.id == Employee.fonction_id),
     "chantier": (_CHANTIER, _CHANTIER.id == Employee.chantier_id),
     "equipe": (_EQUIPE, _EQUIPE.id == Employee.equipe_id),
     "banque": (_BANQUE, _BANQUE.id == Employee.banque_id),
+    # Revenu en poste, un employé n'a plus de sortie en cours : sa ligne n'en montre pas, le tri non plus.
+    "sortie": (_SORTIE, and_(_SORTIE.c.employee_id == Employee.id, Employee.statut == EmployeeStatut.INACTIF)),
 }
 # Nom de tri public (celui du JSON) -> (colonne, jointure externe nécessaire ou None).
 _TRIS: dict[str, tuple[Any, str | None]] = {
@@ -45,6 +61,13 @@ _TRIS: dict[str, tuple[Any, str | None]] = {
     "equipe.libelle": (_EQUIPE.libelle, "equipe"),
     "banque.sigle": (_BANQUE.sigle, "banque"),
     "banque.nom": (_BANQUE.nom, "banque"),
+    "rib": (Employee.rib, None),
+    "civilite": (Employee.civilite, None),
+    "matriculeCnss": (Employee.matricule_cnss, None),
+    "dateDeclarationCnss": (Employee.date_declaration_cnss, None),
+    "dateFinDeclarationCnss": (_SORTIE.c.date_fin_declaration_cnss, "sortie"),
+    "periodeSortie": (_SORTIE.c.periode, "sortie"),
+    "motifSortie": (_SORTIE.c.motif, "sortie"),
 }
 # Le tri accepte toute propriété de l'association (`chantier.designation`, `equipe.code`…), pas seulement
 # celles que l'écran utilise : mêmes noms (camelCase des attributs) pour les trois associations.
@@ -110,6 +133,12 @@ async def dernieres_sorties(s: AsyncSession, identifiants: Sequence[int]) -> dic
     return {i: p for i, p in (await s.execute(q)).all()}
 
 
+async def derniers_departs(s: AsyncSession, identifiants: Sequence[int]) -> dict[int, tuple[int, str, date | None]]:
+    """La dernière sortie de chacun `(mois, motif, fin de déclaration CNSS)` ; absente pour qui n'est jamais sorti."""
+    q = select(_SORTIE).where(_SORTIE.c.employee_id.in_(identifiants))
+    return {i: (periode, motif, fin) for i, periode, motif, fin in (await s.execute(q)).all()}
+
+
 def filtres(c: EmployeeRecherche) -> list[ColumnElement[bool]]:
     """Filtres de la recherche, partagés par la liste, l'analyse et les regroupements."""
     f: list[ColumnElement[bool]] = []
@@ -163,8 +192,10 @@ async def rechercher(s: AsyncSession, c: EmployeeRecherche, p: Pagination) -> tu
     for jointure in dict.fromkeys(j for (_, j), _ in criteres if j):
         cible, condition = _JOINTURES[jointure]
         q = q.outerjoin(cible, condition)
-    for (colonne, _), asc in criteres:
-        q = q.order_by(colonne.asc() if asc else colonne.desc())
+    for (colonne, jointure), asc in criteres:
+        sens = colonne.asc() if asc else colonne.desc()
+        # Trier par une colonne de la sortie montre d'abord les sortis, dans les deux sens.
+        q = q.order_by(sens.nulls_last() if jointure == "sortie" else sens)
     q = q.order_by(Employee.id.asc()).limit(p.taille).offset(p.decalage)
     return (await s.execute(q)).scalars().all(), total
 

@@ -13,6 +13,8 @@ export interface SelectOption<V = unknown> {
   value: V;
   /** Code court affiché à côté du libellé métier lorsqu'il existe. */
   code?: string;
+  /** Titre sous lequel l'option est rangée ; les options d'un même groupe se suivent. */
+  groupe?: string;
 }
 
 const POSITIONS: ConnectedPosition[] = [

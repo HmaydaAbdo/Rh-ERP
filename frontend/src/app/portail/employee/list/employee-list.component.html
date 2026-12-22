@@ -34,6 +34,39 @@
         @case ('banque') {
           {{ employee.banque?.sigle ?? '-' }}
         }
+        @case ('rib') {
+          {{ employee.rib ? ribLisible(employee.rib) : '-' }}
+        }
+        @case ('civilite') {
+          {{ employee.civilite === 'MADAME' ? 'Madame' : employee.civilite === 'MONSIEUR' ? 'Monsieur' : '-' }}
+        }
+        @case ('dateNaissance') {
+          @if (!employee.dateNaissance) {
+            -
+          } @else if (naissanceInconnue(employee.dateNaissance)) {
+            Inconnue <span class="text-muted text-xs">environ {{ age(employee.dateNaissance) }} ans</span>
+          } @else {
+            {{ employee.dateNaissance | date: 'dd/MM/yyyy' }} <span class="text-muted text-xs">{{ age(employee.dateNaissance) }} ans</span>
+          }
+        }
+        @case ('anciennete') {
+          {{ anciennete(employee) }}
+        }
+        @case ('matriculeCnss') {
+          {{ employee.matriculeCnss ?? '-' }}
+        }
+        @case ('dateDeclarationCnss') {
+          {{ (employee.dateDeclarationCnss | date: 'dd/MM/yyyy') ?? '-' }}
+        }
+        @case ('dateFinDeclarationCnss') {
+          {{ (employee.dateFinDeclarationCnss | date: 'dd/MM/yyyy') ?? '-' }}
+        }
+        @case ('periodeSortie') {
+          {{ employee.periodeSortie ? libellePeriode(employee.periodeSortie) : '-' }}
+        }
+        @case ('motifSortie') {
+          {{ employee.motifSortie ? libelleMotif(employee.motifSortie) : '-' }}
+        }
         @case ('salaire') {
           @if (employee.salaire) {
             {{ employee.salaire | number: '1.0-0' }} <span class="text-muted text-xs">{{ employee.typeSalaire === 'JOURNALIER' ? '/ jour' : '/ mois' }}</span>

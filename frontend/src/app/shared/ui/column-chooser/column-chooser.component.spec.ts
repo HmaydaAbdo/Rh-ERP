@@ -57,6 +57,15 @@ describe('ColumnChooserComponent', () => {
     expect(champ().getAttribute('aria-label')).toBe('Choisir les colonnes visibles');
   });
 
+  it('range les colonnes sous leur thème', async () => {
+    await afficher();
+    hote.etat.set(new ColumnState([{ field: 'nom', header: 'Nom', theme: 'Identité' }, { field: 'cin', header: 'CIN', theme: 'Identité' }, { field: 'rib', header: 'RIB', theme: 'Paiement' }]));
+    await stabiliser();
+    await ouvrir();
+
+    expect(Array.from(document.querySelectorAll('[role="listbox"] > li')).map((e) => e.textContent?.trim())).toEqual(['Identité', 'Nom', 'CIN', 'Paiement', 'RIB']);
+  });
+
   it('liste toutes les colonnes, cochées quand elles sont visibles', async () => {
     await afficher();
 

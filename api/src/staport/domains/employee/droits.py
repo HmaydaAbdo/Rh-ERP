@@ -106,8 +106,8 @@ GROUPES: dict[Groupe, GroupeChamps] = {
 TRIS_PAR_GROUPE: dict[Groupe, frozenset[str]] = {
     Groupe.PERSONNEL: frozenset({"dateNaissance", "date_naissance"}),
     Groupe.REMUNERATION: frozenset({"salaire", "typeSalaire", "type_salaire"}),
-    Groupe.CNSS: frozenset({"matriculeCnss", "dateDeclarationCnss"}),
-    Groupe.BANQUE: frozenset({"banque.sigle", "banque.nom"}),
+    Groupe.CNSS: frozenset({"matriculeCnss", "dateDeclarationCnss", "dateFinDeclarationCnss"}),
+    Groupe.BANQUE: frozenset({"banque.sigle", "banque.nom", "rib"}),
 }
 
 # Création et import de fiches : ces groupes doivent tous être modifiables (la Rémunération est facultative :

@@ -31,6 +31,14 @@ export const ACTIONS_EMPLOYE = {
   exporter: 'EMPLOYEE_EXPORT'
 } as const;
 
+type ColonnesTableau = 'CNSS' | 'SORTIE';
+
+/** Colonnes du tableau qu'un rôle ne montre pas, bien qu'il ait le droit de les lire (décision du propriétaire, 2026-12-22, KAN-368). */
+const COLONNES_MASQUEES: Record<string, readonly ColonnesTableau[]> = {
+  PAIE_MANAGER: ['CNSS'],
+  CHARGE_RH: ['SORTIE']
+};
+
 @Injectable({ providedIn: 'root' })
 export class EmployeeDroits {
   private readonly auth = inject(AuthService);
@@ -65,4 +73,17 @@ export class EmployeeDroits {
   readonly voitBanque = computed(() => this.lit('BANQUE'));
   readonly voitRemuneration = computed(() => this.lit('REMUNERATION'));
   readonly voitCnss = computed(() => this.lit('CNSS'));
+  readonly voitPersonnel = computed(() => this.lit('PERSONNEL'));
+  /**
+   * Colonnes CNSS et sortie du tableau des employés, moins celles que le rôle ne montre pas (`COLONNES_MASQUEES`). Simple
+   * choix d'affichage : la fiche et l'export suivent toujours les droits.
+   */
+  readonly colonnesCnss = computed(() => this.voitCnss() && !this.masque('CNSS'));
+  readonly colonnesSortie = computed(() => !this.masque('SORTIE'));
+
+  /** Avec plusieurs rôles, une colonne n'est masquée que si tous la masquent. */
+  private masque(colonnes: ColonnesTableau): boolean {
+    const roles = this.auth.user()?.roles ?? [];
+    return roles.length > 0 && roles.every(({ nom }) => COLONNES_MASQUEES[nom]?.includes(colonnes) ?? false);
+  }
 }

@@ -4,17 +4,22 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { distinctUntilChanged, finalize, map, skip, Subscription } from 'rxjs';
 
+import { AuthService } from '../../../core/auth/services/auth.service';
 import { CollectionTableComponent, CollectionTableConfig } from '../../../shared/ui/collection-table/collection-table.component';
 import { lireAffichage, parametresAffichage } from '../../../shared/table/affichage-liste';
 import { ColumnState } from '../../../shared/table/table-columns';
 import { BadgeComponent } from '../../../shared/ui/badge/badge.component';
 import { MenuAction, MenuButtonComponent } from '../../../shared/ui/menu/menu-button.component';
 import { TableCellDirective, TableCompactRowDirective, TableLazyLoadEvent, TableRowActionsDirective } from '../../../shared/ui/table/table.component';
+import { libellePeriode } from '../../paie/paie-format';
+import { formaterAnciennete, libelleMotif } from '../../sortie/list/sortie-list.component';
 import { EmployeeDossiers } from '../filtres/employee-dossiers.service';
 import { EmployeeFiltres, lireFiltres, memesFiltres, versCriteres } from '../filtres/employee-filtres';
+import { moisAnciennete, moisRevolus, naissanceInconnue } from '../models/age-embauche';
 import { EmployeeDroits } from '../models/employee-droits';
 import { Employee } from '../models/employee.model';
 import { libelleStatutEmploye } from '../models/employee-statut';
+import { ribLisible } from '../models/rib';
 import { EmployeeService } from '../services/employee.service';
 import { EmployeeReembaucheComponent } from '../reembauche/employee-reembauche.component';
 import { EmployeeSortieComponent } from '../sortie/employee-sortie.component';
@@ -40,19 +45,60 @@ export class EmployeeListComponent {
   protected readonly libelleStatut = libelleStatutEmploye;
   private readonly droits = inject(EmployeeDroits);
 
-  /** Le salaire n'a de colonne que pour qui voit la rémunération (le serveur ne l'envoie qu'à lui) ; vide, il est « À compléter ». */
-  protected readonly columns = new ColumnState([
-    { field: 'nomPrenom', header: 'Nom & prénom', minWidth: 200 },
-    // L'état suit le nom : il reste visible sans défilement, même sur un petit écran.
-    { field: 'statut', header: 'Statut' },
-    { field: 'cin', header: 'CIN' },
-    { field: 'fonction', header: 'Fonction', sortField: 'fonction.abreviation' },
-    { field: 'chantier', header: 'Chantier', sortField: 'chantier.code' },
-    ...(this.droits.voitRemuneration() ? [{ field: 'salaire', header: 'Salaire', align: 'text-end' }] : []),
-    { field: 'equipe', header: 'Équipe', sortField: 'equipe.libelle' },
-    { field: 'dateEmbauche', header: "Date d'embauche" },
-    ...(this.droits.voitBanque() ? [{ field: 'banque', header: 'Banque', sortField: 'banque.sigle' }] : [])
-  ]);
+  /**
+   * Une colonne par champ que l'utilisateur voit, réunies par thème dans l'ordre choisi par le propriétaire (KAN-368) ; un thème
+   * sans colonne disparaît. Chacun masque et ordonne les siennes, son choix est retenu. Le salaire n'a de colonne que pour qui voit
+   * la rémunération (le serveur ne l'envoie qu'à lui) ; vide, il est « À compléter ».
+   */
+  protected readonly columns = new ColumnState(
+    [
+      { theme: 'Identité', field: 'cin', header: 'CIN', pinned: true },
+      { theme: 'Identité', field: 'nomPrenom', header: 'Nom & prénom', minWidth: 200, pinned: true },
+      { theme: 'Identité', field: 'civilite', header: 'Civilité' },
+      ...(this.droits.voitPersonnel() ? [{ theme: 'Identité', field: 'dateNaissance', header: 'Date de naissance', shortHeader: 'Naissance' }] : []),
+      { theme: 'Emploi', field: 'chantier', header: 'Chantier', sortField: 'chantier.code' },
+      { theme: 'Emploi', field: 'fonction', header: 'Fonction', sortField: 'fonction.abreviation' },
+      { theme: 'Emploi', field: 'equipe', header: 'Équipe', sortField: 'equipe.libelle' },
+      { theme: 'Emploi', field: 'statut', header: 'Statut' },
+      { theme: 'Emploi', field: 'dateEmbauche', header: "Date d'embauche" },
+      // Même ordre que la date d'embauche, à l'envers : c'est elle qui se trie.
+      { theme: 'Emploi', field: 'anciennete', header: 'Ancienneté', sortable: false },
+      ...(this.droits.colonnesCnss()
+        ? [
+            { theme: 'CNSS', field: 'matriculeCnss', header: 'Matricule CNSS', shortHeader: 'Matricule' },
+            { theme: 'CNSS', field: 'dateDeclarationCnss', header: 'Début de déclaration CNSS', shortHeader: 'Début' },
+            { theme: 'CNSS', field: 'dateFinDeclarationCnss', header: 'Fin de déclaration CNSS', shortHeader: 'Fin' }
+          ]
+        : []),
+      ...(this.droits.voitRemuneration() ? [{ theme: 'Paiement', field: 'salaire', header: 'Salaire', align: 'text-end' }] : []),
+      ...(this.droits.voitBanque()
+        ? [
+            { theme: 'Paiement', field: 'banque', header: 'Banque', sortField: 'banque.sigle' },
+            { theme: 'Paiement', field: 'rib', header: 'RIB' }
+          ]
+        : []),
+      ...(this.droits.colonnesSortie()
+        ? [
+            { theme: 'Sortie', field: 'motifSortie', header: 'Motif de sortie', shortHeader: 'Motif' },
+            { theme: 'Sortie', field: 'periodeSortie', header: 'Mois de sortie', shortHeader: 'Mois' }
+          ]
+        : [])
+    ],
+    `staport-colonnes-employes-${inject(AuthService).user()?.id ?? 0}`
+  );
+
+  protected readonly libellePeriode = libellePeriode;
+  protected readonly libelleMotif = libelleMotif;
+  protected readonly ribLisible = ribLisible;
+  protected readonly naissanceInconnue = naissanceInconnue;
+
+  protected age(naissance: string): number {
+    return Math.floor(moisRevolus(naissance) / 12);
+  }
+
+  protected anciennete(employee: Employee): string {
+    return formaterAnciennete(moisAnciennete(employee.dateEmbauche, employee.periodeSortie));
+  }
 
   private readonly employeeService = inject(EmployeeService);
   private readonly router = inject(Router);

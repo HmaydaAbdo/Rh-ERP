@@ -273,7 +273,8 @@
   --table-row-height: 2.25rem;
   --table-header-height: 2.125rem;
   /* Hauteur des lignes d'un tableau avant qu'il défile : l'écran moins la barre, le titre, les filtres et la pagination */
-  --table-max-body-height: max(16rem, calc(100dvh - 21.25rem));
+  --table-chrome-height: 21.25rem;
+  --table-max-body-height: max(16rem, calc(100dvh - var(--table-chrome-height)));
   --table-header-bg: var(--color-surface-sunken);
   --table-border: var(--color-border-strong);
   --table-border-light: var(--color-border);
@@ -350,7 +351,7 @@
     --control-font-size: 1rem;
     --table-row-height: 2.75rem;
     // Barre, filtres et pagination sont plus hauts au doigt
-    --table-max-body-height: max(16rem, calc(100dvh - 24rem));
+    --table-chrome-height: 24rem;
   }
 }
 

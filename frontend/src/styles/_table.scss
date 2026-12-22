@@ -35,6 +35,33 @@
     scroll-padding-block-start: var(--table-header-height);
   }
 
+  // Colonnes réunies par thème : le nom du thème au-dessus, un trait franc entre deux thèmes
+  &.stp-table--themes .ag-grid-viewport {
+    scroll-padding-block-start: calc(var(--table-header-height) * 2);
+  }
+
+  // La ligne des thèmes prend sa hauteur sur les lignes : la pagination reste à l'écran
+  @media (min-width: 768px) {
+    &.stp-table--themes {
+      --table-max-body-height-themes: max(16rem, calc(100dvh - var(--table-chrome-height) - var(--table-header-height)));
+    }
+  }
+
+  .ag-header-group-cell {
+    color: var(--color-primary);
+    font-weight: 600;
+  }
+
+  .stp-table__suite-theme .ag-header-group-text {
+    opacity: 0;
+  }
+
+  .ag-cell.stp-table__debut-theme,
+  .ag-header-cell.stp-table__debut-theme,
+  .ag-header-group-cell.stp-table__debut-theme {
+    border-inline-start: 1px solid var(--table-border);
+  }
+
   .stp-table__actions stp-menu-button {
     display: flex;
   }

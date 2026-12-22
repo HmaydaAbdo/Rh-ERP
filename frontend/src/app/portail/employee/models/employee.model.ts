@@ -44,6 +44,10 @@ export interface Employee {
   /** Domiciliation du salaire : banque et RIB vont ensemble ; absents (undefined) pour qui n'a pas le droit de les lire. */
   banque?: { id: number; nom: string; sigle: string; genreDirecteur?: GenreDirecteur | null } | null;
   rib?: string | null;
+  /** Dernière sortie (`AAAA-MM`) d'un employé sorti ; vides en poste. La fin de déclaration demande la lecture de la CNSS. */
+  periodeSortie?: string | null;
+  motifSortie?: string | null;
+  dateFinDeclarationCnss?: string | null;
 }
 
 /** Sans le droit de modifier la rémunération, salaire et type restent absents : la fiche naît « Salaire à compléter ».

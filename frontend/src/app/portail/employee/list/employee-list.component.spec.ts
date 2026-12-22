@@ -35,7 +35,7 @@ describe('EmployeeListComponent', () => {
   const lancer = (nom: string, action: string): void => actionsDe(nom).find((a) => a.label === action)!.command();
   const criteres = () => service.search.mock.lastCall![0];
 
-  async function afficher(url = '/employees', permissions: string[] = TOUTES): Promise<void> {
+  async function afficher(url = '/employees', permissions: string[] = TOUTES, roles: string[] = []): Promise<void> {
     service = {
       search: vi.fn().mockReturnValue(of(page(EMPLOYES))),
       delete: vi.fn().mockReturnValue(of(undefined)),
@@ -45,7 +45,7 @@ describe('EmployeeListComponent', () => {
       providers: [
         provideRouter([{ path: 'employees', component: EmployeeListComponent }]),
         { provide: LOCALE_ID, useValue: 'fr-FR' },
-        fournirPermissions(permissions).providers,
+        fournirPermissions(permissions, roles).providers,
         { provide: EmployeeService, useValue: service }
       ]
     });
@@ -60,16 +60,16 @@ describe('EmployeeListComponent', () => {
     await afficher();
 
     expect(service.search.mock.lastCall![1]).toEqual({ page: 0, size: 20, sort: 'nomPrenom,asc' });
-    const ligne = (i: number) => lignesGrille(racine())[i].cells.slice(0, 7).map((td) => td.textContent?.trim());
-    expect(ligne(0)).toEqual(['Ali Alaoui', 'En poste', 'AB123', 'MACON', 'C196', 'Opérateurs', '02/11/2020']);
-    expect(ligne(1)).toEqual(['Zahra Idrissi', 'Sorti', 'CD456', 'CHAUFFEUR', 'C168', '-', '14/05/2018']);
+    const ligne = (i: number) => lignesGrille(racine())[i].cells.slice(0, 8).map((td) => td.textContent?.trim());
+    expect(ligne(0)).toEqual(['AB123', 'Ali Alaoui', '-', 'C196', 'MACON', 'Opérateurs', 'En poste', '02/11/2020']);
+    expect(ligne(1)).toEqual(['CD456', 'Zahra Idrissi', '-', 'C168', 'CHAUFFEUR', '-', 'Sorti', '14/05/2018']);
     expect(racine().querySelector('.app-table-bar__total')?.textContent?.trim()).toBe('2 employés');
     expect(racine().querySelector('app-collection-table stp-table')).not.toBeNull();
   });
 
   it('montre le salaire et son unité à qui peut lire la rémunération, et seulement à lui', async () => {
     await afficher('/employees', [...TOUTES, 'EMPLOYEE_REMUNERATION_READ']);
-    const salaires = () => lignesGrille(racine()).map((tr) => tr.cells[5].textContent?.replace(/\s+/g, ' ').trim());
+    const salaires = () => lignesGrille(racine()).map((tr) => tr.cells[9].textContent?.replace(/\s+/g, ' ').trim());
 
     expect(Array.from(racine().querySelectorAll('.ag-header-cell')).map((th) => th.textContent?.trim())).toContain('Salaire');
     expect(salaires()).toEqual(['4 000 / mois', '120 / jour']);
@@ -77,6 +77,90 @@ describe('EmployeeListComponent', () => {
     TestBed.resetTestingModule();
     await afficher();
     expect(Array.from(racine().querySelectorAll('.ag-header-cell')).map((th) => th.textContent?.trim())).not.toContain('Salaire');
+  });
+
+  describe('colonnes selon le rôle (KAN-368)', () => {
+    const LECTURES = ['EMPLOYEE_PERSONNEL_READ', 'EMPLOYEE_CNSS_READ', 'EMPLOYEE_BANQUE_READ'];
+    const COMMUNES = ['nomPrenom', 'statut', 'cin', 'fonction', 'chantier', 'equipe', 'dateEmbauche', 'banque', 'rib', 'civilite', 'dateNaissance', 'anciennete', 'periodeSortie', 'motifSortie'];
+    const CNSS = ['matriculeCnss', 'dateDeclarationCnss', 'dateFinDeclarationCnss'];
+    const colonnes = () => (harness.routeDebugElement!.componentInstance as EmployeeListComponent)['columns'];
+    const proposees = () => colonnes().all.map((c) => c.field).sort();
+
+    afterEach(() => localStorage.clear());
+
+    it('donne toutes les colonnes à l’administrateur, même s’il est aussi gestionnaire de paie', async () => {
+      await afficher('/employees', [...TOUTES, ...LECTURES, 'EMPLOYEE_REMUNERATION_READ'], ['SYSTEM_ADMIN', 'PAIE_MANAGER']);
+
+      expect(proposees()).toEqual([...COMMUNES, ...CNSS, 'salaire'].sort());
+    });
+
+    it('donne au gestionnaire de paie le salaire, sans la banque ni la CNSS qu’il a pourtant le droit de lire', async () => {
+      await afficher('/employees', [...TOUTES, 'EMPLOYEE_PERSONNEL_READ', 'EMPLOYEE_CNSS_READ', 'EMPLOYEE_REMUNERATION_READ'], ['PAIE_MANAGER']);
+
+      expect(proposees()).toEqual([...COMMUNES.filter((c) => !['banque', 'rib'].includes(c)), 'salaire'].sort());
+    });
+
+    it('donne au Chargé RH la CNSS, sans le salaire ni la sortie', async () => {
+      await afficher('/employees', [...TOUTES, ...LECTURES], ['CHARGE_RH']);
+
+      expect(proposees()).toEqual([...COMMUNES.filter((c) => !c.endsWith('Sortie')), ...CNSS].sort());
+    });
+
+    it('ne propose pas les colonnes d’un groupe que l’utilisateur ne lit pas', async () => {
+      await afficher();
+
+      expect(proposees()).toEqual(COMMUNES.filter((c) => !['banque', 'rib', 'dateNaissance'].includes(c)).sort());
+    });
+
+    it('réunit les colonnes par thème, dans l’ordre choisi, sans les thèmes que le rôle ne voit pas', async () => {
+      const themes = () => [...new Set(Array.from(racine().querySelectorAll('.ag-header-group-cell')).map((e) => e.textContent?.trim()).filter(Boolean))];
+      await afficher('/employees', [...TOUTES, ...LECTURES, 'EMPLOYEE_REMUNERATION_READ'], ['SYSTEM_ADMIN']);
+      expect(themes()).toEqual(['Identité', 'Emploi', 'CNSS', 'Paiement', 'Sortie']);
+      expect(colonnes().all.map((c) => c.field)).toEqual([
+        'cin', 'nomPrenom', 'civilite', 'dateNaissance', 'chantier', 'fonction', 'equipe', 'statut', 'dateEmbauche', 'anciennete',
+        ...CNSS, 'salaire', 'banque', 'rib', 'motifSortie', 'periodeSortie'
+      ]);
+
+      TestBed.resetTestingModule();
+      await afficher('/employees', [...TOUTES, ...LECTURES], ['CHARGE_RH']);
+      expect(themes()).toEqual(['Identité', 'Emploi', 'CNSS', 'Paiement']);
+    });
+
+    it('retient les colonnes masquées d’une visite à l’autre', async () => {
+      await afficher();
+      colonnes().setSelected(['nomPrenom', 'cin']);
+
+      TestBed.resetTestingModule();
+      await afficher();
+
+      expect(colonnes().visible.map((c) => c.field)).toEqual(['cin', 'nomPrenom']);
+    });
+
+    it('affiche la sortie, la déclaration et l’ancienneté arrêtée au mois de sortie', async () => {
+      const sorti: Employee = {
+        ...EMPLOYES[1], civilite: 'MADAME', matriculeCnss: '123456789', dateDeclarationCnss: '2018-05-20', dateFinDeclarationCnss: '2020-07-31',
+        periodeSortie: '2020-07', motifSortie: 'STC'
+      };
+      localStorage.setItem('staport-colonnes-employes-1', JSON.stringify({ ordre: [], masquees: ['statut', 'cin', 'fonction', 'chantier', 'equipe', 'dateEmbauche', 'banque', 'rib'] }));
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([{ path: 'employees', component: EmployeeListComponent }]),
+          { provide: LOCALE_ID, useValue: 'fr-FR' },
+          fournirPermissions([...TOUTES, ...LECTURES]).providers,
+          { provide: EmployeeService, useValue: { search: vi.fn().mockReturnValue(of(page([sorti]))) } }
+        ]
+      });
+      harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/employees', EmployeeListComponent);
+      await harness.fixture.whenStable();
+      await attendreGrille(harness.fixture);
+      harness.detectChanges();
+
+      const cellules = lignesGrille(racine())[0].cells.map((td) => td.textContent?.replace(/\s+/g, ' ').trim());
+      expect(cellules[1]).toBe('Madame');
+      expect(cellules[2]).toMatch(/^Inconnue environ \d+ ans$/);
+      expect(cellules.slice(3, 9)).toEqual(['2 ans 2 mois', '123456789', '20/05/2018', '31/07/2020', 'STC', 'juillet 2020']);
+    });
   });
 
   it('signale « À compléter » une fiche créée sans salaire', async () => {
@@ -95,7 +179,7 @@ describe('EmployeeListComponent', () => {
     await attendreGrille(harness.fixture);
     harness.detectChanges();
 
-    expect(lignesGrille(racine())[0].cells[5].textContent).toContain('À compléter');
+    expect(lignesGrille(racine())[0].cells[9].textContent).toContain('À compléter');
   });
 
   describe('filtres de l’URL', () => {

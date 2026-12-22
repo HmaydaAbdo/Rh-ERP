@@ -1,4 +1,4 @@
-<div class="stp-table" [class.stp-table--loading]="loading()" [attr.aria-busy]="loading()">
+<div class="stp-table" [class.stp-table--loading]="loading()" [class.stp-table--themes]="avecThemes()" [attr.aria-busy]="loading()">
   @if (enListe()) {
     <div class="stp-table__tri">
       <stp-select [clearable]="false" ariaLabel="Trier par" placeholder="Trier par" [options]="trisProposes()" [value]="sortField()" (valueChange)="trierPar($event)" />

@@ -176,7 +176,11 @@ async def reponses(s: AsyncSession, employes: list[Employee]) -> list[EmployeeRe
             )
         ).all()
     }
-    sorties = await repository.dernieres_sorties(s, [x.id for x in employes])
+    departs = await repository.derniers_departs(s, [x.id for x in employes])
+    sorties = {i: periode for i, (periode, _, _) in departs.items()}
+    # Seul un employé sorti montre sa sortie : revenu, il est dans une nouvelle période.
+    partis = {x.id: departs[x.id] for x in employes if x.statut == EmployeeStatut.INACTIF and x.id in departs}
+    sans_depart = (None, None, None)
     return [
         EmployeeReponse(
             id=x.id,
@@ -198,8 +202,12 @@ async def reponses(s: AsyncSession, employes: list[Employee]) -> list[EmployeeRe
             civilite=x.civilite,
             banque=banques.get(x.banque_id) if x.banque_id is not None else None,
             rib=x.rib,
+            periode_sortie=periode,
+            motif_sortie=motif,
+            date_fin_declaration_cnss=fin,
         )
         for x in employes
+        for periode, motif, fin in (partis.get(x.id, sans_depart),)
     ]
 
 
@@ -217,6 +225,7 @@ def masquer(r: EmployeeReponse, droits: DroitsEmploye) -> EmployeeReponse:
     if not droits.lit(Groupe.CNSS):
         r.matricule_cnss = None
         r.date_declaration_cnss = None
+        r.date_fin_declaration_cnss = None
         r.cnss_a_redeclarer = False
         r.cnss_a_declarer = False
     if not droits.lit(Groupe.BANQUE):

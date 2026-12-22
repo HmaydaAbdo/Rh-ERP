@@ -322,6 +322,10 @@ class EmployeeReponse(ModeleApi):
     # Vides quand l'appelant ne lit pas le groupe « banque et RIB » (`droits.py`).
     banque: BanqueResume | None = None
     rib: str | None = None
+    # Dernière sortie d'un employé sorti (KAN-368) ; vides pour qui est en poste, même s'il est revenu.
+    periode_sortie: PeriodePaie | None = None
+    motif_sortie: str | None = None
+    date_fin_declaration_cnss: date | None = None
 
 
 EmployeesPage = Page[EmployeeReponse]

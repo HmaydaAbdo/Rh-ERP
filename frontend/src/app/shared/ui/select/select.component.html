@@ -74,7 +74,10 @@
         (valueChange)="onSelection($event)"
         (scroll)="onScroll($event)"
       >
-        @for (option of shown(); track option.value) {
+        @for (option of shown(); track option.value; let i = $index) {
+          @if (option.groupe && option.groupe !== shown()[i - 1]?.groupe) {
+            <li class="stp-select__groupe" role="presentation">{{ option.groupe }}</li>
+          }
           <li ngOption class="stp-select__option" [value]="option.value" [label]="option.label">
             <span class="stp-select__option-copy">
               @if (option.code) { <span class="stp-select__option-code">{{ option.code }}</span> }

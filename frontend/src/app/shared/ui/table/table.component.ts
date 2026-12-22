@@ -6,6 +6,7 @@ import {
   type CellKeyDownEvent,
   type FullWidthCellKeyDownEvent,
   type ColDef,
+  type ColGroupDef,
   type ColumnMovedEvent,
   type GridApi,
   type GridReadyEvent,
@@ -82,7 +83,7 @@ const THEME = themeQuartz.withParams({
   headerHeight: 'var(--table-header-height)',
   autoHeightMinBodyHeight: 'var(--table-row-height)',
   // Au-delà de l'écran, la grille défile elle-même : l'en-tête et la pagination restent en vue.
-  autoHeightMaxBodyHeight: 'var(--table-max-body-height)',
+  autoHeightMaxBodyHeight: 'var(--table-max-body-height-themes, var(--table-max-body-height))',
   cellHorizontalPadding: 10,
   wrapperBorder: { style: 'solid', width: 1, color: 'var(--table-border)' },
   headerRowBorder: { style: 'solid', width: 1, color: 'var(--table-border)' },
@@ -183,8 +184,21 @@ export class TableComponent<T extends object> {
       .map((c) => ({ value: this.sortKey(c), label: c.header }))
   );
 
-  protected readonly colDefs = computed<ColDef[]>(() => {
-    const definitions: ColDef[] = this.columns().map((colonne, index) => ({
+  protected readonly avecThemes = computed(() => this.columns().some((colonne) => colonne.theme));
+
+  /** Dans l'ordre de l'écran : la grille montre les colonnes figées d'abord. */
+  private readonly colonnesAffichees = computed(() => {
+    const colonnes = this.columns();
+    return [...colonnes.filter((colonne) => colonne.pinned), ...colonnes.filter((colonne) => !colonne.pinned)];
+  });
+
+  protected readonly colDefs = computed<(ColDef | ColGroupDef)[]>(() => {
+    const colonnes = this.colonnesAffichees();
+    const figees = colonnes.some((colonne) => colonne.pinned);
+    // Un trait sépare deux thèmes, de l'en-tête à la dernière ligne.
+    const debutTheme = (index: number): string | undefined =>
+      index > 0 && colonnes[index].theme !== colonnes[index - 1].theme ? 'stp-table__debut-theme' : undefined;
+    const definitions: ColDef[] = colonnes.map((colonne, index) => ({
       colId: colonne.field,
       field: colonne.field,
       headerName: colonne.shortHeader ?? colonne.header,
@@ -198,18 +212,19 @@ export class TableComponent<T extends object> {
       suppressMovable: !this.reorderable(),
       // Largeur = contenu : jamais de retour à la ligne ni de troncature, chaque colonne prend la place dont elle a besoin (`ajusterColonnes`).
       minWidth: colonne.minWidth ?? 60,
-      // La première colonne (l'identité de la ligne) reste en vue pendant le défilement horizontal.
-      pinned: index === 0 ? 'left' : null,
+      // L'identité de la ligne (à défaut, la première colonne) reste en vue pendant le défilement horizontal.
+      pinned: (figees ? colonne.pinned : index === 0) ? 'left' : null,
       lockPinned: true,
-      cellClass: [colonne.align, colonne.cellClass].filter(Boolean).join(' ') || undefined,
-      headerClass: colonne.align || undefined,
+      cellClass: [colonne.align, colonne.cellClass, debutTheme(index)].filter(Boolean).join(' ') || undefined,
+      headerClass: [colonne.align, debutTheme(index)].filter(Boolean).join(' ') || undefined,
       cellRenderer: this.cellRenderer,
       cellRendererParams: {
         resoudre: (params) => this.modeleCellule(params, colonne)
       } satisfies Pick<TableCellParams, 'resoudre'>
     }));
+    const groupes = this.avecThemes() ? this.reunirParTheme(definitions) : definitions;
     if (this.showActions()) {
-      definitions.push({
+      groupes.push({
         colId: COLONNE_ACTIONS,
         headerName: 'Actions',
         headerClass: 'stp-table__actions-header',
@@ -227,7 +242,7 @@ export class TableComponent<T extends object> {
         } satisfies Pick<TableCellParams, 'resoudre'>
       });
     }
-    return definitions;
+    return groupes;
   });
 
   private api: GridApi | null = null;
@@ -363,6 +378,28 @@ export class TableComponent<T extends object> {
       defaultState: { sort: null }
     });
     this.appliqueEtatTri = false;
+  }
+
+  /** Les colonnes voisines d'un même thème sous un en-tête commun ; elles se déplacent dans leur thème, sans en sortir. */
+  private reunirParTheme(definitions: ColDef[]): (ColDef | ColGroupDef)[] {
+    const groupes: ColGroupDef[] = [];
+    this.colonnesAffichees().forEach(({ theme = '' }, index) => {
+      const dernier = groupes.at(-1);
+      const memeTheme = dernier?.headerName === theme;
+      if (memeTheme && definitions[index].pinned === definitions[index - 1].pinned) {
+        dernier.children.push(definitions[index]);
+        return;
+      }
+      groupes.push({
+        groupId: `theme-${index}`,
+        headerName: theme,
+        // Un thème coupé par les colonnes figées n'affiche son nom qu'une fois ; un lecteur d'écran l'entend des deux côtés.
+        headerClass: memeTheme ? 'stp-table__suite-theme' : index > 0 ? 'stp-table__debut-theme' : undefined,
+        marryChildren: true,
+        children: [definitions[index]]
+      });
+    });
+    return groupes;
   }
 
   private modeleCellule(params: { data?: unknown; node: { rowPinned?: string | null } }, colonne: TableColumn) {

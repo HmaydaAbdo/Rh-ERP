@@ -54,6 +54,25 @@ test('retrouve la liste telle qu’on l’a quittée : page et filtres', async (
   await expect(page.getByRole('link', { name: 'FICTIF 21', exact: true })).toBeVisible();
 });
 
+test('montre les nouvelles colonnes et retient celles qu’on masque, même après un rechargement', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await ouvrir(page, [...GESTION, 'EMPLOYEE_PERSONNEL_READ', 'EMPLOYEE_CNSS_READ'], '/employees');
+  const choix = page.getByRole('combobox', { name: 'Choisir les colonnes visibles' });
+  await expect(choix).toHaveValue('Colonnes (16)');
+
+  await choix.click();
+  await expect(page.getByRole('listbox').getByText('Emploi', { exact: true })).toBeVisible();
+  await page.getByRole('option', { name: 'CIN', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(choix).toHaveValue('Colonnes (15)');
+
+  await page.reload();
+  await expect(choix).toHaveValue('Colonnes (15)');
+  await expect(page.getByRole('columnheader', { name: 'Statut' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'CIN', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: 'Paiement' })).toBeVisible();
+});
+
 test('ouvre la sortie d’un employé en deux clics, et montre ce qui va changer', async ({ page }) => {
   await ouvrir(page, GESTION, '/employees');
 

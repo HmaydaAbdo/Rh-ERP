@@ -492,8 +492,13 @@ La coque commune porte les onglets, actions et filtres pour `/employees`, `/empl
 l’URL et sont conservés entre vues et par le retour navigateur. Les sélecteurs de dimensions sont
 partagés, multiples, avec recherche serveur, pagination au défilement et navigation clavier.
 
-- **Tabulaire** : identité, fonction, chantier, équipe, date d’embauche, statut et salaire autorisé;
-  colonnes configurables, tri, pagination et actions de consultation/modification/suppression.
+- **Tabulaire** : une colonne par champ que le rôle voit ([liste par rôle](droits.md#colonnes-du-tableau-par-rôle)). Le mois
+  et le motif de sortie, comme la fin de déclaration CNSS, viennent de la dernière sortie d'un employé sorti ; ils restent
+  vides pour un employé revenu en poste. L'ancienneté s'arrête au mois de sortie. Les colonnes sont réunies par thème, sous un en-tête
+  commun : Identité, Emploi, CNSS, Paiement, Sortie ; un thème sans colonne pour le rôle disparaît. Le CIN et le nom restent en
+  vue pendant le défilement. Le bouton « Colonnes », rangé par thème, masque ou remet une colonne, et l'en-tête se glisse pour
+  changer l'ordre dans son thème : ce choix est retenu par utilisateur, sur son navigateur. Tri,
+  pagination et actions de consultation/modification/suppression.
   Les recherches précédentes sont annulées lors d’un changement de périmètre. Un échec affiche une
   erreur et un réessai, sans présenter les anciennes lignes comme résultat du filtre courant.
 - **Cartes** : chantier → équipe → fonction → employés; chaque sélection ajoute une étape au fil.

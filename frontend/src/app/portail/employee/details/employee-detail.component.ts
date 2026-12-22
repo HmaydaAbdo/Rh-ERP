@@ -20,7 +20,7 @@ import { Employee } from '../models/employee.model';
 import { libelleStatutEmploye } from '../models/employee-statut';
 import { EmployeeService } from '../services/employee.service';
 import { EmployeePeriodesComponent } from '../periodes/employee-periodes.component';
-import { naissanceInconnue } from '../models/age-embauche';
+import { moisRevolus, naissanceInconnue } from '../models/age-embauche';
 import { ribLisible } from '../models/rib';
 import { EmployeeCnssRedeclarationComponent } from '../cnss/employee-cnss-redeclaration.component';
 import { EmployeeReembaucheComponent } from '../reembauche/employee-reembauche.component';
@@ -29,12 +29,7 @@ import { EmployeeSuppressionComponent } from '../suppression/employee-suppressio
 
 /** Années et mois pleins entre deux dates (`aaaa-mm-jj`) et aujourd'hui. */
 function duree(depuis: string, aujourdhui: Date): { annees: number; mois: number } {
-  const [annee, mois, jour] = depuis.split('-').map(Number);
-  let total = (aujourdhui.getFullYear() - annee) * 12 + (aujourdhui.getMonth() + 1 - mois);
-  if (aujourdhui.getDate() < jour) {
-    total--;
-  }
-  total = Math.max(0, total);
+  const total = moisRevolus(depuis, aujourdhui);
   return { annees: Math.floor(total / 12), mois: total % 12 };
 }
 

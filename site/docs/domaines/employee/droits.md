@@ -156,6 +156,10 @@ Les assistants Paie et Heures supplémentaires, et la paie quand elle crée ou e
 | Boutons « Importer » et « Modèle Excel » | `EMPLOYEE_IMPORT` et les écritures de la création |
 | Bouton « Importer les déclarations CNSS » | `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` |
 | Colonne Salaire, badge et filtre « À compléter », ligne Salaire de la fiche | `EMPLOYEE_REMUNERATION_READ` |
+| Colonnes Banque et RIB du tableau | `EMPLOYEE_BANQUE_READ` |
+| Colonne Date de naissance (et âge) du tableau | `EMPLOYEE_PERSONNEL_READ` |
+| Colonnes CNSS du tableau (matricule, début et fin de déclaration) | `EMPLOYEE_CNSS_READ`, sauf pour le rôle `PAIE_MANAGER` (KAN-368, ci-dessous) |
+| Colonnes Mois et Motif de sortie du tableau | `EMPLOYEE_READ`, sauf pour le rôle `CHARGE_RH` (KAN-368) |
 | Âge de la fiche | `EMPLOYEE_PERSONNEL_READ` ; CNSS de la fiche : `EMPLOYEE_CNSS_READ` |
 | Parcours de paie dans la fiche | `EMPLOYEE_REMUNERATION_READ` et `PAIE_READ` |
 | Liens sidebar et routes « Entrants » (`/entrants`…) et « STC / Sortie » (`/sorties`…) | `ENTRANT_READ`, `SORTIE_READ` ; boutons « Exporter en PDF » : `ENTRANT_EXPORT`, `SORTIE_EXPORT` |
@@ -184,6 +188,24 @@ La révision crée les 17 nouvelles permissions, convertit les rôles et les ref
 | autres rôles | équivalents de leurs anciens droits : lectures Personnel et CNSS avec `EMPLOYEE_READ`, lecture Rémunération avec `EMPLOYEE_READ` et `PAIE_READ`, gestion avec `EMPLOYEE_WRITE`, écriture Rémunération avec `EMPLOYEE_WRITE` et `PAIE_WRITE`, import CNSS avec `EMPLOYEE_IMPORT`, lecture d'Entrants et STC / Sortie avec `EMPLOYEE_READ`, leur export avec `EMPLOYEE_EXPORT` |
 
 Les droits restent administrables ensuite via `/admin/roles`.
+
+## Colonnes du tableau, par rôle
+
+Choix du propriétaire du 2026-12-22 (KAN-368) :
+
+| Champs | Administrateur | Gestionnaire de paie | Chargé RH |
+|---|---|---|---|
+| Nom et prénom, civilité, CIN, date de naissance et âge, date d'embauche, ancienneté, fonction, chantier, équipe, statut | oui | oui | oui |
+| Mois et motif de sortie | oui | oui | non |
+| Salaire et son type (par jour ou par mois) | oui | oui | non |
+| Banque, RIB | oui | non | oui |
+| Matricule CNSS, début et fin de déclaration CNSS | oui | non | oui |
+
+Ces colonnes suivent les droits de lecture des groupes, avec deux exceptions
+(`COLONNES_MASQUEES`, `employee-droits.ts`) : `PAIE_MANAGER` détient `EMPLOYEE_CNSS_READ`, nécessaire à l'attestation et au
+certificat de travail, mais le tableau ne lui montre pas la CNSS ; `CHARGE_RH` enregistre les sorties, mais le tableau ne lui
+en montre ni le mois ni le motif. C'est un choix d'affichage de ce tableau, pas un retrait de droit : la fiche montre toujours
+ces données. Qui a plusieurs rôles voit les colonnes de chacun. La Direction n'ouvre pas l'écran Employés.
 
 ## Note — sélecteurs du formulaire
 

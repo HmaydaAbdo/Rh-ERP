@@ -112,6 +112,8 @@ def _fiche(employe: EmployeeReponse, droits: DroitsEmploye) -> dict[str, Any]:
         "chantier": None if chantier is None else {"id": chantier.id, "code": chantier.code},
         "equipe": None if equipe is None else {"id": equipe.id, "code": equipe.code},
         "civilite": None if employe.civilite is None else employe.civilite.value,
+        "moisSortie": _mois_ou_nul(employe.periode_sortie),
+        "motifSortie": employe.motif_sortie,
     }
     if droits.lit(Groupe.PERSONNEL):
         fiche["dateNaissance"] = None if employe.date_naissance is None else employe.date_naissance.isoformat()
@@ -119,6 +121,9 @@ def _fiche(employe: EmployeeReponse, droits: DroitsEmploye) -> dict[str, Any]:
         fiche["matriculeCnss"] = employe.matricule_cnss
         fiche["dateDeclarationCnss"] = (
             None if employe.date_declaration_cnss is None else employe.date_declaration_cnss.isoformat()
+        )
+        fiche["dateFinDeclarationCnss"] = (
+            None if employe.date_fin_declaration_cnss is None else employe.date_fin_declaration_cnss.isoformat()
         )
     if droits.lit(Groupe.BANQUE):
         banque = employe.banque
