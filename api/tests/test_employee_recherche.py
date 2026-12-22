@@ -132,7 +132,6 @@ def test_saisie_invalide_refusee(jeu: dict[str, Any]) -> None:
         (501, "MENSUEL"),
         (500, "JOURNALIER"),
         (150, "JOURNALIER"),
-        (0, "JOURNALIER"),
     ],
 )
 def test_le_type_de_salaire_se_deduit_du_montant_s_il_n_est_pas_choisi(

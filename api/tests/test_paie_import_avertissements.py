@@ -175,7 +175,8 @@ async def test_analyse_signale_un_bulletin_deja_present_avant_import(
     assert [x.code for x in analyse.blocages_periode] == ["MOIS_DEJA_IMPORTE"], "un import n'écrase jamais un bulletin"
     assert [(erreur.numero_ligne, erreur.champ) for erreur in analyse.erreurs] == attendus
     codes = {avertissement.code_avertissement for avertissement in analyse.avertissements}
-    assert codes == {"SALAIRE_DIFFERENT"}, "0 sur une fiche à salaire différent : un seul avertissement"
+    # 0 se confirme pour le bulletin seul (KAN-363) ; un autre montant se compare à la fiche. Un seul avertissement.
+    assert codes == {"SALAIRE_DIFFERENT" if salaire_fichier else "SALAIRE_ZERO"}
     differents = [x for x in analyse.avertissements if x.code_avertissement == "SALAIRE_DIFFERENT"]
     assert all(x.salaire_actuel is not None and x.salaire_actuel in x.raison for x in differents)
     assert analyse.pret is False
