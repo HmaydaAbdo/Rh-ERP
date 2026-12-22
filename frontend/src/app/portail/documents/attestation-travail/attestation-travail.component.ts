@@ -17,7 +17,7 @@ import { Civilite, CIVILITE_OPTIONS, Employee } from '../../employee/models/empl
 import { EmployeeCnssRedeclarationComponent } from '../../employee/cnss/employee-cnss-redeclaration.component';
 import { EmployeeDroits } from '../../employee/models/employee-droits';
 import { EmployeeService } from '../../employee/services/employee.service';
-import { employesPourDocument } from '../employes-document.source';
+import { EMPLOYE_SORTI, employesPourDocument } from '../employes-document.source';
 
 interface DemandeAttestation {
   employeeId: number | null;
@@ -26,8 +26,8 @@ interface DemandeAttestation {
 
 /** Ce qui empêche d'attester, dans les mots du serveur : l'attestation dit « travaille… jusqu'à nos jours ». */
 export function raisonsAttestationImpossible(employe: Employee): string[] {
+  if (employe.statut !== 'ACTIF') return [EMPLOYE_SORTI];
   const raisons: string[] = [];
-  if (employe.statut !== 'ACTIF') raisons.push('l’employé n’est plus en poste');
   if (!employe.matriculeCnss) raisons.push('le matricule CNSS n’est pas renseigné');
   if (!employe.dateDeclarationCnss) raisons.push('la date de déclaration CNSS n’est pas renseignée');
   else if (employe.cnssARedeclarer) raisons.push('la date de déclaration CNSS date d’avant son retour');
@@ -82,11 +82,12 @@ export class AttestationTravailComponent {
     return employe ? raisonsAttestationImpossible(employe) : [];
   });
   /** Quand seule la redéclaration manque et qu'on a le droit de la saisir, elle se fait ici, pas dans Employés. */
-  protected readonly conseil = computed(() =>
-    this.fiche.value()?.cnssARedeclarer && this.raisons().length === 1 && this.droits.ecrit('CNSS')
+  protected readonly conseil = computed(() => {
+    if (this.fiche.value()?.statut !== 'ACTIF') return '';
+    return this.fiche.value()?.cnssARedeclarer && this.raisons().length === 1 && this.droits.ecrit('CNSS')
       ? 'Saisissez la nouvelle date ci-dessous.'
-      : 'Complétez la fiche depuis l’écran Employés.'
-  );
+      : 'Complétez la fiche depuis l’écran Employés.';
+  });
 
   constructor() {
     // La civilité déjà connue de la fiche est proposée ; l'utilisateur peut la changer avant d'imprimer.

@@ -483,7 +483,7 @@ def test_un_employe_sorti_n_a_pas_d_attestation_de_travail(plateforme: Plateform
     )
 
     assert reponse.status_code == 400
-    assert reponse.json()["message"] == "Attestation impossible : l'employé n'est plus en poste."
+    assert reponse.json()["message"] == "Attestation impossible : cet employé a quitté son poste."
 
 
 def test_l_import_cnss_refuse_une_declaration_anterieure_a_l_embauche(plateforme: Plateforme, jeu: Jeu) -> None:

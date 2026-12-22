@@ -100,11 +100,15 @@ class DocumentGenere:
     nom: str
 
 
+# Un document ne concerne que l'employé en poste : seule raison donnée pour un sorti (décision du 2026-12-22, KAN-365).
+EMPLOYE_SORTI = "cet employé a quitté son poste"
+
+
 def manques(x: Employee, derniere_sortie: int | None = None) -> list[str]:
     """Ce qui empêche d'attester : la fiche doit être en poste et déclarée à la CNSS (matricule et date)."""
-    raisons: list[str] = []
     if x.statut != EmployeeStatut.ACTIF:
-        raisons.append("l'employé n'est plus en poste")
+        return [EMPLOYE_SORTI]
+    raisons: list[str] = []
     if not x.matricule_cnss:
         raisons.append("le matricule CNSS n'est pas renseigné")
     if x.date_declaration_cnss is None:

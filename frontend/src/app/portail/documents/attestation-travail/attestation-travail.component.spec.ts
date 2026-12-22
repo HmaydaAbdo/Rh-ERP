@@ -25,11 +25,14 @@ describe('raisonsAttestationImpossible', () => {
   });
 
   it('nomme chaque manque, comme le serveur', () => {
-    expect(raisonsAttestationImpossible({ ...DECLARE, statut: 'INACTIF', matriculeCnss: null, dateDeclarationCnss: null })).toEqual([
-      'l’employé n’est plus en poste',
+    expect(raisonsAttestationImpossible({ ...DECLARE, matriculeCnss: null, dateDeclarationCnss: null })).toEqual([
       'le matricule CNSS n’est pas renseigné',
       'la date de déclaration CNSS n’est pas renseignée'
     ]);
+  });
+
+  it('ne dit que la sortie pour un employé sorti', () => {
+    expect(raisonsAttestationImpossible({ ...DECLARE, statut: 'INACTIF', matriculeCnss: null })).toEqual(['cet employé a quitté son poste']);
   });
 
   it('refuse la date d’avant le retour d’un employé à redéclarer', () => {

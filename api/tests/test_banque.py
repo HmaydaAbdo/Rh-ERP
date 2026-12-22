@@ -5,6 +5,7 @@ Toutes les données sont synthétiques : aucun CIN, RIB ou nom réel ne figure i
 
 import uuid
 from collections.abc import Callable
+from datetime import date
 from io import BytesIO
 from typing import Any
 
@@ -295,6 +296,27 @@ def test_la_lettre_est_refusee_sans_banque_rib_ou_genre_du_directeur(jeu: _Jeu) 
             f"/employees/{employe['id']}/domiciliation-salaire", headers=jeu.entetes, json={"civilite": "MONSIEUR"}
         )
         assert reponse.status_code == 400, reponse.text
+
+
+def test_la_lettre_est_refusee_pour_un_employe_sorti(jeu: _Jeu) -> None:
+    """KAN-365 : une seule raison, même si la banque et le RIB manquent aussi."""
+    complet = jeu.employe("A", banqueId=jeu.banque()["id"], rib=_rib_unique())
+    for employe in (complet, jeu.employe("B")):
+        sortie = jeu.client.post(
+            f"/employees/{employe['id']}/sortie",
+            headers=jeu.entetes,
+            json={"version": employe["version"], "periode": date.today().strftime("%Y-%m"), "motif": "Abandon"},
+        )
+        assert sortie.status_code == 200, sortie.text
+
+        reponse = jeu.client.post(
+            f"/employees/{employe['id']}/domiciliation-salaire",
+            headers=jeu.entetes,
+            json={"civilite": "MONSIEUR", "genreDirecteur": "MADAME"},
+        )
+
+        assert reponse.status_code == 400
+        assert reponse.json()["message"] == "Domiciliation impossible : cet employé a quitté son poste."
 
 
 def test_le_destinataire_se_choisit_a_l_impression_et_reste_sur_la_banque(jeu: _Jeu) -> None:

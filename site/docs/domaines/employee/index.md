@@ -457,7 +457,7 @@ Ces écritures ne sont pas exposées à l'assistant IA : il reste en lecture seu
 ## Documents administratifs
 
 Rubrique **Documents** du portail (`/documents`, permission `DOCUMENT_ADMIN_EDITER`, accordée au chargé RH
-et à l’administrateur, KAN-320). Chaque document demande aussi la lecture de ce qu’il imprime : CNSS pour l’attestation, banque et RIB pour la lettre ([droits](droits.md), KAN-358). L’employé se cherche par nom ou CIN, parmi les seuls employés en poste ; ce qui manque à une fiche se lit à côté du nom,
+et à l’administrateur, KAN-320). Chaque document demande aussi la lecture de ce qu’il imprime : CNSS pour l’attestation, banque et RIB pour la lettre ([droits](droits.md), KAN-358). L’employé se cherche par nom ou CIN, la liste propose les employés en poste ; un employé sorti se trouve par son nom ou son CIN, mais le document est refusé : « cet employé a quitté son poste » (KAN-365) ; ce qui manque à une fiche se lit à côté du nom,
 avant de la choisir (KAN-356). La page montre ce qui sera imprimé
 (nom, CIN, fonction, matricule CNSS, date de déclaration, statut) et la civilité proposée depuis la fiche.
 L’**attestation de travail** reprend le modèle de la Direction (STE STAPORT S.A., Marrakech) : « depuis le »

@@ -133,5 +133,5 @@ la date réelle.
 ## Attestation de travail
 
 Écran **Documents**. Elle est disponible pour un employé en poste et déclaré à la CNSS (après un retour : redéclaré) ;
-la liste ne propose que les employés en poste et indique à côté du nom ce qui manque. La date « depuis le » est celle de la déclaration CNSS. Le document Word peut être retouché avant
+la liste propose les employés en poste et indique à côté du nom ce qui manque ; un employé sorti se trouve par son nom ou son CIN, mais le document est refusé : « cet employé a quitté son poste » (KAN-365). La date « depuis le » est celle de la déclaration CNSS. Le document Word peut être retouché avant
 impression.

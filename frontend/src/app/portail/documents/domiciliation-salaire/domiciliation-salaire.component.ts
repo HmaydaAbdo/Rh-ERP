@@ -18,7 +18,7 @@ import { Civilite, CIVILITE_OPTIONS, Employee } from '../../employee/models/empl
 import { ribLisible } from '../../employee/models/rib';
 import { EmployeeDroits } from '../../employee/models/employee-droits';
 import { EmployeeService } from '../../employee/services/employee.service';
-import { employesPourDocument } from '../employes-document.source';
+import { EMPLOYE_SORTI, employesPourDocument } from '../employes-document.source';
 
 interface DemandeDomiciliation {
   employeeId: number | null;
@@ -34,8 +34,8 @@ export const DESTINATAIRE_OPTIONS: { label: string; value: GenreDirecteur }[] = 
 
 /** Ce qui empêche d'imprimer la lettre, dans les mots du serveur : un employé en poste, avec sa banque et son RIB. */
 export function raisonsDomiciliationImpossible(employe: Employee): string[] {
+  if (employe.statut !== 'ACTIF') return [EMPLOYE_SORTI];
   const raisons: string[] = [];
-  if (employe.statut !== 'ACTIF') raisons.push('l’employé n’est plus en poste');
   if (!employe.banque) raisons.push('la banque n’est pas renseignée');
   if (!employe.rib) raisons.push('le RIB n’est pas renseigné');
   return raisons;

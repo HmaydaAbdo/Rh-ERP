@@ -22,6 +22,7 @@ from staport.domains.common.audit_contexte import Auditeur, TypeOperation
 from . import repository
 from .attestation import (
     APOSTROPHE,
+    EMPLOYE_SORTI,
     FORMULES,
     LIEU,
     SIGNATAIRE,
@@ -58,9 +59,9 @@ class Domiciliation:
 
 def manques(x: Employee, banque: Banque | None, genre: GenreDirecteur | None) -> list[str]:
     """Ce qui empêche de domicilier : en poste, banque et RIB renseignés, destinataire choisi."""
-    raisons: list[str] = []
     if x.statut != EmployeeStatut.ACTIF:
-        raisons.append("l'employé n'est plus en poste")
+        return [EMPLOYE_SORTI]
+    raisons: list[str] = []
     if banque is None or not x.rib:
         raisons.append("la banque et le RIB ne sont pas renseignés")
     elif genre is None:

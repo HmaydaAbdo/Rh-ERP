@@ -30,7 +30,7 @@
           <div><dt>Statut</dt><dd>{{ employe.statut === 'ACTIF' ? 'En poste' : 'Sorti' }}</dd></div>
         </dl>
         @if (raisons().length > 0) {
-          <stp-message class="app-form__wide" severity="warn" [text]="'Lettre impossible : ' + raisons().join(' ; ') + '. Complétez la fiche depuis l’écran Employés.'" />
+          <stp-message class="app-form__wide" severity="warn" [text]="'Lettre impossible : ' + raisons().join(' ; ') + '.' + (employe.statut === 'ACTIF' ? ' Complétez la fiche depuis l’écran Employés.' : '')" />
         }
       }
 

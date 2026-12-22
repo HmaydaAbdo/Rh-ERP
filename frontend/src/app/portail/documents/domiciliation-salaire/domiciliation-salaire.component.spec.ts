@@ -22,8 +22,7 @@ describe('raisonsDomiciliationImpossible', () => {
   });
 
   it('nomme chaque manque', () => {
-    expect(raisonsDomiciliationImpossible({ ...DOMICILIE, statut: 'INACTIF', banque: null, rib: null })).toEqual([
-      'l’employé n’est plus en poste',
+    expect(raisonsDomiciliationImpossible({ ...DOMICILIE, banque: null, rib: null })).toEqual([
       'la banque n’est pas renseignée',
       'le RIB n’est pas renseigné'
     ]);
@@ -109,7 +108,8 @@ describe('DomiciliationSalaireComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(page.textContent).toContain('Lettre impossible : l’employé n’est plus en poste');
+    expect(page.textContent).toContain('Lettre impossible : cet employé a quitté son poste.');
+    expect(page.textContent).not.toContain('Complétez la fiche');
     expect((page.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
   });
 });

@@ -183,7 +183,8 @@ Principes communs :
 | Cycles d'emploi (Excel) | Les périodes d'emploi filtrées | — |
 
 Quand une condition manque, le document n'est pas produit et l'écran **dit pourquoi** ; l'information manquante se
-complète sur place. Seuls les employés en poste sont proposés pour une attestation ou une lettre.
+complète sur place. L'attestation et la lettre sont réservées aux employés en poste :
+un employé sorti se trouve par son nom ou son CIN, mais le document est refusé : « cet employé a quitté son poste » (KAN-365).
 
 Une date de naissance au **1er janvier** signifie que la date est inconnue : la fiche affiche « Date inconnue » et un
 âge approximatif.

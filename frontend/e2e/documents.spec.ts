@@ -46,4 +46,17 @@ test.describe('Documents administratifs', () => {
     expect((await telechargement).suggestedFilename()).toBe('Attestation_de_travail_AB123456.docx');
     expect(mock.bodies['POST /employees/9/attestation-travail']).toEqual([{ civilite: 'MADAME' }]);
   });
+
+  test('attestation de travail : un employé sorti se trouve par son nom, avec la raison du refus', async ({ page }) => {
+    const sorti = { ...EMPLOYE, statut: 'INACTIF' };
+    await mockApi(page, { username: 'rh', permissions: DROITS }, {
+      'POST /employees/search': () => pageDe([sorti]),
+      'GET /employees/9': () => sorti
+    });
+    await page.goto('/documents');
+
+    await choisir(page, 'Employé', 'ALAMI YOUSSEF — AB123456 (impossible : cet employé a quitté son poste)');
+    await expect(page.getByText('Attestation impossible : cet employé a quitté son poste.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Télécharger en Word' })).toBeDisabled();
+  });
 });

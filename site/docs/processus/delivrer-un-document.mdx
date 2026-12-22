@@ -15,7 +15,9 @@ import BpmnViewer from "@site/src/components/BpmnViewer";
 ## Règles
 
 - Un document n'est délivré qu'à qui peut lire ce qu'il imprime. Sinon la page dit quel droit demander.
-- Seuls les employés **en poste** sont proposés. Ce qui manque à une fiche se lit à côté du nom.
+- Les deux documents sont réservés aux employés **en poste**. Un employé sorti se trouve par son nom ou son CIN, mais le
+  document est refusé, à l'écran comme au serveur : « cet employé a quitté son poste ».
+- Ce qui manque à une fiche se lit à côté du nom.
 - L'attestation demande le matricule et une date de déclaration CNSS valable ; « depuis le » reprend cette date.
 - La lettre de domiciliation demande la banque, le RIB et le destinataire.
 - Une déclaration à refaire après un retour se saisit sur place, avec le droit CNSS. Le reste se complète sur la fiche.
@@ -30,5 +32,6 @@ import BpmnViewer from "@site/src/components/BpmnViewer";
 
 ## Ce que les autres modules changent ici
 
-Une sortie ou une réembauche sans nouvelle déclaration rend l'attestation impossible. Le libellé complet de la fonction
+Une sortie rend les deux documents impossibles ; un rétablissement en poste ou une réembauche les rouvre. Après une
+réembauche, l'attestation attend la nouvelle déclaration CNSS. Le libellé complet de la fonction
 et le capital social de la société viennent des écrans Fonctions et Paramètres.
