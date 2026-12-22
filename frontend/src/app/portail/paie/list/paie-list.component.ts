@@ -15,7 +15,7 @@ import { MenuAction, MenuButtonComponent } from '../../../shared/ui/menu/menu-bu
 import { TableCellDirective, TableCompactRowDirective, TableLazyLoadEvent, TableRowActionsDirective } from '../../../shared/ui/table/table.component';
 import { lireFiltres, memesFiltres, PaieFiltres, versCriteres } from '../filtres/paie-filtres';
 import { Paie } from '../models/paie.model';
-import { libellePeriode } from '../paie-format';
+import { estPayeHorsPaie, LIBELLE_HORS_PAIE, libellePeriode } from '../paie-format';
 import { PaieService } from '../services/paie.service';
 
 const CONFIGURATION_TABLE_PAIE: CollectionTableConfig = {
@@ -45,6 +45,8 @@ const TRI_PAR_DEFAUT = 'periode,desc';
 export class PaieListComponent {
   protected readonly tableConfiguration = CONFIGURATION_TABLE_PAIE;
   protected readonly libellePeriode = libellePeriode;
+  protected readonly estPayeHorsPaie = estPayeHorsPaie;
+  protected readonly libelleHorsPaie = LIBELLE_HORS_PAIE;
   /** Vrai dans la conversation de l'assistant : seul « Modifier » reste (en fenêtre de dialogue) ; voir et supprimer quittent la conversation. */
   readonly lectureSeule = input(false);
   /** Dans la conversation, « Modifier » ne navigue pas : il demande l'ouverture du formulaire en fenêtre de dialogue (KAN-310). */
@@ -55,7 +57,7 @@ export class PaieListComponent {
     { field: 'periode', header: 'Période', minWidth: 120 },
     { field: 'salaireTotal', header: 'Salaire total', shortHeader: 'Total', align: 'text-end', cellClass: 'font-bold' },
     { field: 'nombreJoursTravailles', header: 'Nombre de jours travaillés', shortHeader: 'Jours trav.', align: 'text-end', minWidth: 112 },
-    { field: 'salaireMensuel', header: 'Salaire mensuel', shortHeader: 'Salaire', align: 'text-end' },
+    { field: 'salaireMensuel', header: 'Salaire mensuel', shortHeader: 'Salaire', align: 'text-end', minWidth: 124 },
     { field: 'chantier', header: 'Chantier', sortField: 'chantier.code' },
     { field: 'equipe', header: 'Équipe', sortField: 'equipe.libelle' },
     { field: 'fonction', header: 'Fonction', sortField: 'fonction.abreviation', minWidth: 170 },

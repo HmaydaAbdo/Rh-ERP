@@ -12,7 +12,7 @@ import { IconComponent } from '../../../shared/ui/icon/icon.component';
 import { animationGraphique, grille, infobulle, jeton, police } from '../../../shared/ui/chart/chart-theme';
 import { couleurMesure } from '../analytique/paie-chart-theme';
 import { PaieParcours, PaieParcoursEvenementType } from '../models/paie.model';
-import { formaterMontant, libellePeriode } from '../paie-format';
+import { estPayeHorsPaie, formaterMontant, LIBELLE_HORS_PAIE, libellePeriode } from '../paie-format';
 import { PaieService } from '../services/paie.service';
 
 type Evenement = PaieParcours['evenements'][number];
@@ -59,6 +59,8 @@ export class PaieParcoursComponent {
 
   protected readonly parcours = signal<PaieParcours | null>(null);
   protected readonly libellePeriode = libellePeriode;
+  protected readonly estPayeHorsPaie = estPayeHorsPaie;
+  protected readonly libelleHorsPaie = LIBELLE_HORS_PAIE;
   protected readonly icones = ICONES;
 
   /** Les événements groupés par mois, du plus récent au plus ancien (le serveur les envoie déjà dans cet ordre). */

@@ -28,7 +28,7 @@ import { PaieAnalytique, PaieEffectifMois, PaieSearchCriteria } from '../../paie
 import { couleurEvolution, libelleEvolutionMesure, MesureEvolution } from '../../paie/analytique/paie-chart-theme';
 import { TableColumn } from '../../../shared/table/table-columns';
 import { TableCellDirective, TableComponent } from '../../../shared/ui/table/table.component';
-import { formaterMontant, formaterVariation, libellePeriode } from '../../paie/paie-format';
+import { formaterHorsPaie, formaterMontant, formaterVariation, libellePeriode } from '../../paie/paie-format';
 import { PaieService } from '../../paie/services/paie.service';
 import { HeuresSuppService } from '../../heures-supp/services/heures-supp.service';
 import { HeuresSuppAnalytique, HeuresSuppRepartitionDimension, HeuresSuppRepartitionFormat, HeuresSuppSearchCriteria } from '../../heures-supp/models/heures-supp.model';
@@ -191,6 +191,7 @@ export class AnalytiquePerimetreComponent implements OnInit {
     { field: 'actifs', header: 'En poste', align: 'text-end' }
   ]);
   protected readonly libellePeriode = libellePeriode;
+  protected readonly formaterHorsPaie = formaterHorsPaie;
   protected readonly libelleTranche = libelleTranche;
   protected readonly libelleTrancheTotal = libelleTrancheTotal;
   protected readonly formaterMontant = formaterMontant;

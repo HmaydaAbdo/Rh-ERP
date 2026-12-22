@@ -6,16 +6,24 @@ from conftest import ADMIN, Plateforme
 from sqlalchemy import text
 
 from staport.domains.paie.analytique import Ligne, construire_analytique
+from staport.domains.paie.cartes import periodes
 
 
 def _ligne(
-    periode: int, total: str, *, equipe: bool = True, observation: str | None = None, chantier: int = 1
+    periode: int,
+    total: str,
+    *,
+    equipe: bool = True,
+    observation: str | None = None,
+    chantier: int = 1,
+    mensuel: str = "100.00",
 ) -> Ligne:
     return cast(
         Ligne,
         (
             SimpleNamespace(
                 periode=periode,
+                salaire_mensuel=Decimal(mensuel),
                 salaire_total=Decimal(total),
                 chantier_id=chantier,
                 equipe_id=1 if equipe else None,
@@ -48,8 +56,23 @@ def test_analyse_courant_precedent_groupes_qualite_et_historique() -> None:
     assert [x["periode"] for x in json["evolution"]] == ["2026-12", "2027-01", "2027-02"]
     assert len(json["parChantier"]) == 2
     assert len(json["parEquipe"]) == 2
-    assert json["qualite"] == {"sansEquipe": 1, "sansObservation": 1}
+    assert json["qualite"] == {"sansEquipe": 1, "sansObservation": 1, "payesHorsPaie": 0}
     assert sum(tranche["effectif"] for tranche in json["tranches"]) == 2
+
+
+def test_paye_hors_paie_exige_un_salaire_nul_et_un_versement() -> None:
+    """KAN-354 : un bulletin entièrement à 0 n'a rien versé ; il ne porte pas le libellé."""
+    lignes = [
+        _ligne(202701, "800.00", mensuel="0.00"),
+        _ligne(202701, "0.00", mensuel="0.00"),
+        _ligne(202701, "900.00", chantier=2),
+        _ligne(202612, "700.00", mensuel="0.00"),
+    ]
+    json = construire_analytique(202701, lignes, Decimal("100")).model_dump(mode="json", by_alias=True)
+
+    assert json["qualite"]["payesHorsPaie"] == 1
+    assert {c["code"]: c["payesHorsPaie"] for c in json["parChantier"]} == {"C1": 1, "C2": 0}
+    assert [m.payes_hors_paie for m in periodes(lignes)] == [1, 1]
 
 
 def test_absence_du_mois_precedent_ne_devient_pas_un_zero() -> None:

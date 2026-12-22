@@ -118,12 +118,15 @@ PaiesPage = Page[PaieReponse]
 
 
 class PaiePeriodeResume(ModeleApi):
+    """`payes_hors_paie` vaut `None` quand la source ne le compte pas : jamais un faux zéro."""
+
     periode: PeriodePaie
     nombre_bulletins: int
     nombre_chantiers: int
     masse: Nombre
     stc: int
     stc_montant: Nombre
+    payes_hors_paie: int | None = None
 
 
 class PaiePeriodeComparaison(ModeleApi):
@@ -190,6 +193,7 @@ class PaieChantierMasse(ModeleApi):
     effectif: int
     stc: int
     stc_montant: Nombre
+    payes_hors_paie: int
 
 
 class PaieEquipeMasse(ModeleApi):
@@ -200,6 +204,7 @@ class PaieEquipeMasse(ModeleApi):
     effectif: int
     stc: int
     stc_montant: Nombre
+    payes_hors_paie: int
 
 
 class PaieFonctionMasse(ModeleApi):
@@ -209,6 +214,7 @@ class PaieFonctionMasse(ModeleApi):
     effectif: int
     stc: int
     stc_montant: Nombre
+    payes_hors_paie: int
 
 
 class PaieTranche(ModeleApi):
@@ -228,6 +234,7 @@ class PaieEvolution(ModeleApi):
 class PaieQualite(ModeleApi):
     sans_equipe: int
     sans_observation: int
+    payes_hors_paie: int
 
 
 class PaieAnalytiqueReponse(ModeleApi):

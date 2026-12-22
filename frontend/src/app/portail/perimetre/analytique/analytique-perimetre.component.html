@@ -253,6 +253,9 @@
             Qualité des données : {{ a.qualite.sansEquipe }} bulletin(s) orphelin(s), {{ a.qualite.sansObservation }} sans observation.
           </p>
         }
+        @if (a.qualite.payesHorsPaie; as horsPaie) {
+          <p class="app-note-box" role="status">{{ formaterHorsPaie(horsPaie) }} : salaire mensuel à 0, avec un montant versé.</p>
+        }
         @if (aucunePaie()) {
           <p class="app-note-box" role="status">Aucun bulletin sur ce périmètre en {{ libellePeriode(a.periode) }}. Les indicateurs ci-dessous valent zéro pour ce mois.</p>
         }

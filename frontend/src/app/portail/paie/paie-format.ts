@@ -70,3 +70,15 @@ export function formaterEcart(courant: number, precedent: number, unite: (valeur
   const enUnite = `${difference > 0 ? '+' : '−'}${unite(Math.abs(difference))}`;
   return precedent > 0 ? `${enUnite} (${formaterVariation((difference / precedent) * 100).replace('-', '−')})` : enUnite;
 }
+
+export const LIBELLE_HORS_PAIE = 'Payé hors paie';
+
+/** Salaire mensuel à 0 mais un montant versé (décision du 2026-12-18, KAN-354). Un bulletin entièrement à 0 n'a rien versé. */
+export function estPayeHorsPaie(bulletin: { salaireMensuel: number; salaireTotal: number }): boolean {
+  return bulletin.salaireMensuel === 0 && bulletin.salaireTotal > 0;
+}
+
+/** « 1 payé hors paie », « 3 payés hors paie ». */
+export function formaterHorsPaie(nombre: number): string {
+  return `${FORMAT_ENTIER_ECART.format(nombre)} ${nombre === 1 ? 'payé' : 'payés'} hors paie`;
+}

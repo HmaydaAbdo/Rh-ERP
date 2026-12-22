@@ -39,6 +39,8 @@ const LIBELLES_COLONNES: Record<string, string> = {
 
 /** Le problème, dit exactement : « Chantier clôturé », « Chantier introuvable », « Fonction introuvable »… */
 export function titreErreur(champ: string | null | undefined, raison: string): string {
+  // Le motif porte la date de chaque personne : sans titre commun, il y aurait un groupe par date.
+  if (champ === 'dateEmbauche') return 'Paie antérieure à l’embauche';
   const colonne = LIBELLES_COLONNES[champ ?? 'autre'] ?? champ ?? 'Autre';
   const motif = raison.split(' : ')[0];
   const texte = motif.toLowerCase().includes(colonne.toLowerCase()) ? motif : `${colonne} : ${motif}`;

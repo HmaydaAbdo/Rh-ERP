@@ -7,7 +7,7 @@ from typing import cast
 from staport.domains.equipe.models import Equipe
 
 from .analytique import Ligne
-from .rapport_calcul import BulletinRapport, mesurer
+from .rapport_calcul import BulletinHorsPaie, BulletinRapport, compter_hors_paie, mesurer
 from .schemas import (
     PaieChantierPeriode,
     PaieEquipePeriode,
@@ -32,6 +32,7 @@ def periodes(lignes: list[Ligne]) -> list[PaiePeriodeResume]:
             masse=mesure.masse,
             stc=mesure.stc,
             stc_montant=mesure.montant_stc,
+            payes_hors_paie=compter_hors_paie(cast(list[BulletinHorsPaie], [ligne[0] for ligne in groupes[mois]])),
         )
         for mois in sorted(groupes, reverse=True)
         for mesure in [_mesure(groupes[mois])]

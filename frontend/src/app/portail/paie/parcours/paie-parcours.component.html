@@ -73,7 +73,7 @@
               @case ('periode') { <a class="app-link" [routerLink]="['/paie', mois.bulletinId]">{{ libellePeriode(mois.periode) }}</a> }
               @case ('equipe') { {{ mois.equipe ?? '—' }} }
               @case ('nombreJoursTravailles') { {{ mois.nombreJoursTravailles | number: '1.0-0' }} }
-              @case ('salaireMensuel') { {{ mois.salaireMensuel | number: '1.0-0' }} }
+              @case ('salaireMensuel') { {{ estPayeHorsPaie(mois) ? libelleHorsPaie : (mois.salaireMensuel | number: '1.0-0') }} }
               @case ('salaireTotal') { <strong>{{ mois.salaireTotal | number: '1.0-0' }}</strong> }
               @default { {{ mois[col.field] ?? '' }} }
             }

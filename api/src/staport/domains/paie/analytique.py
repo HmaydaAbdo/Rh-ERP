@@ -11,7 +11,7 @@ from staport.domains.equipe.models import Equipe
 from staport.domains.function.models import Fonction
 
 from .models import Paie
-from .rapport_calcul import BulletinRapport, mesurer
+from .rapport_calcul import BulletinHorsPaie, BulletinRapport, compter_hors_paie, mesurer
 from .schemas import (
     PaieAnalytiqueReponse,
     PaieChantierMasse,
@@ -36,6 +36,10 @@ def _kpi(lignes: list[Ligne]) -> PaieKpi:
         stc=mesure.stc,
         stc_montant=mesure.montant_stc,
     )
+
+
+def _hors_paie(lignes: list[Ligne]) -> int:
+    return compter_hors_paie(cast(list[BulletinHorsPaie], [ligne[0] for ligne in lignes]))
 
 
 def _groupes(lignes: list[Ligne], position: int) -> list[list[Ligne]]:
@@ -75,7 +79,7 @@ def construire_analytique(periode: int, lignes: list[Ligne], pas_tranche: Decima
             par_fonction=[],
             tranches=[],
             evolution=evolution,
-            qualite=PaieQualite(sans_equipe=0, sans_observation=0),
+            qualite=PaieQualite(sans_equipe=0, sans_observation=0, payes_hors_paie=0),
         )
     chantiers: list[PaieChantierMasse] = []
     for groupe in _groupes(courant, 3):
@@ -90,6 +94,7 @@ def construire_analytique(periode: int, lignes: list[Ligne], pas_tranche: Decima
                 effectif=mesure.effectif,
                 stc=mesure.stc,
                 stc_montant=mesure.stc_montant,
+                payes_hors_paie=_hors_paie(groupe),
             )
         )
     equipes: list[PaieEquipeMasse] = []
@@ -105,6 +110,7 @@ def construire_analytique(periode: int, lignes: list[Ligne], pas_tranche: Decima
                 effectif=mesure.effectif,
                 stc=mesure.stc,
                 stc_montant=mesure.stc_montant,
+                payes_hors_paie=_hors_paie(groupe),
             )
         )
     fonctions: list[PaieFonctionMasse] = []
@@ -119,6 +125,7 @@ def construire_analytique(periode: int, lignes: list[Ligne], pas_tranche: Decima
                 effectif=mesure.effectif,
                 stc=mesure.stc,
                 stc_montant=mesure.stc_montant,
+                payes_hors_paie=_hors_paie(groupe),
             )
         )
     largeur = max(
@@ -147,5 +154,6 @@ def construire_analytique(periode: int, lignes: list[Ligne], pas_tranche: Decima
         qualite=PaieQualite(
             sans_equipe=sum(ligne[0].equipe_id is None for ligne in courant),
             sans_observation=sum(not (ligne[0].observation or "").strip() for ligne in courant),
+            payes_hors_paie=_hors_paie(courant),
         ),
     )

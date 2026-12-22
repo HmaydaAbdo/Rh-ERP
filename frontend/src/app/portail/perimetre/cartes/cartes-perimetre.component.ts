@@ -19,14 +19,14 @@ import { Employee } from '../../employee/models/employee.model';
 import { libelleStatutEmploye } from '../../employee/models/employee-statut';
 import { EmployeeService } from '../../employee/services/employee.service';
 import { PaiePeriodeResume } from '../../paie/models/paie.model';
-import { formaterMontant, libellePeriode, periodePrecedente } from '../../paie/paie-format';
+import { formaterHorsPaie, formaterMontant, libellePeriode, periodePrecedente } from '../../paie/paie-format';
 import { PaieService } from '../../paie/services/paie.service';
 import { HeuresSuppService } from '../../heures-supp/services/heures-supp.service';
 import {
   cleIds, DIMENSIONS, Dimension, etapeChoisie, LIBELLES_DIMENSIONS, LIBELLES_PLURIELS, lirePerimetre, Niveau, niveauAffiche,
   Portee, porteeDe, porteeVide
 } from '../perimetre';
-import { fusionnerGroupes, GroupeCarte, groupesMoisHeuresSupp, LIBELLE_EQUIPE_ORPHELINE, lignesHeuresSupp, lignesPaie, nomGroupe, variations } from '../perimetre-groupes';
+import { fusionnerGroupes, GroupeCarte, groupesMoisHeuresSupp, LIBELLE_EQUIPE_ORPHELINE, lignesHeuresSupp, lignesPaie, nomGroupe, variations, Variations } from '../perimetre-groupes';
 import { ItemCatalogue, ModulePerimetre } from '../perimetre-module';
 
 const TAILLE_PAGE = 24;
@@ -84,12 +84,13 @@ export class CartesPerimetreComponent implements OnInit {
   protected readonly dimensions = DIMENSIONS;
   protected readonly libelles = LIBELLES_DIMENSIONS;
   protected readonly libellePeriode = libellePeriode;
+  protected readonly formaterHorsPaie = formaterHorsPaie;
   protected readonly formaterMontant = formaterMontant;
   protected readonly nomGroupe = nomGroupe;
   protected readonly libelleStatutEmploye = libelleStatutEmploye;
 
   /** Compare chaque indicateur au mois contigu : l'écart dans son unité et en pourcentage. */
-  protected variationPaie(groupe: GroupeCarte, indicateur: keyof NonNullable<GroupeCarte['paie']>, periode: string): string {
+  protected variationPaie(groupe: GroupeCarte, indicateur: keyof Variations, periode: string): string {
     const valeur = variations(groupe)?.[indicateur];
     if (valeur === undefined) {
       return 'Comparaison indisponible';
@@ -467,7 +468,7 @@ export class CartesPerimetreComponent implements OnInit {
 
   /** Les mois de paie du périmètre, du plus récent au plus ancien, chacun comparé au mois contigu quand celui-ci existe. */
   private groupesMois(periodes: PaiePeriodeResume[]): GroupeCarte[] {
-    const chiffres = (p: PaiePeriodeResume) => ({ effectif: p.nombreBulletins, masse: p.masse, stc: p.stc, stcMontant: p.stcMontant });
+    const chiffres = (p: PaiePeriodeResume) => ({ effectif: p.nombreBulletins, masse: p.masse, stc: p.stc, stcMontant: p.stcMontant, horsPaie: p.payesHorsPaie ?? undefined });
     return [...periodes]
       .sort((a, b) => b.periode.localeCompare(a.periode))
       .map((p) => ({

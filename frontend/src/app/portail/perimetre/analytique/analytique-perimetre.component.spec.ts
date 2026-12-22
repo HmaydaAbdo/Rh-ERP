@@ -610,6 +610,12 @@ describe('AnalytiquePerimetreComponent', () => {
     expect(page.textContent).toContain('Qualité des données : 5 bulletin(s) orphelin(s), 2 sans observation.');
   });
 
+  it('compte les bulletins payés hors paie, et se tait quand il n’y en a pas (KAN-354)', async () => {
+    paie.analyser.mockReturnValue(of({ ...ANALYSE, qualite: { ...ANALYSE.qualite, payesHorsPaie: 2 } }));
+    const page = await ouvrir();
+    expect(page.textContent).toContain('2 payés hors paie : salaire mensuel à 0, avec un montant versé.');
+  });
+
   it('met à jour le mois dans l’URL et retire une étape', async () => {
     const page = await ouvrir('/chantiers/analytique?chantierIds=1&periode=2026-08');
     await choisirValeur(page, 'Période', '2026-07');

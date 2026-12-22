@@ -13,6 +13,8 @@ export interface ChiffresPaie {
   masse: number;
   stc: number;
   stcMontant: number;
+  /** Payés hors paie ; absent quand la source ne le compte pas. */
+  horsPaie?: number;
 }
 
 export interface ChiffresHeuresSupp {
@@ -55,12 +57,12 @@ export function lignesPaie(dimension: Dimension, analyse: PaieAnalytique | null)
     return [];
   }
   if (dimension === 'CHANTIER') {
-    return analyse.parChantier.map((c) => ({ id: c.id, code: c.code, libelle: c.libelle ?? c.code, effectif: c.effectif, masse: c.masse, stc: c.stc, stcMontant: c.stcMontant }));
+    return analyse.parChantier.map((c) => ({ id: c.id, code: c.code, libelle: c.libelle ?? c.code, effectif: c.effectif, masse: c.masse, stc: c.stc, stcMontant: c.stcMontant, horsPaie: c.payesHorsPaie }));
   }
   if (dimension === 'EQUIPE') {
-    return analyse.parEquipe.map((e) => ({ id: e.id ?? 0, code: e.code ?? null, libelle: e.libelle ?? e.code ?? LIBELLE_EQUIPE_ORPHELINE, effectif: e.effectif, masse: e.masse, stc: e.stc, stcMontant: e.stcMontant }));
+    return analyse.parEquipe.map((e) => ({ id: e.id ?? 0, code: e.code ?? null, libelle: e.libelle ?? e.code ?? LIBELLE_EQUIPE_ORPHELINE, effectif: e.effectif, masse: e.masse, stc: e.stc, stcMontant: e.stcMontant, horsPaie: e.payesHorsPaie }));
   }
-  return analyse.parFonction.map((f) => ({ id: f.id, code: null, libelle: f.libelle, effectif: f.effectif, masse: f.masse, stc: f.stc, stcMontant: f.stcMontant }));
+  return analyse.parFonction.map((f) => ({ id: f.id, code: null, libelle: f.libelle, effectif: f.effectif, masse: f.masse, stc: f.stc, stcMontant: f.stcMontant, horsPaie: f.payesHorsPaie }));
 }
 
 /** Les équipes sont nommées par leur libellé; les autres référentiels gardent le code. */
@@ -148,7 +150,7 @@ export function fusionnerGroupes(dimension: Dimension, sources: SourcesGroupes):
   for (const ligne of sources.paie ?? []) {
     // « Orphelins » est un groupe Paie valide, même si le catalogue des équipes est exhaustif.
     if (!exhaustif || parId.has(ligne.id) || (dimension === 'EQUIPE' && ligne.id === 0)) {
-      carte(ligne.id, ligne.code, ligne.libelle).paie = { effectif: ligne.effectif, masse: ligne.masse, stc: ligne.stc, stcMontant: ligne.stcMontant };
+      carte(ligne.id, ligne.code, ligne.libelle).paie = { effectif: ligne.effectif, masse: ligne.masse, stc: ligne.stc, stcMontant: ligne.stcMontant, horsPaie: ligne.horsPaie };
     }
   }
   for (const ligne of sources.heuresSupp ?? []) {

@@ -149,6 +149,7 @@
                             <dd>
                               <strong>{{ groupe.paie?.effectif ?? 0 }}</strong>
                               <small class="app-entity__variation">{{ variationPaie(groupe, 'effectif', mois) }}</small>
+                              @if (groupe.paie?.horsPaie; as horsPaie) { <small>dont {{ formaterHorsPaie(horsPaie) }}</small> }
                             </dd>
                           </div>
                           <div class="app-entity__indicator">

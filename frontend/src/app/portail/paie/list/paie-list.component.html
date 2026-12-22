@@ -41,7 +41,7 @@
           {{ paie.joursRecuperationDimanche === null ? '-' : (paie.joursRecuperationDimanche | number:'1.0-0') }}
         }
         @case ('salaireMensuel') {
-          {{ paie.salaireMensuel !== null && paie.salaireMensuel !== undefined ? (paie.salaireMensuel | number: '1.0-0') : '-' }}
+          {{ estPayeHorsPaie(paie) ? libelleHorsPaie : paie.salaireMensuel !== null && paie.salaireMensuel !== undefined ? (paie.salaireMensuel | number: '1.0-0') : '-' }}
         }
         @case ('primeRoulageOrdinaire') {
           {{ paie.primeRoulageOrdinaire !== null && paie.primeRoulageOrdinaire !== undefined ? (paie.primeRoulageOrdinaire | number: '1.0-0') : '-' }}
@@ -86,7 +86,7 @@
         <a class="app-ligne-compacte" [routerLink]="['/paie', paie.id]">
           <strong>{{ paie.employee?.nomPrenom || '-' }}</strong>
           <strong>{{ paie.salaireTotal | number: '1.0-0' }}</strong>
-          <span>{{ libellePeriode(paie.periode) }} · {{ paie.chantier?.code || '-' }} · {{ paie.nombreJoursTravailles | number: '1.0-0' }} j</span>
+          <span>{{ libellePeriode(paie.periode) }} · {{ paie.chantier?.code || '-' }} · {{ paie.nombreJoursTravailles | number: '1.0-0' }} j@if (estPayeHorsPaie(paie)) { · {{ libelleHorsPaie }} }</span>
         </a>
       </ng-template>
     }

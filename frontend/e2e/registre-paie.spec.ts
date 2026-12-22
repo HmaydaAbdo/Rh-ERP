@@ -13,7 +13,7 @@ const GESTION = [...LECTURE, 'PAIE_WRITE', 'PAIE_DELETE', 'PAIE_IMPORT', 'PAIE_E
 const BULLETINS = Array.from({ length: 45 }, (_, i) => ({
   id: i + 1, version: 0, employee: { id: 100 + i, nomPrenom: `FICTIF ${String(i + 1).padStart(2, '0')}`, cin: `ZZ${900000 + i}` },
   fonction: { id: 2, abreviation: 'MACON' }, chantier: { id: 3, code: 'C901', designation: 'Route fictive' }, equipe: null, periode: '2026-11',
-  nombreJoursTravailles: 26, joursRecuperationOuvrable: 0, joursRecuperationDimanche: null, salaireMensuel: 4200, primeRoulageOrdinaire: 300,
+  nombreJoursTravailles: 26, joursRecuperationOuvrable: 0, joursRecuperationDimanche: null, salaireMensuel: i === 3 ? 0 : 4200, primeRoulageOrdinaire: 300,
   primeRoulageDimanche: null, salaireTotal: 4500, observation: null
 }));
 
@@ -76,6 +76,14 @@ test('ouvre les actions d’un bulletin au clavier, et la suppression demande un
   await expect(dialogue).toContainText('FICTIF 03 (novembre 2026)');
   await dialogue.getByRole('button', { name: 'Annuler' }).click();
   await expect(page.getByRole('link', { name: 'FICTIF 03', exact: true })).toBeVisible();
+});
+
+test('un salaire à 0 avec un versement est « Payé hors paie », dans la liste et le bulletin', async ({ page }) => {
+  await ouvrir(page, GESTION, '/paie');
+  await expect(page.getByRole('row', { name: /FICTIF 04/ })).toContainText('Payé hors paie');
+  await expect(page.getByRole('row', { name: /FICTIF 05/ })).not.toContainText('Payé hors paie');
+  await page.getByRole('link', { name: 'FICTIF 04', exact: true }).click();
+  await expect(page.getByRole('main')).toContainText('Payé hors paie');
 });
 
 test('annuler une modification ramène au bulletin', async ({ page }) => {

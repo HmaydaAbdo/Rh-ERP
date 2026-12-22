@@ -30,6 +30,8 @@ export interface PaiePeriodeResume {
   masse: number;
   stc: number;
   stcMontant: number;
+  /** Bulletins au salaire mensuel de 0 avec un versement (KAN-354). */
+  payesHorsPaie?: number | null;
 }
 
 export interface PaieEquipePeriode {
@@ -157,6 +159,8 @@ export interface PaieChantierMasse {
   effectif: number;
   stc: number;
   stcMontant: number;
+  /** Bulletins au salaire mensuel de 0 avec un versement (KAN-354). */
+  payesHorsPaie?: number;
 }
 
 export interface PaieEquipeMasse {
@@ -167,6 +171,8 @@ export interface PaieEquipeMasse {
   effectif: number;
   stc: number;
   stcMontant: number;
+  /** Bulletins au salaire mensuel de 0 avec un versement (KAN-354). */
+  payesHorsPaie?: number;
 }
 
 export interface PaieFonctionMasse {
@@ -176,6 +182,8 @@ export interface PaieFonctionMasse {
   effectif: number;
   stc: number;
   stcMontant: number;
+  /** Bulletins au salaire mensuel de 0 avec un versement (KAN-354). */
+  payesHorsPaie?: number;
 }
 
 /** Tranche de total : de `min` (inclus) à `max` (exclu) ; `max` est nul pour la dernière tranche, ouverte. */
@@ -203,7 +211,7 @@ export interface PaieAnalytique {
   parFonction: PaieFonctionMasse[];
   tranches: PaieTranche[];
   evolution: PaieEvolution[];
-  qualite: { sansEquipe: number; sansObservation: number };
+  qualite: { sansEquipe: number; sansObservation: number; payesHorsPaie?: number };
 }
 
 /** Suppression d'un groupe de bulletins (POST /paie/suppression) : ceux que décrivent `criteres` (mois obligatoire), à

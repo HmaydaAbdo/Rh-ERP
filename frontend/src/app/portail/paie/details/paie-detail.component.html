@@ -59,7 +59,7 @@
         </div>
         <div>
           <dt>Salaire mensuel</dt>
-          <dd>{{ paie.salaireMensuel | number: '1.0-0' }} DH</dd>
+          <dd>{{ paie.salaireMensuel | number: '1.0-0' }} DH@if (estPayeHorsPaie(paie)) { <small>{{ libelleHorsPaie }}</small> }</dd>
         </div>
         <div>
           <dt>Prime de roulage ordinaire</dt>

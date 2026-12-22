@@ -1,3 +1,4 @@
+import { estPayeHorsPaie, formaterHorsPaie } from './paie-format';
 import { formaterMontant, formaterPart, formaterVariation, libellePeriode, periodePrecedente } from './paie-format';
 
 /** `toLocaleString('fr-FR')` sépare les milliers par une espace insécable fine : on compare avec des espaces ordinaires. */
@@ -55,5 +56,17 @@ describe('paie-format', () => {
       expect(formaterPart(34.78)).toBe('35 %');
       expect(formaterPart(100)).toBe('100 %');
     });
+  });
+});
+
+describe('payé hors paie (KAN-354)', () => {
+  it('exige un salaire mensuel à 0 et un montant versé', () => {
+    expect(estPayeHorsPaie({ salaireMensuel: 0, salaireTotal: 800 })).toBe(true);
+    expect(estPayeHorsPaie({ salaireMensuel: 0, salaireTotal: 0 })).toBe(false);
+    expect(estPayeHorsPaie({ salaireMensuel: 3000, salaireTotal: 3000 })).toBe(false);
+  });
+
+  it('accorde le nombre', () => {
+    expect([1, 3].map(formaterHorsPaie)).toEqual(['1 payé hors paie', '3 payés hors paie']);
   });
 });

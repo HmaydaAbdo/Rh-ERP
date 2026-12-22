@@ -14,6 +14,7 @@ def _ligne(mois: int, total: str, equipe: bool) -> Ligne:
         (
             SimpleNamespace(
                 periode=mois,
+                salaire_mensuel=Decimal("100"),
                 salaire_total=Decimal(total),
                 chantier_id=1,
                 equipe_id=1 if equipe else None,

@@ -23,6 +23,16 @@ class MesuresRapport:
     montant_stc: Decimal
 
 
+class BulletinHorsPaie(Protocol):
+    salaire_mensuel: Decimal
+    salaire_total: Decimal
+
+
+def compter_hors_paie(bulletins: Sequence[BulletinHorsPaie]) -> int:
+    """« Payé hors paie » (décision du 2026-12-18, KAN-354) : salaire mensuel à 0, mais un montant versé."""
+    return sum(b.salaire_mensuel == 0 and b.salaire_total > 0 for b in bulletins)
+
+
 def mesurer(bulletins: Sequence[BulletinRapport]) -> MesuresRapport:
     """La masse provient du total enregistré, jamais du recalcul des composantes."""
     sorties = [b for b in bulletins if est_sortie(b.observation)]

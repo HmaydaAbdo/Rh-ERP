@@ -661,6 +661,9 @@ doit aussi pouvoir les lire.
 
 Le suivi des évolutions est dans Jira (projet `KAN`) :
 
+- **« Payé hors paie »** (décision du 2026-12-18, KAN-354) : un bulletin dont le salaire mensuel vaut 0 avec un salaire total supérieur à 0.
+  Le libellé remplace le 0 dans la liste, le bulletin et le parcours de l'employé ; les cartes des mois, chantiers, équipes et fonctions et
+  l'analytique en donnent le nombre (`payesHorsPaie`). Un bulletin entièrement à 0 n'a rien versé et ne porte pas ce libellé.
 - **Aucun calcul** : `salaireMensuel`, les primes et `salaireTotal` sont saisis ou importés. Rien ne vérifie
   leur cohérence entre eux (pas de contrôle « total = tarif × jours »).
 - **Qualité des données** : l'équipe, l'observation, les jours de récupération et les primes sont facultatifs.

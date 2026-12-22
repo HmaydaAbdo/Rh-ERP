@@ -14,7 +14,7 @@ import { ListesVisitees } from '../../../shared/ui/retour/listes-visitees.servic
 import { RetourComponent } from '../../../shared/ui/retour/retour.component';
 import { AuditHistoriqueComponent } from '../../audit/historique/audit-historique.component';
 import { Paie } from '../models/paie.model';
-import { libellePeriode } from '../paie-format';
+import { estPayeHorsPaie, LIBELLE_HORS_PAIE, libellePeriode } from '../paie-format';
 import { PaieService } from '../services/paie.service';
 
 /**
@@ -38,6 +38,8 @@ export class PaieDetailComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly libellePeriode = libellePeriode;
+  protected readonly estPayeHorsPaie = estPayeHorsPaie;
+  protected readonly libelleHorsPaie = LIBELLE_HORS_PAIE;
   protected readonly canWrite = computed(() => this.authService.hasPermission('PAIE_WRITE') && this.authService.hasPermission('EMPLOYEE_UPDATE'));
   protected readonly canViewHistory = computed(() => this.authService.hasPermission('AUDIT_READ'));
   protected readonly autresActions = computed<MenuAction[]>(() => [
