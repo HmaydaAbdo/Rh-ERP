@@ -8,7 +8,7 @@ type Props = {
   height?: number;
 };
 
-function Viewer({src, height = 360}: Props) {
+function Viewer({src, height = 320}: Props) {
   const conteneur = useRef<HTMLDivElement>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const url = useBaseUrl(src);
@@ -29,7 +29,7 @@ function Viewer({src, height = 360}: Props) {
         const v = new NavigatedViewer({container: conteneur.current});
         viewer = v;
         await v.importXML(xml);
-        v.get<{zoom(mode: string): void}>('canvas').zoom('fit-viewport');
+        v.get<{zoom(mode: string, centre?: string): void}>('canvas').zoom('fit-viewport', 'auto');
       } catch (e) {
         setErreur(e instanceof Error ? e.message : String(e));
       }

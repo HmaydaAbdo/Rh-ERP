@@ -1,0 +1,32 @@
+---
+title: Importer les statuts de sortie
+sidebar_position: 17
+hide_table_of_contents: true
+---
+
+import BpmnViewer from "@site/src/components/BpmnViewer";
+
+# Importer les statuts de sortie
+
+**Acteur** : le chargé RH ou le responsable paie (`EMPLOYEE_SORTIE`). **Quand** : plusieurs départs sont à enregistrer d'un coup.
+
+<BpmnViewer src="bpmn/importer-les-statuts-de-sortie.bpmn" />
+
+## Règles
+
+- Deux colonnes sont lues : le CIN et le statut, « STC » ou « Abandon ».
+- Toutes les sorties se posent au **dernier mois de paie importé**.
+- Les lignes sont groupées : STC, abandons, motifs à corriger. Elles sont cochées d'office, et se décochent une par une ou en lot.
+- Un CIN inconnu, un statut illisible ou un employé sans paie ce mois-là est laissé de côté avec sa raison.
+- Si une paie plus récente a été importée depuis l'analyse, on relance l'analyse.
+
+## Ce que ce processus change ailleurs
+
+| Module touché | Effet |
+|---|---|
+| Paie, Heures supplémentaires, Comptes d'accès | les mêmes effets qu'une [sortie](./enregistrer-une-sortie.mdx) enregistrée à la main |
+| Historique | enregistrement tracé (`EMPLOYE_SORTIE_IMPORT`) |
+
+## Ce que les autres modules changent ici
+
+La paie fixe le mois des sorties : c'est toujours le dernier mois importé.

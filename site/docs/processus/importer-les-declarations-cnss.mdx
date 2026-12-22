@@ -1,0 +1,34 @@
+---
+title: Importer les déclarations CNSS
+sidebar_position: 16
+hide_table_of_contents: true
+---
+
+import BpmnViewer from "@site/src/components/BpmnViewer";
+
+# Importer les déclarations CNSS
+
+**Acteur** : le chargé RH ou le responsable paie (`EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE`). **Quand** : les déclarations faites à la CNSS sont à reporter sur les fiches.
+
+<BpmnViewer src="bpmn/importer-les-declarations-cnss.bpmn" />
+
+## Règles
+
+- Trois colonnes suffisent : CIN, matricule CNSS, date de déclaration.
+- L'analyse montre d'abord ce qui serait **remplacé**, ancienne et nouvelle valeur. Sans confirmation, rien n'est changé.
+- Une date future ou antérieure à l'embauche est refusée : on recrute d'abord, on déclare ensuite.
+- Un matricule n'appartient qu'à une personne.
+- Un CIN inconnu est listé, jamais créé. Une ligne sans matricule ni date ne change rien.
+
+## Ce que ce processus change ailleurs
+
+| Module touché | Effet |
+|---|---|
+| Employé | matricule et date renseignés ; le signal « CNSS à déclarer » disparaît |
+| Documents | l'attestation de travail devient possible pour un employé en poste |
+| Cycles d'emploi | la période en cours porte sa déclaration |
+| Historique | enregistrement tracé (`EMPLOYE_IMPORT_CNSS`) |
+
+## Ce que les autres modules changent ici
+
+Une réembauche rend la déclaration précédente insuffisante : l'employé revient dans « CNSS à déclarer ».

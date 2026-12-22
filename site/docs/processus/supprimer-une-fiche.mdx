@@ -1,0 +1,31 @@
+---
+title: Supprimer une fiche créée par erreur
+sidebar_position: 14
+hide_table_of_contents: true
+---
+
+import BpmnViewer from "@site/src/components/BpmnViewer";
+
+# Supprimer une fiche créée par erreur
+
+**Acteur** : l'administrateur (`EMPLOYEE_DELETE`). **Quand** : une fiche n'aurait pas dû exister.
+
+<BpmnViewer src="bpmn/supprimer-une-fiche.bpmn" />
+
+## Règles
+
+- Seule une fiche **sans historique** se supprime : ni bulletin, ni heures supplémentaires, ni sortie.
+- Avec un historique, l'écran refuse avant toute confirmation. Pour un employé en poste, il propose d'[enregistrer sa sortie](./enregistrer-une-sortie.mdx).
+- Des comptes liés demandent aussi le droit `USER_MANAGE`.
+
+## Ce que ce processus change ailleurs
+
+| Module touché | Effet |
+|---|---|
+| Comptes d'accès | les comptes liés sont détachés, jamais supprimés |
+| Chantier, Équipe, Fonction, Banque | l'effectif diminue |
+| Historique | la suppression et les comptes détachés sont tracés (`EMPLOYE_SUPPRESSION`) |
+
+## Ce que les autres modules changent ici
+
+Un bulletin, une ligne d'heures supplémentaires ou une sortie suffit à rendre la fiche non supprimable.

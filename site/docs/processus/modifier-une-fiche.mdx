@@ -1,0 +1,38 @@
+---
+title: Modifier une fiche
+sidebar_position: 11
+hide_table_of_contents: true
+---
+
+import BpmnViewer from "@site/src/components/BpmnViewer";
+
+# Modifier une fiche
+
+**Acteur** : toute personne qui a `EMPLOYEE_UPDATE` et l'écriture du groupe modifié. **Quand** : une information change : fonction, chantier, équipe, salaire, CNSS, banque, identité.
+
+<BpmnViewer src="bpmn/modifier-une-fiche.bpmn" />
+
+## Règles
+
+- Chaque groupe d'informations a son droit. Un groupe non modifiable est grisé, un groupe non lisible n'est pas montré.
+- Si quelqu'un a modifié la fiche entre-temps, rien n'est écrasé : on la relit, puis on recommence.
+- Se confirment sur place : changer un CIN, changer ou effacer un matricule CNSS, des dates qui donnent 15 à 17 ans à l'embauche, un chantier clôturé.
+- Un CIN, un matricule CNSS ou un RIB déjà porté par un autre ne se confirme jamais.
+- Un salaire saisi se remplace mais ne s'efface pas.
+- « En poste » ou « Sorti » ne se saisit pas : cela suit la sortie, le rétablissement ou la réembauche.
+
+## Ce que ce processus change ailleurs
+
+| Module touché | Effet |
+|---|---|
+| Chantier, Équipe, Fonction, Banque | les effectifs suivent aussitôt |
+| Paie | les bulletins déjà enregistrés ne changent pas |
+| Heures supplémentaires | les prochaines lignes prennent le nouveau salaire ; les lignes enregistrées gardent le leur |
+| Documents | les prochains documents reprennent les nouvelles informations |
+| Historique | ancienne et nouvelle valeur tracées (`EMPLOYE_MODIFICATION`) |
+
+## Ce que les autres modules changent ici
+
+L'import de paie met à jour la fonction, le chantier et l'équipe. Les heures supplémentaires complètent un salaire vide
+ou inutilisable, sur saisie de l'utilisateur. Un document enregistre la civilité choisie, seulement pour qui peut
+modifier l'identité.

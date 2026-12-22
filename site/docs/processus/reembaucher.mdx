@@ -1,0 +1,37 @@
+---
+title: Réembaucher un ancien employé
+sidebar_position: 13
+hide_table_of_contents: true
+---
+
+import BpmnViewer from "@site/src/components/BpmnViewer";
+
+# Réembaucher un ancien employé
+
+**Acteur** : le chargé RH ou le responsable paie (`EMPLOYEE_REEMBAUCHE` et l'écriture de l'emploi). **Quand** : une personne sortie revient travailler.
+
+<BpmnViewer src="bpmn/reembaucher.bpmn" />
+
+## Règles
+
+- Pas de deuxième fiche : une nouvelle **période d'emploi** s'ouvre sur la même fiche.
+- La nouvelle date d'embauche suit le mois de sortie et le dernier mois payé. Elle n'est jamais future.
+- Si la personne n'est en fait jamais partie, on la [rétablit en poste](./retablir-en-poste.mdx).
+- La fonction, le chantier, l'équipe et le salaire d'avant sont proposés.
+- L'âge et le chantier clôturé suivent les mêmes règles qu'à l'[embauche](./embaucher.mdx).
+- Les accès à l'application ne reviennent que si on le demande (`USER_MANAGE`).
+
+## Ce que ce processus change ailleurs
+
+| Module touché | Effet |
+|---|---|
+| CNSS | l'ancienne déclaration reste sur la période passée ; la fiche devient « CNSS à redéclarer » |
+| Documents | l'attestation de travail attend la nouvelle déclaration |
+| Chantier, Équipe, Fonction | l'effectif augmente |
+| Cycles d'emploi | une nouvelle période apparaît |
+| Comptes d'accès | comptes réactivés si la case est cochée |
+
+## Ce que les autres modules changent ici
+
+L'import de paie demande la nouvelle date d'embauche de chaque ancien employé présent dans le fichier. Un bulletin saisi
+à la main pour un employé sorti est refusé, et la réembauche est proposée sur place.

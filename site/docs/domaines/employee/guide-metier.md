@@ -5,7 +5,7 @@ sidebar_position: 2
 
 > Ce guide décrit le module Employé de Staport Intelligence dans le langage du métier : ce qu'il contient, ce qu'on peut
 > y faire, les règles qu'il applique, et ses liens avec les autres modules. Il ne suppose aucune connaissance technique.
-> État au 18 décembre 2026.
+> État au 22 décembre 2026.
 
 ## 1. À quoi sert le module
 
@@ -189,6 +189,33 @@ Une date de naissance au **1er janvier** signifie que la date est inconnue : la 
 âge approximatif.
 
 ## 8. Les liens avec les autres modules
+
+```mermaid
+flowchart LR
+  subgraph Tiennent["Ce qui met la fiche à jour"]
+    RH[Saisie et imports RH]
+    P[Paie du mois]
+    H[Heures supplémentaires]
+  end
+  E(("Fiche de l'employé"))
+  subgraph Lisent["Ce qui suit la fiche"]
+    C[Chantiers, équipes, fonctions, banques]
+    D[Attestation et domiciliation]
+    A[Comptes d'accès]
+    I[Tableau de bord et assistant]
+  end
+  RH --> E
+  P -- fonction, chantier, équipe, départs --> E
+  H -- salaire manquant --> E
+  E -- sortie : bulletin et heures du mois --> P
+  E --> C
+  E --> D
+  E -- sortie : accès coupés --> A
+  E --> I
+```
+
+Chaque processus a sa page et son schéma : voir [Processus](../../processus/index.md). Pour une lecture en histoire :
+[L'histoire d'un employé](../../guide/histoire-d-un-employe.md).
 
 ### 8.1 Ce que le module Employé apporte aux autres
 

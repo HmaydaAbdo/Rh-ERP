@@ -1,0 +1,36 @@
+---
+title: Embaucher un employé
+sidebar_position: 10
+hide_table_of_contents: true
+---
+
+import BpmnViewer from "@site/src/components/BpmnViewer";
+
+# Embaucher un employé
+
+**Acteur** : le chargé RH ou le responsable paie (`EMPLOYEE_CREATE`, avec l'écriture de l'identité, de l'emploi et des données personnelles). **Quand** : une personne rejoint l'entreprise pour la première fois.
+
+<BpmnViewer src="bpmn/embaucher.bpmn" />
+
+## Règles
+
+- Le CIN est unique. S'il existe déjà, l'écran montre son titulaire ; un ancien employé se [réembauche](./reembaucher.mdx) sur place.
+- La date d'embauche n'est jamais future. Il faut avoir 15 ans au moins ce jour-là.
+- Deux points sensibles se confirment sur place : une embauche de 15 à 17 ans, et un chantier clôturé, que l'embauche rouvre (`CHANTIER_WRITE`).
+- Un employé en poste a toujours un chantier ; l'équipe est facultative.
+- Le salaire est facultatif. Sans lui, la fiche est signalée « Salaire à compléter ». Son type se déduit du montant.
+- La CNSS et la banque se saisissent maintenant ou plus tard ; une déclaration CNSS ne précède jamais l'embauche.
+
+## Ce que ce processus change ailleurs
+
+| Module touché | Effet |
+|---|---|
+| Chantier, Équipe, Fonction | l'effectif augmente ; un chantier clôturé est rouvert après confirmation |
+| Paie | l'employé peut recevoir un bulletin à partir de son mois d'embauche |
+| CNSS | l'employé apparaît dans « CNSS à déclarer » jusqu'à sa déclaration |
+| Historique | création tracée (`EMPLOYE_CREATION`) |
+
+## Ce que les autres modules changent ici
+
+L'import de paie crée aussi une fiche, après confirmation, pour une personne payée et inconnue (voir
+[Suivre la paie du mois](./suivre-la-paie-du-mois.mdx)). L'[import des employés](./importer-les-employes.mdx) en crée plusieurs à la fois.

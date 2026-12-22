@@ -1,0 +1,37 @@
+---
+title: Enregistrer une sortie
+sidebar_position: 12
+hide_table_of_contents: true
+---
+
+import BpmnViewer from "@site/src/components/BpmnViewer";
+
+# Enregistrer une sortie
+
+**Acteur** : le chargé RH ou le responsable paie (`EMPLOYEE_SORTIE`). **Quand** : un employé quitte l'entreprise.
+
+<BpmnViewer src="bpmn/enregistrer-une-sortie.bpmn" />
+
+## Règles
+
+- Deux motifs seulement : **STC** (solde de tout compte) ou **Abandon** (la personne ne s'est plus présentée).
+- Le mois n'est ni futur, ni avant l'embauche, ni avant le dernier mois payé.
+- Un seul départ par personne et par mois.
+- La fiche garde sa fonction et son historique ; elle n'a plus de chantier ni d'équipe en cours.
+- Le dernier administrateur actif ne perd jamais son accès.
+- Une sortie enregistrée par erreur se [rétablit](./retablir-en-poste.mdx), sans nouvelle embauche.
+
+## Ce que ce processus change ailleurs
+
+| Module touché | Effet |
+|---|---|
+| Paie | le bulletin du mois porte « STC » ou « Abandon » |
+| Heures supplémentaires | la ligne du mois est recalculée avec la règle STC ; le forfait est gardé |
+| Comptes d'accès | les comptes liés sont désactivés et leurs sessions coupées |
+| Chantier, Équipe | l'effectif en poste diminue |
+| STC / Sortie, Cycles d'emploi | le départ apparaît, la période d'emploi est close |
+
+## Ce que les autres modules changent ici
+
+Un bulletin marqué « STC » ou « Abandon » enregistre la sortie à son mois. L'import de paie propose les départs, et le
+responsable paie les confirme. Supprimer un mois de paie retire les départs que ce mois avait enregistrés.

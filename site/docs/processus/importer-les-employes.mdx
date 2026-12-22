@@ -1,0 +1,35 @@
+---
+title: Importer les employés
+sidebar_position: 15
+hide_table_of_contents: true
+---
+
+import BpmnViewer from "@site/src/components/BpmnViewer";
+
+# Importer les employés
+
+**Acteur** : le chargé RH ou le responsable paie (`EMPLOYEE_IMPORT` et les droits de l'embauche). **Quand** : plusieurs fiches sont à créer ou à mettre à jour depuis Excel.
+
+<BpmnViewer src="bpmn/importer-les-employes.bpmn" />
+
+## Règles
+
+- Le fichier suit le modèle à télécharger, colonnes dans l'ordre. Sinon il est refusé, avec la liste des écarts.
+- Chaque ligne retrouve son employé par le CIN : inconnu, il est créé ; sorti, il est réembauché ; en poste, il est mis à jour.
+- **La paie gagne** : pour un employé en poste, la fonction et le salaire de la fiche sont gardés. Les différences sont montrées. Un salaire vide est complété.
+- Une fonction ou un chantier inconnu n'est créé que si on le coche. Sinon ses lignes sont laissées de côté.
+- Une ligne invalide est ignorée avec son numéro et sa raison ; les autres passent.
+- Rien n'est écrit avant la confirmation, et le même fichier peut être réimporté sans risque.
+
+## Ce que ce processus change ailleurs
+
+| Module touché | Effet |
+|---|---|
+| Fonction, Chantier | références créées après confirmation ; un chantier clôturé est rouvert |
+| Chantier, Fonction | les effectifs suivent |
+| CNSS | les nouveaux employés sont à déclarer, les retours à redéclarer |
+| Historique | fichier, lignes lues et fiches créées tracés (`EMPLOYE_IMPORT`) |
+
+## Ce que les autres modules changent ici
+
+La paie tient la fonction et le salaire : c'est elle qui fait autorité quand le fichier dit autre chose.

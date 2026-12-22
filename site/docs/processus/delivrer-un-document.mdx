@@ -1,0 +1,33 @@
+---
+title: Délivrer une attestation ou une domiciliation
+sidebar_position: 18
+hide_table_of_contents: true
+---
+
+import BpmnViewer from "@site/src/components/BpmnViewer";
+
+# Délivrer une attestation ou une domiciliation
+
+**Acteur** : le chargé RH ou l'administrateur (`DOCUMENT_ADMIN_EDITER` et `EMPLOYEE_READ`). **Quand** : un employé demande une attestation de travail, ou une banque demande la domiciliation du salaire.
+
+<BpmnViewer src="bpmn/delivrer-un-document.bpmn" />
+
+## Règles
+
+- Seuls les employés **en poste** sont proposés. Ce qui manque à une fiche se lit à côté du nom.
+- L'attestation demande le matricule et une date de déclaration CNSS valable ; « depuis le » reprend cette date.
+- La lettre de domiciliation demande la banque, le RIB et le destinataire.
+- Une déclaration à refaire après un retour se saisit sur place, avec le droit CNSS. Le reste se complète sur la fiche.
+- Le document est un Word : on le relit, on le retouche au besoin, puis on l'imprime.
+
+## Ce que ce processus change ailleurs
+
+| Module touché | Effet |
+|---|---|
+| Employé | la civilité choisie reste sur la fiche, seulement pour qui peut modifier l'identité |
+| Banque | le destinataire choisi (directeur ou directrice) est retenu pour la lettre suivante |
+
+## Ce que les autres modules changent ici
+
+Une sortie ou une réembauche sans nouvelle déclaration rend l'attestation impossible. Le libellé complet de la fonction
+et le capital social de la société viennent des écrans Fonctions et Paramètres.

@@ -1,0 +1,35 @@
+---
+title: "Suivre la paie du mois : ce qu'elle change sur les fiches"
+sidebar_position: 19
+hide_table_of_contents: true
+---
+
+import BpmnViewer from "@site/src/components/BpmnViewer";
+
+# Suivre la paie du mois : ce qu'elle change sur les fiches
+
+**Acteur** : le responsable paie (`PAIE_IMPORT`, et les droits sur les fiches pour ce qui les change). **Quand** : le fichier de paie d'un mois est importé.
+
+<BpmnViewer src="bpmn/suivre-la-paie-du-mois.bpmn" />
+
+## Règles
+
+- Le mois attendu est celui qui suit le dernier mois importé. Un import n'écrase jamais un bulletin.
+- Un écart entre le fichier et une fiche est montré, et la correction se confirme.
+- Une personne inconnue est créée sur place, avec les règles de l'[embauche](./embaucher.mdx).
+- Un ancien employé présent dans le fichier est un **retour** : on lui donne une nouvelle date d'embauche.
+- Un employé payé le mois précédent et absent du fichier est proposé en **Abandon**. Une ligne marquée STC est proposée en **STC**. Chaque départ se confirme.
+- Un bulletin ne peut pas être antérieur à l'embauche.
+
+## Ce que ce processus change ailleurs
+
+| Module touché | Effet |
+|---|---|
+| Employé | fonction, chantier et équipe suivent la paie ; salaire corrigé après confirmation ; fiches créées, retours et départs enregistrés |
+| Comptes d'accès | les comptes des employés sortis sont désactivés |
+| Entrants, STC / Sortie | les mouvements du mois se calculent depuis les bulletins et les départs |
+
+## Ce que les autres modules changent ici
+
+Une sortie enregistrée sur la fiche marque le bulletin du même mois. Supprimer un mois de paie retire les départs qu'il
+avait enregistrés ; le rétablir les remet.
