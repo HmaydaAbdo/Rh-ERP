@@ -33,7 +33,7 @@ export const ACTIONS_EMPLOYE = {
 
 type ColonnesTableau = 'CNSS' | 'SORTIE';
 
-/** Colonnes du tableau qu'un rôle ne montre pas, bien qu'il ait le droit de les lire (décision du propriétaire, 2026-12-22, KAN-368). */
+/** Ce que les vues Employés (Tabulaire, Cartes, Analytique) ne montrent pas à un rôle qui a pourtant le droit de le lire (décision du propriétaire, 2026-12-22, KAN-368). */
 const COLONNES_MASQUEES: Record<string, readonly ColonnesTableau[]> = {
   PAIE_MANAGER: ['CNSS'],
   CHARGE_RH: ['SORTIE']
@@ -75,7 +75,7 @@ export class EmployeeDroits {
   readonly voitCnss = computed(() => this.lit('CNSS'));
   readonly voitPersonnel = computed(() => this.lit('PERSONNEL'));
   /**
-   * Colonnes CNSS et sortie du tableau des employés, moins celles que le rôle ne montre pas (`COLONNES_MASQUEES`). Simple
+   * CNSS et sortie dans les vues Employés (colonnes, dossier « CNSS à déclarer »), sauf pour un rôle à qui on les masque (`COLONNES_MASQUEES`). Simple
    * choix d'affichage : la fiche et l'export suivent toujours les droits.
    */
   readonly colonnesCnss = computed(() => this.voitCnss() && !this.masque('CNSS'));

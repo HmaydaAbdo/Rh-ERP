@@ -37,7 +37,7 @@ export class EmployeeDossiers {
   private readonly proposes = computed<Dossier[]>(() => [
     'tous',
     ...(this.droits.voitRemuneration() ? (['salaire'] as const) : []),
-    ...(this.droits.voitCnss() ? (['cnss'] as const) : []),
+    ...(this.droits.colonnesCnss() ? (['cnss'] as const) : []),
     ...(this.droits.voitBanque() ? (['rib'] as const) : []),
     'sortis'
   ]);

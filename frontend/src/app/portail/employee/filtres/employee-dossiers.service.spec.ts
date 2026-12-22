@@ -11,9 +11,9 @@ const TOUTES = ['EMPLOYEE_READ', 'EMPLOYEE_REMUNERATION_READ', 'EMPLOYEE_CNSS_RE
 describe('EmployeeDossiers', () => {
   const search = vi.fn();
 
-  async function creer(permissions: string[]): Promise<EmployeeDossiers> {
+  async function creer(permissions: string[], roles: string[] = []): Promise<EmployeeDossiers> {
     TestBed.configureTestingModule({
-      providers: [EmployeeDossiers, fournirPermissions(permissions).providers, { provide: EmployeeService, useValue: { search } }]
+      providers: [EmployeeDossiers, fournirPermissions(permissions, roles).providers, { provide: EmployeeService, useValue: { search } }]
     });
     const dossiers = TestBed.inject(EmployeeDossiers);
     dossiers.filtres.set({ ...AUCUN_FILTRE, chantierIds: [3], cnssADeclarer: true });
@@ -37,6 +37,12 @@ describe('EmployeeDossiers', () => {
     const dossiers = await creer(['EMPLOYEE_READ']);
 
     expect(dossiers.liste().map((d) => d.libelle)).toEqual(['Tous', 'Sortis']);
+  });
+
+  it('ne propose pas « CNSS à déclarer » au gestionnaire de paie, dans aucune vue', async () => {
+    const dossiers = await creer(TOUTES, ['PAIE_MANAGER']);
+
+    expect(dossiers.liste().map((d) => d.libelle)).toEqual(['Tous', 'Salaire à compléter', 'RIB manquant', 'Sortis']);
   });
 
   it('remplace le dossier ouvert et garde les autres filtres', async () => {

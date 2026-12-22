@@ -201,10 +201,14 @@ Choix du propriétaire du 2026-12-22 (KAN-368) :
 | Banque, RIB | oui | non | oui |
 | Matricule CNSS, début et fin de déclaration CNSS | oui | non | oui |
 
+Les mêmes règles valent dans les trois vues : les Cartes ne montrent d'une personne que son nom, son chantier, sa fonction, son
+équipe et son statut, l'Analytique ne montre que des nombres, et le dossier « CNSS à déclarer », au-dessus des trois vues, n'est
+pas proposé au gestionnaire de paie.
+
 Ces colonnes suivent les droits de lecture des groupes, avec deux exceptions
 (`COLONNES_MASQUEES`, `employee-droits.ts`) : `PAIE_MANAGER` détient `EMPLOYEE_CNSS_READ`, nécessaire à l'attestation et au
 certificat de travail, mais le tableau ne lui montre pas la CNSS ; `CHARGE_RH` enregistre les sorties, mais le tableau ne lui
-en montre ni le mois ni le motif. C'est un choix d'affichage de ce tableau, pas un retrait de droit : la fiche montre toujours
+en montre ni le mois ni le motif. C'est un choix d'affichage des vues, pas un retrait de droit : la fiche montre toujours
 ces données. Qui a plusieurs rôles voit les colonnes de chacun. La Direction n'ouvre pas l'écran Employés.
 
 ## Note — sélecteurs du formulaire

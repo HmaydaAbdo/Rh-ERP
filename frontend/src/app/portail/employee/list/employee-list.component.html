@@ -91,7 +91,7 @@
       <a class="app-ligne-compacte" [routerLink]="['/employees', employee.id]">
         <strong>{{ employee.nomPrenom }}</strong>
         <stp-badge [value]="libelleStatut(employee.statut)" [severity]="employee.statut === 'ACTIF' ? 'success' : 'neutral'" [icon]="employee.statut === 'ACTIF' ? null : 'log-out'"></stp-badge>
-        <span>{{ employee.fonction.abreviation }} · {{ employee.chantier?.code ?? 'Sans chantier' }}</span>
+        <span>{{ employee.chantier?.code ?? 'Sans chantier' }} · {{ employee.fonction.abreviation }}</span>
       </a>
     </ng-template>
   </app-collection-table>
