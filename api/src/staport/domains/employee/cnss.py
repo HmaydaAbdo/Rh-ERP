@@ -13,6 +13,9 @@ Décision du propriétaire (2026-12-18, KAN-351) : on recrute d'abord, on décla
 antérieure à l'embauche, et elle appartient à sa période d'emploi : chaque retour a sa nouvelle date d'embauche et sa
 nouvelle déclaration. Une déclaration antérieure à l'embauche de la période en cours est donc « à refaire », et
 l'ancienne reste sur la période qu'elle concernait (`archiver_declaration`) quand la nouvelle la remplace.
+
+Décision du propriétaire (2026-12-22, KAN-366) : une période close porte aussi sa fin de déclaration, facultative, que
+le certificat de travail imprime. `refus_dates` est la règle unique des deux dates : fiche, sortie et import.
 """
 
 from collections.abc import Sequence
@@ -26,9 +29,11 @@ from openpyxl.worksheet.worksheet import Worksheet
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from staport.domains.paie.periode import mois_en_toutes_lettres
+
 from .models import Employee, EmployeeSortie, EmployeeStatut
 from .periodes import mois
-from .schemas import EmployeeReponse
+from .schemas import EmployeePeriodeReponse, EmployeeReponse
 
 ENTETES: tuple[tuple[str, int], ...] = (
     ("Nom et prénom", 32),
@@ -70,6 +75,66 @@ def a_declarer(
     if statut != EmployeeStatut.ACTIF:
         return False
     return declaration is None or a_redeclarer(statut, declaration, derniere_sortie, embauche)
+
+
+def refus_dates(
+    debut: date | None, fin: date | None, *, embauche: date | None, sortie: int, precedente: int = 0,
+    suivante: date | None = None,
+) -> str | None:  # fmt: skip
+    """Pourquoi ces dates ne sont pas celles d'une période close, `None` si elles conviennent. `precedente` : le mois de
+    la sortie d'avant ; `suivante` : l'embauche d'après."""
+    en_clair = mois_en_toutes_lettres(sortie)
+    if debut is not None:
+        if debut > date.today():
+            return "Le début de déclaration CNSS ne peut pas être futur"
+        if embauche is not None and debut < embauche:
+            return f"{DECLARATION_AVANT_EMBAUCHE} ({embauche:%d/%m/%Y})"
+        if mois(debut) <= precedente:
+            return f"Le début de déclaration CNSS date d'avant la sortie de {mois_en_toutes_lettres(precedente)}"
+        if mois(debut) > sortie:
+            return f"Le début de déclaration CNSS ne peut pas suivre la sortie ({en_clair})"
+    if fin is not None:
+        if fin > date.today():
+            return "La fin de déclaration CNSS ne peut pas être future"
+        if debut is not None and fin < debut:
+            return f"La fin de déclaration CNSS ne peut pas précéder son début ({debut:%d/%m/%Y})"
+        if embauche is not None and fin < embauche:
+            return f"La fin de déclaration CNSS ne peut pas précéder l'embauche ({embauche:%d/%m/%Y})"
+        if mois(fin) <= precedente:
+            return f"La fin de déclaration CNSS date d'avant la sortie de {mois_en_toutes_lettres(precedente)}"
+        if suivante is not None and fin >= suivante:
+            return f"La fin de déclaration CNSS ne peut pas suivre l'embauche d'après ({suivante:%d/%m/%Y})"
+    return None
+
+
+def refus_periode(
+    periodes: Sequence[EmployeePeriodeReponse], sortie: int, debut: date | None, fin: date | None
+) -> str | None:
+    """`refus_dates` pour la période close au mois `sortie`, parmi toutes celles de l'employé."""
+    rang = next(i for i, p in enumerate(periodes) if p.sortie == sortie)
+    return refus_dates(
+        debut,
+        fin,
+        embauche=periodes[rang].date_embauche,
+        sortie=sortie,
+        precedente=(periodes[rang - 1].sortie or 0) if rang else 0,
+        suivante=periodes[rang + 1].date_embauche if rang + 1 < len(periodes) else None,
+    )
+
+
+async def poser_debut(
+    s: AsyncSession, x: Employee, sortie: EmployeeSortie, debut: date | None, *, actuel: date | None, derniere: bool
+) -> None:
+    """Écrit le début de déclaration d'une période close là où il se lit. `actuel` : celui que la période montre ;
+    `derniere` : la période est la dernière de l'employé. La fiche porte celui de la dernière période d'un sorti, et
+    parfois celui d'une période plus ancienne quand rien ne l'a encore remplacé ; sinon, c'est la sortie."""
+    if sortie.date_declaration_cnss is None and actuel is not None:
+        x.date_declaration_cnss = debut
+    elif sortie.date_declaration_cnss is None and derniere and debut is not None:
+        await archiver_declaration(s, x, debut)
+        x.date_declaration_cnss = debut
+    else:
+        sortie.date_declaration_cnss = debut
 
 
 async def archiver_declaration(s: AsyncSession, x: Employee, nouvelle: date) -> None:

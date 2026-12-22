@@ -22,7 +22,7 @@ RACINE = Path(__file__).resolve().parent.parent
 SCRIPTS_V44 = list((RACINE / "src" / "staport" / "migrations" / "base_v44").glob("V*.sql"))
 
 COMPTE_APP = "staport_app"
-TETE = "0030_charge_rh_sans_paie"
+TETE = "0031_fin_declaration_cnss"
 MOT_DE_PASSE_APP = "mdp-app-essai"
 
 

@@ -47,6 +47,17 @@ describe('Cycles d’emploi', () => {
     expect(page.textContent).not.toContain('Exporter en Excel');
   });
 
+  it('filtre les périodes aux dates CNSS à compléter, seulement pour qui voit la CNSS', async () => {
+    const { page, service } = await ouvrir('/cycles?datesCnss=true', ['CYCLE_READ', 'EMPLOYEE_READ', 'EMPLOYEE_CNSS_READ']);
+
+    expect(service.rechercher).toHaveBeenCalledWith({ datesCnssACompleter: true });
+    expect(page.textContent).toContain('Dates CNSS à compléter');
+    expect(page.textContent).toContain('Fin CNSS');
+
+    TestBed.resetTestingModule();
+    expect((await ouvrir('/cycles')).page.textContent).not.toContain('Dates CNSS à compléter');
+  });
+
   it('montre l’export avec CYCLE_EXPORT', async () => {
     const { page } = await ouvrir('/cycles', ['CYCLE_READ', 'CYCLE_EXPORT']);
 
@@ -86,9 +97,10 @@ describe('Cycles d’emploi', () => {
   });
 
   it('l’agent ne change que les filtres précisés', () => {
-    const courants = { employes: { ...AUCUN_FILTRE, cin: 'ab' }, reembauches: false, situation: 'TERMINEE' as const };
+    const courants = { employes: { ...AUCUN_FILTRE, cin: 'ab' }, reembauches: false, situation: 'TERMINEE' as const, datesCnssACompleter: false };
 
     expect(fusionnerFiltresCycles(courants, { reembauches: true })).toEqual({ ...courants, reembauches: true });
-    expect(fusionnerFiltresCycles(courants, { reinitialiser: true })).toEqual({ employes: AUCUN_FILTRE, reembauches: false, situation: null });
+    expect(fusionnerFiltresCycles(courants, { reinitialiser: true })).toEqual({ employes: AUCUN_FILTRE, reembauches: false, situation: null, datesCnssACompleter: false });
+    expect(fusionnerFiltresCycles(courants, { datesCnssACompleter: true })).toEqual({ ...courants, datesCnssACompleter: true });
   });
 });

@@ -41,7 +41,11 @@ Ses bulletins d'avant gardent l'ancien chantier : le passé ne change pas.
 
 Son départ est enregistré en « STC ». En une seule fois, la fiche passe à « Sorti », le bulletin du mois porte « STC »,
 ses heures supplémentaires sont recalculées et ses accès sont coupés.
-→ [Enregistrer une sortie](../processus/enregistrer-une-sortie.mdx)
+
+Il demande un certificat de travail. Il manque la fin de sa déclaration CNSS : la chargée RH la saisit sur place, et le
+certificat est prêt en Word, « depuis » le début « jusqu'à » la fin de sa déclaration.
+→ [Enregistrer une sortie](../processus/enregistrer-une-sortie.mdx) ·
+[Délivrer un certificat de travail](../processus/delivrer-un-certificat-de-travail.mdx)
 
 ## Janvier : il revient
 

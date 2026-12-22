@@ -14,6 +14,8 @@ export interface PeriodeEmploi {
   chantier: string | null;
   /** Déclaration CNSS de la période ; vide : à déclarer, ou non lisible sans le droit de la CNSS. */
   dateDeclarationCnss?: string | null;
+  /** Fin de cette déclaration, pour une période terminée (KAN-366). */
+  dateFinDeclarationCnss?: string | null;
 }
 
 /** Une ligne de l'écran Cycles d'emploi : la période et son employé. */
@@ -50,17 +52,20 @@ export interface CycleFiltres {
   employes: EmployeeFiltres;
   reembauches: boolean;
   situation: SituationPeriode | null;
+  /** Périodes terminées sans début ou sans fin de déclaration CNSS (réservé à qui voit la CNSS). */
+  datesCnssACompleter: boolean;
 }
 
 /** Le corps envoyé à l'API, pour la liste comme pour l'export. */
-export type CycleRequete = EmployeeSearchCriteria & { reembauches?: boolean; situation?: SituationPeriode };
+export type CycleRequete = EmployeeSearchCriteria & { reembauches?: boolean; situation?: SituationPeriode; datesCnssACompleter?: boolean };
 
 export function lireFiltresCycle(parametres: ParamMap): CycleFiltres {
   const situation = parametres.get('situation');
   return {
     employes: { ...lireFiltres(parametres), statut: null, salaireACompleter: false },
     reembauches: parametres.get('reembauches') === 'true',
-    situation: situation !== null && situation in SITUATIONS ? (situation as SituationPeriode) : null
+    situation: situation !== null && situation in SITUATIONS ? (situation as SituationPeriode) : null,
+    datesCnssACompleter: parametres.get('datesCnss') === 'true'
   };
 }
 
@@ -69,7 +74,8 @@ export function parametresCycle(filtres: CycleFiltres): Params {
   return {
     ...versParametres({ ...filtres.employes, statut: null, salaireACompleter: false }),
     reembauches: filtres.reembauches ? 'true' : null,
-    situation: filtres.situation
+    situation: filtres.situation,
+    datesCnss: filtres.datesCnssACompleter ? 'true' : null
   };
 }
 
@@ -77,6 +83,7 @@ export function requeteCycle(filtres: CycleFiltres): CycleRequete {
   return {
     ...versCriteres({ ...filtres.employes, statut: null, salaireACompleter: false }),
     ...(filtres.reembauches ? { reembauches: true } : {}),
-    ...(filtres.situation ? { situation: filtres.situation } : {})
+    ...(filtres.situation ? { situation: filtres.situation } : {}),
+    ...(filtres.datesCnssACompleter ? { datesCnssACompleter: true } : {})
   };
 }

@@ -36,6 +36,7 @@ ENTETES_EXPORT = (
     ("Fonction", 28),
     ("Situation", 14),
     ("Déclaration CNSS", 18),
+    ("Fin de déclaration CNSS", 24),
 )
 
 
@@ -44,6 +45,14 @@ def situation(ligne: EmployeeCycleReponse) -> SituationPeriode:
     if ligne.date_embauche is None or (not ligne.en_cours and ligne.sortie is None):
         return SituationPeriode.A_VERIFIER
     return SituationPeriode.EN_COURS if ligne.en_cours else SituationPeriode.TERMINEE
+
+
+def dates_cnss_a_completer(ligne: EmployeePeriodeReponse) -> bool:
+    """Période close à laquelle il manque le début ou la fin de déclaration CNSS : son certificat de travail est
+    bloqué (KAN-366)."""
+    if ligne.en_cours or ligne.sortie is None:
+        return False
+    return ligne.date_declaration_cnss is None or ligne.date_fin_declaration_cnss is None
 
 
 def filtrer(
@@ -64,6 +73,7 @@ def filtrer(
         )
         and (not r.reembauches or x.nombre_periodes > 1)
         and (r.situation is None or situation(x) == r.situation)
+        and (not r.dates_cnss_a_completer or dates_cnss_a_completer(x))
     ]
 
 
@@ -73,7 +83,7 @@ def classeur(lignes: list[EmployeeCycleReponse]) -> BytesIO:
     feuille = cast(Worksheet, fichier.active)
     feuille.title = "Cycles d'emploi"
     feuille.append([nom for nom, _ in ENTETES_EXPORT])
-    for colonne, (_, largeur) in zip("ABCDEFGHIJKL", ENTETES_EXPORT, strict=True):
+    for colonne, (_, largeur) in zip("ABCDEFGHIJKLM", ENTETES_EXPORT, strict=True):
         feuille[f"{colonne}1"].font = Font(bold=True)
         feuille.column_dimensions[colonne].width = largeur
     for x in lignes:
@@ -91,6 +101,7 @@ def classeur(lignes: list[EmployeeCycleReponse]) -> BytesIO:
                 x.fonction,
                 libelles[situation(x)],
                 x.date_declaration_cnss,
+                x.date_fin_declaration_cnss,
             ]
         )
         rangee = feuille.max_row
@@ -100,6 +111,7 @@ def classeur(lignes: list[EmployeeCycleReponse]) -> BytesIO:
         feuille[f"D{rangee}"].number_format = "dd/mm/yyyy"
         feuille[f"E{rangee}"].number_format = "mm/yyyy"
         feuille[f"L{rangee}"].number_format = "dd/mm/yyyy"
+        feuille[f"M{rangee}"].number_format = "dd/mm/yyyy"
     feuille.freeze_panes = "A2"
     feuille.auto_filter.ref = feuille.dimensions
     sortie = BytesIO()
@@ -132,6 +144,7 @@ async def cycles(
         EmployeeSortie.chantier_id,
         EmployeeSortie.equipe_id,
         EmployeeSortie.date_declaration_cnss,
+        EmployeeSortie.date_fin_declaration_cnss,
     )
     paies = select(Paie.employee_id, Paie.periode, Paie.chantier_id, Paie.equipe_id, Paie.fonction_id)
     if employee_id is not None:
@@ -140,8 +153,9 @@ async def cycles(
         paies = paies.where(Paie.employee_id == employee_id)
 
     departs: dict[int, list[Depart]] = defaultdict(list)
-    for employe, periode, motif, embauche, chantier, equipe, cnss in (await s.execute(sorties)).all():
-        departs[employe].append(Depart(periode, motif.strip() or "NON_PRECISE", embauche, chantier, equipe, cnss))
+    for employe, periode, motif, embauche, chantier, equipe, cnss, fin_cnss in (await s.execute(sorties)).all():
+        motif = motif.strip() or "NON_PRECISE"
+        departs[employe].append(Depart(periode, motif, embauche, chantier, equipe, cnss, fin_cnss))
     bulletins: dict[int, dict[int, Affectation]] = defaultdict(dict)
     for employe, periode, chantier, equipe, fonction in (await s.execute(paies)).all():
         bulletins[employe][periode] = Affectation(chantier, equipe, fonction)
@@ -185,6 +199,7 @@ async def cycles(
                     fonction_id=p.affectation.fonction_id,
                     fonction=fonctions.get(p.affectation.fonction_id or 0),
                     date_declaration_cnss=p.declaration_cnss if avec_cnss else None,
+                    date_fin_declaration_cnss=p.fin_declaration_cnss if avec_cnss else None,
                 )
             )
     return lignes

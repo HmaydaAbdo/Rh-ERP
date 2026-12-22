@@ -26,9 +26,10 @@ const ANALYSE: EmployeeImportAnalyse = {
 };
 
 const CNSS_ANALYSE: CnssImportResult = {
-  ecrit: false, totalLignes: 2, misAJour: 1, inchanges: 0, sansDeclaration: 0, doublons: 0, ignores: 1,
+  ecrit: false, totalLignes: 2, misAJour: 1, inchanges: 0, debuts: 0, fins: 1, sansDeclaration: 0, doublons: 0, ignores: 1,
   remplacements: [{ numeroLigne: 2, cin: 'AB1', nomPrenom: 'Déclaré', employeId: 1, changements: [{ champ: 'Matricule CNSS', avant: '111', apres: '222' }] }],
-  lignesIgnorees: [{ numeroLigne: 3, cin: 'ZZ9', nomPrenom: null, raison: 'Aucun employé avec ce CIN' }]
+  lignesIgnorees: [{ numeroLigne: 3, cin: 'ZZ9', nomPrenom: null, raison: 'Aucun employé avec ce CIN' }],
+  aVerifier: [{ numeroLigne: 2, cin: 'AB1', nomPrenom: 'Déclaré', raison: 'Fin de déclaration le 02/07/2024, sortie en 06/2024' }]
 };
 
 const STATUTS: EmployeeStatutsAnalyse = {
@@ -46,7 +47,7 @@ const STATUTS: EmployeeStatutsAnalyse = {
 describe('EmployeeImportWizardComponent', () => {
   let fixture: ComponentFixture<EmployeeImportWizardComponent>;
   let service: Record<
-    'analyserImport' | 'importer' | 'analyserCnss' | 'importerCnss' | 'telechargerModele' | 'telechargerModeleCnss' | 'analyserStatuts' | 'importerStatuts',
+    'analyserImport' | 'importer' | 'analyserCnss' | 'importerCnss' | 'telechargerModele' | 'telechargerModeleCnss' | 'telechargerModeleCnssPrerempli' | 'analyserStatuts' | 'importerStatuts',
     ReturnType<typeof vi.fn>
   >;
   const racine = () => document.body;
@@ -74,6 +75,7 @@ describe('EmployeeImportWizardComponent', () => {
       importerCnss: vi.fn().mockReturnValue(of({ ...CNSS_ANALYSE, ecrit: true })),
       telechargerModele: vi.fn(),
       telechargerModeleCnss: vi.fn(),
+      telechargerModeleCnssPrerempli: vi.fn().mockReturnValue(of(new Blob(['PK']))),
       analyserStatuts: vi.fn().mockReturnValue(of(STATUTS)),
       importerStatuts: vi.fn().mockReturnValue(of({ periode: '2026-11', sorties: 1, corrections: 1, ignores: 0, lignesIgnorees: [] }))
     };
@@ -142,11 +144,19 @@ describe('EmployeeImportWizardComponent', () => {
 
     expect(composant().etapes()).toEqual(['type', 'modele', 'fichier', 'verification']);
     composant().suivant();
+    fixture.detectChanges();
+    vi.spyOn(window.URL, 'createObjectURL').mockReturnValue('blob:modele');
+    vi.spyOn(window.URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    Array.from(racine().querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Employés sortis, dates manquantes')!.click();
+    expect(service.telechargerModeleCnssPrerempli).toHaveBeenCalledWith('SORTIS');
+    vi.restoreAllMocks();
     composant().suivant();
     deposer();
 
     expect(composant().etape()).toBe('verification');
     expect(racine().textContent).toContain('Matricule CNSS : 111 → 222');
+    expect(racine().textContent).toContain('Fin de déclaration le 02/07/2024, sortie en 06/2024');
     expect(service.importerCnss).not.toHaveBeenCalled();
     composant().importer();
     fixture.detectChanges();

@@ -194,7 +194,9 @@ def test_le_modele_cnss_porte_les_colonnes_attendues(plateforme: Plateforme, jeu
 
     assert modele.status_code == 200, modele.text
     entete = [c.value for c in next(load_workbook(BytesIO(modele.content)).worksheets[0].iter_rows(max_row=1))]
-    assert entete == ["CIN", "Nom & prénom", "Matricule CNSS", "Date de déclaration"]
+    assert entete == [
+        "CIN", "Nom & prénom", "Mois de sortie", "Matricule CNSS", "Début de déclaration", "Fin de déclaration",
+    ]  # fmt: skip
 
 
 def test_un_fichier_sans_les_colonnes_cnss_est_refuse(plateforme: Plateforme, jeu: Jeu) -> None:

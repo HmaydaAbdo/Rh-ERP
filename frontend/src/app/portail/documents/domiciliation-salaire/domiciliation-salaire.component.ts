@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form, FormField, FormRoot, required } from '@angular/forms/signals';
-import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/services/auth.service';
@@ -18,6 +17,7 @@ import { Civilite, CIVILITE_OPTIONS, Employee } from '../../employee/models/empl
 import { ribLisible } from '../../employee/models/rib';
 import { EmployeeDroits } from '../../employee/models/employee-droits';
 import { EmployeeService } from '../../employee/services/employee.service';
+import { DocumentsNavComponent } from '../documents-nav.component';
 import { EMPLOYE_SORTI, employesPourDocument } from '../employes-document.source';
 
 interface DemandeDomiciliation {
@@ -49,7 +49,7 @@ export function raisonsDomiciliationImpossible(employe: Employee): string[] {
  */
 @Component({
   selector: 'app-domiciliation-salaire',
-  imports: [FormField, FormRoot, RouterLink, ButtonComponent, FieldErrorComponent, LazySelectComponent, MessageComponent, SelectComponent],
+  imports: [FormField, FormRoot, DocumentsNavComponent, ButtonComponent, FieldErrorComponent, LazySelectComponent, MessageComponent, SelectComponent],
   templateUrl: './domiciliation-salaire.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })

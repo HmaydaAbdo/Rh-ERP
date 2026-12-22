@@ -62,6 +62,7 @@ class Depart:
     chantier_id: int | None = None
     equipe_id: int | None = None
     declaration_cnss: date | None = None
+    fin_declaration_cnss: date | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,6 +76,7 @@ class PeriodeEmploi:
     en_cours: bool
     affectation: Affectation
     declaration_cnss: date | None = None
+    fin_declaration_cnss: date | None = None
 
 
 def _embauche(candidates: Sequence[date | None], payes: Collection[int], apres: int, jusqu_a: int) -> date | None:
@@ -104,7 +106,7 @@ def periodes_emploi(
 
     Déclaration CNSS (KAN-351) : une période close porte celle que son départ a gardée, sinon celle de la fiche si elle
     tombe dans ses mois ; la période en cours porte celle de la fiche si elle ne précède ni son embauche ni le dernier
-    départ. Vide : à déclarer."""
+    départ. Vide : à déclarer. La fin de déclaration (KAN-366) n'existe que sur le départ d'une période close."""
 
     def declaree(apres: int, jusqu_a: int) -> date | None:
         dans = declaration_fiche is not None and apres < mois(declaration_fiche) <= jusqu_a
@@ -125,7 +127,8 @@ def periodes_emploi(
         embauche = _embauche((depart.date_embauche, embauche_fiche), bulletins, apres, depart.periode)
         affectation = close(apres, depart.periode, depart)
         cnss = depart.declaration_cnss or declaree(apres, depart.periode)
-        periodes.append(PeriodeEmploi(numero, embauche, depart.periode, depart.motif, False, affectation, cnss))
+        fin = depart.fin_declaration_cnss
+        periodes.append(PeriodeEmploi(numero, embauche, depart.periode, depart.motif, False, affectation, cnss, fin))
         apres = depart.periode
     if actif:
         embauche = embauche_fiche if mois(embauche_fiche) > apres else None

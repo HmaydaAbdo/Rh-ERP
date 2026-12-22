@@ -12,7 +12,7 @@ import { WizardStateComponent } from '../../../shared/ui/wizard-state/wizard-sta
 import { telechargerFichier } from '../../../shared/utils/telecharger-fichier';
 import { EmployeeDroits } from '../models/employee-droits';
 import { libellePeriode } from '../../paie/paie-format';
-import { CnssImportResult, DomiciliationImportResult, EmployeeImportAnalyse, EmployeeImportLigne, EmployeeImportResult, EmployeeStatutLigne, EmployeeStatutsAnalyse, EmployeeStatutsImportResult } from '../models/employee.model';
+import { CnssImportResult, DomiciliationImportResult, EmployeeImportAnalyse, EmployeeImportLigne, EmployeeImportResult, EmployeeStatutLigne, EmployeeStatutsAnalyse, EmployeeStatutsImportResult, SituationModeleCnss } from '../models/employee.model';
 import { EmployeeService } from '../services/employee.service';
 
 export type TypeImport = 'employes' | 'cnss' | 'statuts' | 'domiciliations';
@@ -27,7 +27,7 @@ const TYPES: Record<TypeImport, { libelle: string; detail: string; modele: strin
   },
   cnss: {
     libelle: 'Déclarations CNSS',
-    detail: 'Matricule et date de déclaration CNSS de chaque employé, retrouvé par son CIN.',
+    detail: 'Matricule, début et fin de déclaration, retrouvés par le CIN. Remplissez ce que vous avez : une case vide ne change rien.',
     modele: 'Modele_Import_CNSS.xlsx'
   },
   domiciliations: {
@@ -255,6 +255,15 @@ export class EmployeeImportWizardComponent {
       type === 'cnss' ? this.service.telechargerModeleCnss() : type === 'domiciliations' ? this.service.telechargerModeleDomiciliations() : type === 'statuts' ? this.service.telechargerModeleStatuts() : this.service.telechargerModele();
     this.occupe.set(true);
     modele.pipe(finalize(() => this.occupe.set(false))).subscribe((blob) => telechargerFichier(blob, TYPES[type].modele));
+  }
+
+  /** Le modèle CNSS déjà rempli avec les employés à compléter. */
+  protected telechargerACompleter(situation: SituationModeleCnss): void {
+    this.occupe.set(true);
+    this.service
+      .telechargerModeleCnssPrerempli(situation)
+      .pipe(finalize(() => this.occupe.set(false)))
+      .subscribe((blob) => telechargerFichier(blob, situation === 'SORTIS' ? 'CNSS_employes_sortis_a_completer.xlsx' : 'CNSS_employes_en_poste_a_declarer.xlsx'));
   }
 
   protected surFichier(evenement: Event): void {

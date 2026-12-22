@@ -12,6 +12,12 @@ export const DOCUMENTS_ROUTES: Routes = [
     loadComponent: () => import('./attestation-travail/attestation-travail.component').then((m) => m.AttestationTravailComponent)
   },
   {
+    path: 'certificat',
+    canActivate: [permissionGuard],
+    data: { permission: 'DOCUMENT_ADMIN_EDITER', permissions: ['EMPLOYEE_READ'] },
+    loadComponent: () => import('./certificat-travail/certificat-travail.component').then((m) => m.CertificatTravailComponent)
+  },
+  {
     path: 'domiciliation',
     canActivate: [permissionGuard],
     data: { permission: 'DOCUMENT_ADMIN_EDITER', permissions: ['EMPLOYEE_READ'] },

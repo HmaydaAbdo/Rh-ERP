@@ -1,6 +1,6 @@
 <div class="app-page app-page--narrow">
   <div class="app-page__header"><h1>Documents administratifs</h1></div>
-  <nav class="app-muted" aria-label="Documents"><a routerLink="/documents">Attestation de travail</a> · <strong>Domiciliation de salaire</strong></nav>
+  <app-documents-nav />
 
   @if (!voitBanque()) {
     <stp-message severity="warn" text="La lettre imprime la banque et le RIB, que vos droits ne permettent pas de lire. Demandez la lecture Banque et RIB à l’administrateur." />

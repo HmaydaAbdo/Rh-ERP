@@ -38,9 +38,14 @@
               } @else if (type() === 'domiciliations') {
                 <p class="app-wizard__legende">Trois colonnes sont lues : CIN, Banque (nom complet ou sigle d’une banque de l’écran Banques) et Compte N° (le RIB, 24 chiffres). Votre fichier habituel convient s’il les contient. Un CIN absent de la base est listé et ignoré, jamais créé.</p>
               } @else {
-                <p class="app-wizard__legende">Chaque ligne donne le CIN, le matricule CNSS et la date de déclaration. Un CIN inconnu est signalé sans bloquer les autres lignes.</p>
+                <p class="app-wizard__legende">Seul le CIN est obligatoire. Remplissez le début de déclaration, la fin, ou les deux : une case vide ne change rien. La fin concerne un employé sorti ; s’il est parti plusieurs fois, donnez aussi le mois de sortie. Un CIN inconnu est signalé sans bloquer les autres lignes.</p>
+                <p class="app-wizard__legende">Gagnez du temps : partez d’un modèle déjà rempli avec les employés à compléter.</p>
+                <div class="flex flex-wrap gap-2">
+                  <button stp-button variant="secondary" icon="file-spreadsheet" type="button" [disabled]="occupe()" (click)="telechargerACompleter('SORTIS')">Employés sortis, dates manquantes</button>
+                  <button stp-button variant="secondary" icon="file-spreadsheet" type="button" [disabled]="occupe()" (click)="telechargerACompleter('EN_POSTE')">Employés en poste à déclarer</button>
+                </div>
               }
-              <button stp-button variant="secondary" icon="file-spreadsheet" type="button" [loading]="occupe()" (click)="telechargerModele()">Télécharger le modèle Excel</button>
+              <button stp-button variant="secondary" icon="file-spreadsheet" type="button" [loading]="occupe()" (click)="telechargerModele()">{{ type() === 'cnss' ? 'Modèle vide' : 'Télécharger le modèle Excel' }}</button>
             </section>
           }
 
@@ -61,13 +66,24 @@
                 <dl class="app-wizard__bilan">
                   <div><dt>Lignes lues</dt><dd>{{ c.totalLignes }}</dd></div>
                   <div><dt>À enregistrer</dt><dd>{{ c.misAJour }}</dd></div>
+                  <div><dt>Débuts</dt><dd>{{ c.debuts }}</dd></div>
+                  <div><dt>Fins</dt><dd>{{ c.fins }}</dd></div>
                   <div><dt>Déjà à jour</dt><dd>{{ c.inchanges }}</dd></div>
-                  <div><dt>Sans déclaration</dt><dd>{{ c.sansDeclaration }}</dd></div>
+                  <div><dt>Sans valeur</dt><dd>{{ c.sansDeclaration }}</dd></div>
                   @if (c.doublons) {
                     <div><dt>Doublons identiques</dt><dd>{{ c.doublons }}</dd></div>
                   }
                   <div><dt>Ignorées</dt><dd>{{ c.ignores }}</dd></div>
                 </dl>
+                @if (c.aVerifier.length) {
+                  <h3 class="app-wizard__etiquette">Fins de déclaration à vérifier</h3>
+                  <p class="app-wizard__legende">Ces dates ne sont pas dans le mois de sortie. Si elles sont justes, continuez : elles seront enregistrées.</p>
+                  <ul class="app-wizard__liste">
+                    @for (v of c.aVerifier; track v.numeroLigne) {
+                      <li><strong>{{ v.nomPrenom }}</strong> <small>CIN {{ v.cin }}</small> : {{ v.raison }}</li>
+                    }
+                  </ul>
+                }
                 @if (c.remplacements.length) {
                   <h3 class="app-wizard__etiquette">Déclarations remplacées</h3>
                   <p class="app-wizard__legende">Ces employés ont déjà une déclaration : le fichier la change.</p>
@@ -299,7 +315,7 @@
         }
         @if (resultatCnss(); as r) {
           <stp-wizard-state etat="termine" titre="Déclarations CNSS importées" class="app-wizard__panneau">
-            <p class="m-0">{{ r.misAJour }} fiche(s) mise(s) à jour · {{ r.inchanges }} déjà à jour · {{ r.sansDeclaration }} sans déclaration@if (r.doublons) { · {{ r.doublons }} doublon(s) identique(s)}</p>
+            <p class="m-0">{{ r.misAJour }} ligne(s) enregistrée(s), dont {{ r.debuts }} début(s) et {{ r.fins }} fin(s) de déclaration · {{ r.inchanges }} déjà à jour · {{ r.sansDeclaration }} sans valeur@if (r.doublons) { · {{ r.doublons }} doublon(s) identique(s)}</p>
             @if (r.ignores) {
               <p class="m-0">{{ r.ignores }} ligne(s) ignorée(s) : créez les fiches manquantes ou corrigez le fichier, puis réimportez-le.</p>
             }

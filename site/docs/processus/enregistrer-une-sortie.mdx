@@ -18,6 +18,8 @@ import BpmnViewer from "@site/src/components/BpmnViewer";
 - Le mois n'est ni futur, ni avant l'embauche, ni avant le dernier mois payé.
 - Un seul départ par personne et par mois.
 - La fiche garde sa fonction et son historique ; elle n'a plus de chantier ni d'équipe en cours.
+- La **fin de déclaration CNSS** est facultative : on la donne à la sortie si elle est connue (droit CNSS), sinon plus tard
+  depuis la fiche, l'écran Documents ou l'[import](./importer-les-declarations-cnss.mdx).
 - Le dernier administrateur actif ne perd jamais son accès.
 - Une sortie enregistrée par erreur se [rétablit](./retablir-en-poste.mdx), sans nouvelle embauche.
 
@@ -29,9 +31,11 @@ import BpmnViewer from "@site/src/components/BpmnViewer";
 | Heures supplémentaires | la ligne du mois est recalculée avec la règle STC ; le forfait est gardé |
 | Comptes d'accès | les comptes liés sont désactivés et leurs sessions coupées |
 | Chantier, Équipe | l'effectif en poste diminue |
+| Documents | l'attestation et la domiciliation ne sont plus délivrées ; le [certificat de travail](./delivrer-un-certificat-de-travail.mdx) le devient |
 | STC / Sortie, Cycles d'emploi | le départ apparaît, la période d'emploi est close |
 
 ## Ce que les autres modules changent ici
 
 Un bulletin marqué « STC » ou « Abandon » enregistre la sortie à son mois. L'import de paie propose les départs, et le
-responsable paie les confirme. Supprimer un mois de paie retire les départs que ce mois avait enregistrés.
+responsable paie les confirme. Supprimer un mois de paie retire les départs que ce mois avait enregistrés, avec leur fin de déclaration
+CNSS : après un nouvel import du mois, elle est à saisir de nouveau.

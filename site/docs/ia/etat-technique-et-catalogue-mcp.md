@@ -33,7 +33,7 @@ Chaque outil exige `IA_UTILISER` (route) et la permission de son domaine (revér
 | Banque | `banque_rechercher` | `BANQUE_READ` | `recherche` (nom ou sigle), `limite` ≤ 20 | Identifiant, nom, sigle, genre du directeur, effectif domicilié | `banks` / `tabulaire` |
 | | `banque_fiche` | `BANQUE_READ` | `id` | Fiche de la banque | `banks` / `fiche` |
 | Employé | `employes_rechercher` | `EMPLOYEE_READ` | `nom`, `cin`, périmètre, `statut` (`EN_POSTE`/`SORTI`), pages de 20 | Fiches filtrées par groupe de champs (naissance : `EMPLOYEE_PERSONNEL_READ`, salaire : `EMPLOYEE_REMUNERATION_READ`, CNSS : `EMPLOYEE_CNSS_READ`, banque et RIB masqué (quatre derniers chiffres) : `EMPLOYEE_BANQUE_READ` ; tri refusé sur un groupe non lisible) ; toutes les pages accessibles | `employees` / `tabulaire` |
-| | `employe_fiche` | `EMPLOYEE_READ` | `id` | Fiche, départs et périodes d'emploi, groupes non lisibles omis | `employees` / `fiche` |
+| | `employe_fiche` | `EMPLOYEE_READ` | `id` | Fiche, départs et périodes d'emploi (début et fin de déclaration CNSS), groupes non lisibles omis | `employees` / `fiche` |
 | | `employes_compter` | `EMPLOYEE_READ` | périmètre, `statut` | Effectif, en poste, sortis, âge et ancienneté moyens, embauches 12 mois, tranches | `employees` / `analytique` |
 | | `employes_regrouper` | `EMPLOYEE_READ` | `dimension` (`CHANTIER`/`EQUIPE`/`FONCTION`), périmètre, `statut` | Tous les groupes triés | `employees` / `cartes` |
 | | `employes_sorties` | `SORTIE_READ` | `periode` | Tous les départs du mois, total et par motif | `employees` / `analytique` (mouvements, avec `PAIE_READ`) ou liste « Sorti » |

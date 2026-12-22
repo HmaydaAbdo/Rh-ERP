@@ -87,3 +87,5 @@ class EmployeeSortie(Base):
     # Déclaration CNSS de la période close (révision 0029, KAN-351) : posée quand une nouvelle déclaration la remplace
     # sur la fiche ; vide tant que la fiche porte encore celle de cette période.
     date_declaration_cnss: Mapped[date | None] = mapped_column(Date)
+    # Fin de cette déclaration (révision 0031, KAN-366) : seule une période close en a une. Facultative.
+    date_fin_declaration_cnss: Mapped[date | None] = mapped_column(Date)

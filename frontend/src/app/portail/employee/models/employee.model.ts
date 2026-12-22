@@ -217,10 +217,15 @@ export interface CnssImportResult {
   totalLignes: number;
   misAJour: number;
   inchanges: number;
+  /** Dates de début et de fin de déclaration ajoutées ou remplacées. */
+  debuts: number;
+  fins: number;
   sansDeclaration: number;
   doublons: number;
-  /** Fiches déjà déclarées dont le fichier change le matricule ou la date. */
+  /** Valeurs déjà enregistrées que le fichier change. */
   remplacements: EmployeeImportLigne[];
+  /** Fins de déclaration d'un autre mois que la sortie : enregistrées, à vérifier. */
+  aVerifier: EmployeeImportLigneIgnoree[];
   ignores: number;
   lignesIgnorees: EmployeeImportLigneIgnoree[];
 }
@@ -286,7 +291,19 @@ export interface EmployeeSortieRequest {
   /** Mois `AAAA-MM`. */
   periode: string;
   motif: MotifSortie;
+  /** Fin de déclaration CNSS `AAAA-MM-JJ`, si elle est déjà connue (droit de modifier la CNSS). */
+  dateFinDeclarationCnss?: string;
 }
+
+/** Déclaration CNSS d'une période terminée, désignée par son mois de sortie `AAAA-MM` ; `null` efface la date (KAN-366). */
+export interface DeclarationPeriodeRequest {
+  sortie: string;
+  dateDeclarationCnss: string | null;
+  dateFinDeclarationCnss: string | null;
+}
+
+/** Qui préremplit le modèle d'import CNSS : les sortis à qui une date manque, ou les employés en poste à déclarer. */
+export type SituationModeleCnss = 'SORTIS' | 'EN_POSTE';
 
 /** Réembaucher un employé sorti (KAN-329) : la nouvelle période d'emploi. Le salaire absent garde le dernier connu. */
 export interface EmployeeReembaucheRequest {

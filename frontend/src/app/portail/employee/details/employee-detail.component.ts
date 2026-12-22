@@ -114,6 +114,11 @@ export class EmployeeDetailComponent {
   protected declarer(fiche: Employee): void {
     this.employee.set(fiche);
   }
+
+  /** Relit la fiche sans quitter l'onglet ouvert. */
+  protected relire(id: number): void {
+    this.employeeService.getById(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((fiche) => this.employee.set(fiche));
+  }
   protected readonly loading = signal(true);
   protected readonly erreurChargement = signal(false);
 
@@ -151,7 +156,7 @@ export class EmployeeDetailComponent {
   protected annulerSortie(employe: Employee): void {
     this.confirmation.confirm({
       header: 'Rétablir en poste',
-      message: `${employe.nomPrenom} redeviendra « En poste » avec son chantier et son équipe d’avant la sortie, sans réembauche. Son compte de connexion sera réactivé, et son bulletin et ses heures supplémentaires du mois de la sortie repasseront en règle normale (plus de STC).`,
+      message: `${employe.nomPrenom} redeviendra « En poste » avec son chantier et son équipe d’avant la sortie, sans réembauche. Son compte de connexion sera réactivé, et son bulletin et ses heures supplémentaires du mois de la sortie repasseront en règle normale (plus de STC). La fin de déclaration CNSS de cette sortie, si elle est saisie, sera effacée.`,
       acceptLabel: 'Rétablir en poste',
       rejectLabel: 'Garder la sortie',
       accept: () => {

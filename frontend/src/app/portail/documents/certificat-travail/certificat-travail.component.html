@@ -1,0 +1,60 @@
+<div class="app-page app-page--narrow">
+  <div class="app-page__header"><h1>Documents administratifs</h1></div>
+  <app-documents-nav />
+
+  @if (!voitCnss()) {
+    <stp-message severity="warn" text="Le certificat imprime le matricule et les dates de déclaration CNSS, que vos droits ne permettent pas de lire. Demandez la lecture CNSS à l’administrateur." />
+  } @else {
+    <form [formRoot]="form" class="app-form__grid">
+      <div class="app-form__section">
+        <h2>Certificat de travail</h2>
+        <p class="app-muted">Pour un employé sorti (STC ou Abandon) : « depuis le … jusqu’au … » reprend le début et la fin de sa déclaration CNSS.</p>
+      </div>
+
+      <div class="field app-form__wide">
+        <label for="certificat-employe">Employé <span class="field__req" aria-hidden="true">*</span></label>
+        <app-lazy-select ariaLabel="Employé" inputId="certificat-employe" [formField]="form.employeeId" [source]="employes" optionLabel="displayLabel" placeholder="Rechercher par nom ou CIN" />
+        <stp-field-error [field]="form.employeeId" />
+      </div>
+
+      @if (chargement()) {
+        <stp-message class="app-form__wide" text="Chargement de la fiche…" />
+      } @else if (fiche.error() || periodes.error()) {
+        <stp-message class="app-form__wide" severity="error" text="La fiche de l’employé n’a pas pu être chargée." />
+      } @else if (fiche.value(); as employe) {
+        @if (choixPeriodes().length > 1) {
+          <div class="field app-form__wide">
+            <label for="certificat-periode">Période d’emploi</label>
+            <stp-select ariaLabel="Période d’emploi" inputId="certificat-periode" [formField]="form.sortie" [options]="choixPeriodes()" placeholder="Choisir" />
+          </div>
+        }
+        <dl class="app-facts app-form__wide" aria-label="Informations imprimées sur le certificat">
+          <div><dt>Nom et prénom</dt><dd>{{ employe.nomPrenom }}</dd></div>
+          <div><dt>CIN</dt><dd>{{ employe.cin }}</dd></div>
+          <div><dt>Matricule CNSS</dt><dd>{{ employe.matriculeCnss ?? 'Non renseigné' }}</dd></div>
+          @if (periode(); as p) {
+            <div><dt>Depuis le</dt><dd>{{ p.dateDeclarationCnss ? (p.dateDeclarationCnss | date: 'dd/MM/yyyy') : 'Non renseigné' }}</dd></div>
+            <div><dt>Jusqu’au</dt><dd>{{ p.dateFinDeclarationCnss ? (p.dateFinDeclarationCnss | date: 'dd/MM/yyyy') : 'Non renseigné' }}</dd></div>
+            <div><dt>Mois de sortie</dt><dd>{{ libellePeriode(p.sortie) }}</dd></div>
+          }
+        </dl>
+        @if (raisons().length > 0) {
+          <stp-message class="app-form__wide" severity="warn" [text]="'Certificat impossible : ' + raisons().join(' ; ') + '. ' + conseil()" />
+        }
+        @if (employe.statut !== 'ACTIF' && periode(); as p) {
+          <app-employee-declaration-periode class="app-form__wide" [employeId]="employe.id" [periode]="p" (modifiee)="periodes.set($event)" />
+        }
+      }
+
+      <div class="field">
+        <label for="certificat-civilite">Civilité <span class="field__req" aria-hidden="true">*</span></label>
+        <stp-select ariaLabel="Civilité" inputId="certificat-civilite" [formField]="form.civilite" [options]="civiliteOptions" placeholder="Choisir" />
+        <stp-field-error [field]="form.civilite" />
+      </div>
+
+      <div class="app-form__actions app-form__wide">
+        <button stp-button icon="download" type="submit" [loading]="generation()" [disabled]="raisons().length > 0 || chargement()">Télécharger en Word</button>
+      </div>
+    </form>
+  }
+</div>

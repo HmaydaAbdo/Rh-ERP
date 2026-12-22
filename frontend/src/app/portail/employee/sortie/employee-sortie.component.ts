@@ -2,12 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, model, out
 import { finalize } from 'rxjs';
 
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
+import { DateInputComponent } from '../../../shared/ui/date-input/date-input.component';
 import { DialogComponent } from '../../../shared/ui/dialog/dialog.component';
 import { NotificationService } from '../../../shared/ui/feedback/feedback.service';
 import { IconComponent } from '../../../shared/ui/icon/icon.component';
 import { MonthPickerComponent } from '../../../shared/ui/month-picker/month-picker.component';
 import { SelectComponent } from '../../../shared/ui/select/select.component';
 import { moisCourant } from '../../mouvement/mouvement-filtres';
+import { toIsoDate } from '../cnss/dates-cnss';
+import { EmployeeDroits } from '../models/employee-droits';
 import { Employee, MOTIFS_SORTIE, MotifSortie } from '../models/employee.model';
 import { EmployeeService } from '../services/employee.service';
 
@@ -18,7 +21,7 @@ import { EmployeeService } from '../services/employee.service';
  */
 @Component({
   selector: 'app-employee-sortie',
-  imports: [DialogComponent, ButtonComponent, IconComponent, MonthPickerComponent, SelectComponent],
+  imports: [DateInputComponent, DialogComponent, ButtonComponent, IconComponent, MonthPickerComponent, SelectComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <stp-dialog header="Sortie de l’employé" width="460px" [(open)]="open">
@@ -53,6 +56,15 @@ import { EmployeeService } from '../services/employee.service';
           <label for="motifSortie">Motif</label>
           <stp-select ariaLabel="Motif de la sortie" inputId="motifSortie" placeholder="Choisir un motif" [options]="motifs" [value]="motif()" (valueChange)="choisirMotif($event)" />
         </div>
+        @if (droits.ecrit('CNSS')) {
+          <div class="field">
+            <label for="sortieFinCnss">Fin de déclaration CNSS <small>(facultatif, à compléter plus tard sur la fiche ou par import)</small></label>
+            <stp-date-input inputId="sortieFinCnss" [(value)]="finCnss" />
+            @if (finCnssFuture()) {
+              <small role="alert" class="field__error">La fin de déclaration CNSS ne peut pas être future.</small>
+            }
+          </div>
+        }
         <div class="app-form__actions">
           <button stp-button type="button" variant="secondary" (click)="open.set(false)">Annuler</button>
           <button stp-button type="button" variant="danger" [disabled]="!valide()" [loading]="enCours()" (click)="enregistrer(employe)">Enregistrer la sortie</button>
@@ -67,15 +79,18 @@ export class EmployeeSortieComponent {
   /** La fiche après la sortie. */
   readonly sorti = output<Employee>();
 
+  protected readonly droits = inject(EmployeeDroits);
   private readonly service = inject(EmployeeService);
   private readonly notifications = inject(NotificationService);
 
   protected readonly motifs = MOTIFS_SORTIE.map((m) => ({ label: m, value: m }));
   protected readonly periode = signal(moisCourant());
   protected readonly motif = signal<MotifSortie | null>(null);
+  protected readonly finCnss = signal<Date | null>(null);
+  protected readonly finCnssFuture = computed(() => (this.finCnss()?.getTime() ?? 0) > Date.now());
   protected readonly enCours = signal(false);
   protected readonly periodeFuture = computed(() => this.periode() > moisCourant());
-  protected readonly valide = computed(() => !this.periodeFuture() && this.motif() !== null);
+  protected readonly valide = computed(() => !this.periodeFuture() && !this.finCnssFuture() && this.motif() !== null);
 
   protected choisirMotif(valeur: unknown): void {
     this.motif.set((valeur as MotifSortie | null) ?? null);
@@ -86,12 +101,14 @@ export class EmployeeSortieComponent {
     if (!this.valide() || motif === null) {
       return;
     }
+    const finCnss = this.finCnss();
     this.enCours.set(true);
     this.service
       .sortir(employe.id, {
         version: employe.version,
         periode: this.periode(),
-        motif
+        motif,
+        ...(finCnss ? { dateFinDeclarationCnss: toIsoDate(finCnss) } : {})
       })
       .pipe(finalize(() => this.enCours.set(false)))
       .subscribe((resultat) => {
@@ -103,6 +120,7 @@ export class EmployeeSortieComponent {
         });
         this.open.set(false);
         this.motif.set(null);
+        this.finCnss.set(null);
         this.sorti.emit(resultat.employe);
       });
   }

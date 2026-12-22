@@ -146,6 +146,7 @@ const LIBELLES_CHAMPS: Record<string, string> = {
   typeSalaire: 'Type de salaire',
   matriculeCnss: 'Matricule CNSS',
   dateDeclarationCnss: 'Date de déclaration CNSS',
+  dateFinDeclarationCnss: 'Fin de déclaration CNSS',
   civilite: 'Civilité',
   motif: 'Motif',
   libelle: 'Libellé',

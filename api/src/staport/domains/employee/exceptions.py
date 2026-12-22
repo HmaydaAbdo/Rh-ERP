@@ -50,6 +50,24 @@ class AttestationImpossible(ErreurMetier):
         super().__init__("Attestation impossible : " + " ; ".join(raisons) + ".")
 
 
+class CertificatImpossible(ErreurMetier):
+    """La période d'emploi ne permet pas le certificat (HTTP 400) : employé en poste ou déclaration CNSS incomplète."""
+
+    statut = HTTPStatus.BAD_REQUEST
+
+    def __init__(self, raisons: list[str]):
+        super().__init__("Certificat impossible : " + " ; ".join(raisons) + ".")
+
+
+class DeclarationInvalide(ErreurMetier):
+    """Date de déclaration CNSS contraire à sa période d'emploi (HTTP 400)."""
+
+    statut = HTTPStatus.BAD_REQUEST
+
+    def __init__(self, message: str):
+        super().__init__(message)
+
+
 class ReferenceInvalide(ErreurMetier):
     """Fonction, chantier ou équipe inexistant (HTTP 400)."""
 

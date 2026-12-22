@@ -38,7 +38,7 @@ Décision du 2026-12-04 (KAN-338). La déclaration unique est `api/src/staport/d
 | Emploi | date d'embauche, fonction, chantier, équipe, statut | comprise dans `EMPLOYEE_READ` | `EMPLOYEE_EMPLOI_WRITE` |
 | Données personnelles | date de naissance (et l'âge qui en découle) | `EMPLOYEE_PERSONNEL_READ` | `EMPLOYEE_PERSONNEL_WRITE` |
 | Rémunération | salaire, type de salaire | `EMPLOYEE_REMUNERATION_READ` | `EMPLOYEE_REMUNERATION_WRITE` |
-| CNSS | matricule, date de déclaration | `EMPLOYEE_CNSS_READ` | `EMPLOYEE_CNSS_WRITE` |
+| CNSS | matricule, début de déclaration, fin de déclaration de chaque période terminée | `EMPLOYEE_CNSS_READ` | `EMPLOYEE_CNSS_WRITE` |
 | Banque et RIB | banque, RIB | `EMPLOYEE_BANQUE_READ` | `EMPLOYEE_BANQUE_WRITE` |
 
 Règles :
@@ -125,22 +125,23 @@ Règles :
 | `POST /employees/sorties-mois/pdf` | `SORTIE_EXPORT` (colonne Montant et masses : `EMPLOYEE_REMUNERATION_READ`) |
 | `POST /employees/entrants-mois/pdf` | `ENTRANT_EXPORT` (idem) |
 | `POST /employees/mouvements-mois/pdf` | `EMPLOYEE_EXPORT` (idem) |
-| `POST /employees/{id}/sortie` | `EMPLOYEE_SORTIE` |
+| `POST /employees/{id}/sortie` | `EMPLOYEE_SORTIE` ; avec une fin de déclaration CNSS : `EMPLOYEE_CNSS_WRITE` (`403` sans lui) |
 | `POST /employees/{id}/sortie/annulation` | `EMPLOYEE_SORTIE` ; chantier d'avant clôturé : `CHANTIER_WRITE` |
 | `GET /employees/{id}/suppression` | `EMPLOYEE_DELETE` (bilan : historique, comptes liés, supprimable) |
 | `DELETE /employees/{id}` | `EMPLOYEE_DELETE` ; fiche sans historique seulement (`409` sinon) ; comptes liés à détacher : `USER_MANAGE` |
 | `POST /employees/import` | `EMPLOYEE_IMPORT` et les écritures de la création ; colonne Salaire seulement avec `EMPLOYEE_REMUNERATION_WRITE` ; créer une fonction ou un chantier inconnu, après confirmation : `FUNCTION_WRITE`, `CHANTIER_WRITE` ; réactiver un chantier clôturé : `CHANTIER_WRITE` |
 | `GET /employees/import/modele` | `EMPLOYEE_IMPORT` (6 colonnes sans `EMPLOYEE_REMUNERATION_WRITE`, 7 avec) |
-| `POST /employees/import/cnss/analyse`, `POST /employees/import/cnss` | `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` |
+| `POST /employees/import/cnss/analyse`, `POST /employees/import/cnss`, `GET /employees/import/cnss/modele/prerempli` | `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` ; `GET /employees/import/cnss/modele` (modèle vide) : `EMPLOYEE_CNSS_IMPORT` |
+| `PUT /employees/{id}/periodes/declaration-cnss` | `EMPLOYEE_UPDATE` et `EMPLOYEE_CNSS_WRITE` (KAN-366) |
 | `POST /employees/import/domiciliation` et `/analyse` | `EMPLOYEE_BANQUE_IMPORT` et `EMPLOYEE_BANQUE_WRITE` (détail dans [Banque](../banque/droits.md)) |
 | `POST /employees/{id}/domiciliation-salaire` | `DOCUMENT_ADMIN_EDITER`, `EMPLOYEE_READ` et `EMPLOYEE_BANQUE_READ` ; la civilité choisie ne reste sur la fiche qu'avec `EMPLOYEE_UPDATE` et `EMPLOYEE_IDENTITE_WRITE`, le destinataire sur la banque qu'avec `BANQUE_WRITE` (KAN-358) |
 | `GET /employees/import/statuts/modele`, `POST /employees/import/statuts/analyse`, `POST /employees/import/statuts` | `EMPLOYEE_SORTIE` |
-| `POST /employees/{id}/attestation-travail` | `DOCUMENT_ADMIN_EDITER`, `EMPLOYEE_READ` et `EMPLOYEE_CNSS_READ` ; même règle pour la civilité (KAN-356) |
+| `POST /employees/{id}/attestation-travail`, `POST /employees/{id}/certificat-travail` | `DOCUMENT_ADMIN_EDITER`, `EMPLOYEE_READ` et `EMPLOYEE_CNSS_READ` ; même règle pour la civilité (KAN-356) |
 
 **Un document ne révèle rien que l'utilisateur ne puisse lire sur la fiche** (décision du 2026-12-22, KAN-358) :
-l'attestation imprime la CNSS et demande sa lecture, la lettre imprime la banque et le RIB et demande la leur. Un rôle qui
+l'attestation et le certificat impriment la CNSS et demandent sa lecture, la lettre imprime la banque et le RIB et demande la leur. Un rôle qui
 délivre ces documents sans la lecture correspondante **perd l'accès au document** tant qu'on ne lui ajoute pas ce droit
-dans `/admin/roles`. Avec les rôles livrés, `PAIE_MANAGER` garde l'attestation et perd la lettre.
+dans `/admin/roles`. Avec les rôles livrés, `PAIE_MANAGER` garde l'attestation et le certificat, et perd la lettre.
 
 Les assistants Paie et Heures supplémentaires, et la paie quand elle crée ou efface un départ, suivent ces mêmes droits
 ([domaine Paie](../paie/index.md), KAN-335).
@@ -159,14 +160,15 @@ Les assistants Paie et Heures supplémentaires, et la paie quand elle crée ou e
 | Parcours de paie dans la fiche | `EMPLOYEE_REMUNERATION_READ` et `PAIE_READ` |
 | Liens sidebar et routes « Entrants » (`/entrants`…) et « STC / Sortie » (`/sorties`…) | `ENTRANT_READ`, `SORTIE_READ` ; boutons « Exporter en PDF » : `ENTRANT_EXPORT`, `SORTIE_EXPORT` |
 | Lien sidebar et route « Cycles d'emploi » (`/cycles`) | `CYCLE_READ` ; bouton « Exporter en Excel » : `CYCLE_EXPORT` ; lien vers la fiche : `EMPLOYEE_READ` |
-| Section « Périodes d'emploi » de la fiche | `EMPLOYEE_READ` |
+| Section « Périodes d'emploi » de la fiche | `EMPLOYEE_READ` ; bouton « Compléter les dates CNSS » : `EMPLOYEE_UPDATE` et `EMPLOYEE_CNSS_WRITE` |
+| Filtre « Dates CNSS à compléter » de l'écran Cycles d'emploi | `EMPLOYEE_CNSS_READ` (ignoré par le serveur sans lui) |
 | Montants des cartes, de l'analytique et des listes Entrants et STC / Sortie | `EMPLOYEE_REMUNERATION_READ` |
 | Analytique Employés : masses et tranches de salaire | `PAIE_READ` et `EMPLOYEE_REMUNERATION_READ` ; « Mouvements mois par mois » (décomptes sans montant) : `PAIE_READ` seul |
 | Bouton « Exporter » de la page Employés (menu : liste des employés en Excel avec `EMPLOYEE_READ`, Mouvements du mois en PDF, CNSS à déclarer en Excel) et « Exporter en PDF » | `EMPLOYEE_EXPORT` (CNSS à déclarer : aussi la lecture CNSS) |
 | Type « Statuts de sortie » de l'assistant « Importer » | `EMPLOYEE_SORTIE` |
 | Bouton « Sortie » (liste, fiche d'un employé en poste) et « Rétablir en poste » (fiche d'un employé sorti) | `EMPLOYEE_SORTIE` |
 | Bouton « Supprimer » (liste) | `EMPLOYEE_DELETE` |
-| Lien sidebar « Documents » et route `/documents` (attestation de travail, domiciliation) | `DOCUMENT_ADMIN_EDITER` + `EMPLOYEE_READ` ; sans `EMPLOYEE_CNSS_READ` (attestation) ou `EMPLOYEE_BANQUE_READ` (lettre), la page dit quel droit demander et n'affiche pas le formulaire |
+| Lien sidebar « Documents » et route `/documents` (attestation, certificat de travail, domiciliation) | `DOCUMENT_ADMIN_EDITER` + `EMPLOYEE_READ` ; sans `EMPLOYEE_CNSS_READ` (attestation, certificat) ou `EMPLOYEE_BANQUE_READ` (lettre), la page dit quel droit demander et n'affiche pas le formulaire |
 
 ## Rôles (révision `0016_droits_employes`)
 

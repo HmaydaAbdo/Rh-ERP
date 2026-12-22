@@ -14,21 +14,28 @@ import BpmnViewer from "@site/src/components/BpmnViewer";
 
 ## Règles
 
-- Trois colonnes suffisent : CIN, matricule CNSS, date de déclaration.
+- Seul le **CIN** est obligatoire. On remplit ce qu'on a : matricule, début de déclaration, fin de déclaration.
+- Une **case vide ne change rien** : on peut donner les débuts aujourd'hui et les fins plus tard.
+- Trois modèles à télécharger : vide, déjà rempli avec les **employés sortis à qui une date manque**, ou avec les
+  **employés en poste à déclarer**.
+- La fin de déclaration concerne une période terminée. Une personne partie plusieurs fois se précise par la colonne
+  « Mois de sortie », déjà remplie dans le modèle des sortis.
+- Une fin de déclaration hors du mois de sortie est acceptée et signalée « à vérifier ».
 - L'analyse montre d'abord ce qui serait **remplacé**, ancienne et nouvelle valeur. Sans confirmation, rien n'est changé.
-- Une date future ou antérieure à l'embauche est refusée : on recrute d'abord, on déclare ensuite.
+- Une date future est refusée, comme un début antérieur à l'embauche ou une fin antérieure au début.
 - Un matricule n'appartient qu'à une personne.
-- Un CIN inconnu est listé, jamais créé. Une ligne sans matricule ni date ne change rien.
+- Un CIN inconnu est listé, jamais créé. Une ligne sans aucune valeur ne change rien.
 
 ## Ce que ce processus change ailleurs
 
 | Module touché | Effet |
 |---|---|
 | Employé | matricule et date renseignés ; le signal « CNSS à déclarer » disparaît |
-| Documents | l'attestation de travail devient possible pour un employé en poste |
-| Cycles d'emploi | la période en cours porte sa déclaration |
+| Documents | l'attestation devient possible pour un employé en poste, le [certificat de travail](./delivrer-un-certificat-de-travail.mdx) pour un employé sorti |
+| Cycles d'emploi | chaque période porte le début de sa déclaration, et sa fin si elle est terminée |
 | Historique | enregistrement tracé (`EMPLOYE_IMPORT_CNSS`) |
 
 ## Ce que les autres modules changent ici
 
 Une réembauche rend la déclaration précédente insuffisante : l'employé revient dans « CNSS à déclarer ».
+Un rétablissement en poste efface la fin de déclaration de la sortie annulée.

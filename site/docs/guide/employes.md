@@ -89,6 +89,10 @@ Une ligne incorrecte est ignorée, avec sa raison ; les autres sont enregistrée
 Les **déclarations CNSS** s'importent par le même bouton. Le fichier est aussi vérifié avant l'enregistrement : vous voyez
 ce qui sera enregistré, les déclarations remplacées et les lignes ignorées avec leur raison.
 
+Remplissez ce que vous avez : seul le CIN est obligatoire et **une case vide ne change rien**. Le plus rapide est de partir
+d'un modèle déjà rempli : « Employés sortis, dates manquantes » ou « Employés en poste à déclarer ». Ajoutez le début, la fin,
+ou les deux, puis redéposez le fichier.
+
 Les **statuts de sortie** aussi (type « Statuts de sortie », droit de sortie) : un fichier avec une colonne CIN et une
 colonne Statut, « sortie » (Abandon) ou « STC ». Les autres colonnes (nom, fonction) ne sont pas lues : votre fichier
 habituel convient. Toutes les sorties se posent au **dernier mois de paie importé**. L'assistant les montre en groupes
@@ -135,3 +139,24 @@ la date réelle.
 Écran **Documents**. Elle est disponible pour un employé en poste et déclaré à la CNSS (après un retour : redéclaré) ;
 la liste propose les employés en poste et indique à côté du nom ce qui manque ; un employé sorti se trouve par son nom ou son CIN, mais le document est refusé : « cet employé a quitté son poste » (KAN-365). La date « depuis le » est celle de la déclaration CNSS. Le document Word peut être retouché avant
 impression.
+
+## Certificat de travail
+
+Écran **Documents**, lien « Certificat de travail ». Il est réservé aux personnes **sorties**, en STC ou en abandon. « Depuis
+le … jusqu'au … » reprend le début et la fin de déclaration CNSS de la période quittée.
+
+1. Cherchez la personne par son nom ou son CIN.
+2. Si elle est partie plusieurs fois, choisissez la période. La dernière est proposée.
+3. S'il manque une date, la page le dit : cliquez sur « Compléter les dates CNSS » et saisissez-la.
+4. Vérifiez la civilité, puis « Télécharger en Word ».
+
+La fin de déclaration est facultative tant que personne ne demande de certificat. Elle se saisit à quatre endroits :
+
+| Où | Quand |
+|---|---|
+| Fenêtre « Sortie » | vous la connaissez déjà au moment du départ |
+| Fiche, onglet « Périodes d'emploi » | vous la complétez plus tard, pour une personne |
+| Écran **Documents** | elle manque au moment du certificat |
+| Import des déclarations CNSS | vous en avez plusieurs à saisir |
+
+L'écran **Cycles d'emploi**, avec la case « Dates CNSS à compléter », montre toutes les périodes concernées.

@@ -20,6 +20,8 @@ postérieure existe. Seule la dernière sortie peut être rétablie.
 - Le bulletin du mois de la sortie perd son marqueur « STC » ou « Abandon » ; la ligne d'heures supplémentaires du mois
   repasse en règle normale (STC à zéro, net recalculé, forfait conservé).
 - Les comptes de connexion désactivés à la sortie sont réactivés d'office.
+- La fin de déclaration CNSS de la sortie annulée est effacée : la période est de nouveau en cours. L'écran le dit avant de
+  confirmer.
 
 
 **Effets sortants** (tous dans la même transaction, par `employee/propagation.py`) :

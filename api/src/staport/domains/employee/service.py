@@ -25,9 +25,10 @@ from staport.domains.equipe.models import Equipe
 from staport.domains.function.models import Fonction
 from staport.domains.heuresupp.models import HeureSupp
 from staport.domains.paie.models import Paie
+from staport.domains.paie.periode import afficher_periode
 
 from . import propagation, repository
-from .cnss import a_declarer, a_redeclarer, archiver_declaration, avant_embauche
+from .cnss import a_declarer, a_redeclarer, archiver_declaration, avant_embauche, poser_debut, refus_periode
 from .comptes import ComptesEmploye
 from .cycles import cycles as lire_cycles
 from .cycles import filtrer, sans_employe
@@ -41,6 +42,7 @@ from .exceptions import (
     ChantierClotureNonReactive,
     DateEmbaucheIncoherente,
     DeclarationAvantEmbauche,
+    DeclarationInvalide,
     EmployeeDejaExistant,
     EmployeeIntrouvable,
     EmployeeUtilise,
@@ -69,6 +71,7 @@ from .schemas import (
     BanqueResume,
     ChantierResume,
     CodeLigneImport,
+    DeclarationPeriodeRequete,
     DimensionEmployes,
     EmployeeAnalytiqueReponse,
     EmployeeCreationRequete,
@@ -530,6 +533,9 @@ class ServiceEmployee:
         """La déclaration CNSS de chaque période ne sort que pour qui lit la CNSS."""
         async with s.begin():
             carte = await chantiers_sur_carte(s) if recherche.sur_carte is not None else None
+            if not droits.lit(Groupe.CNSS):
+                # Le filtre des dates manquantes dirait qui est déclaré.
+                recherche = recherche.model_copy(update={"dates_cnss_a_completer": False})
             return filtrer(await lire_cycles(s, avec_cnss=droits.lit(Groupe.CNSS)), recherche, carte)
 
     async def periodes(self, s: AsyncSession, i: int, droits: DroitsEmploye) -> list[EmployeePeriodeReponse]:
@@ -754,6 +760,9 @@ class ServiceEmployee:
             )
             if deja.scalar_one_or_none() is not None:
                 raise SortieImpossible("Une sortie est déjà enregistrée pour ce mois.")
+            fin = r.date_fin_declaration_cnss
+            if fin is not None and not droits.ecrit(Groupe.CNSS):
+                raise GroupeNonModifiable(message_refus(Groupe.CNSS))
             s.add(
                 EmployeeSortie(
                     employee_id=i,
@@ -762,15 +771,51 @@ class ServiceEmployee:
                     date_embauche=x.date_embauche,
                     chantier_id=x.chantier_id,
                     equipe_id=x.equipe_id,
+                    date_fin_declaration_cnss=fin,
                 )
             )
             x.statut = EmployeeStatut.INACTIF
             x.chantier_id = None
             x.equipe_id = None
             await s.flush()
+            if fin is not None:
+                periodes = await lire_cycles(s, i, avec_cnss=True)
+                debut = periodes[-1].date_declaration_cnss
+                if (refus := refus_periode(periodes, r.periode, debut, fin)) is not None:
+                    raise SortieImpossible(f"{refus}.")
             await propagation.sortie_modifiee(s, i, r.periode)
             comptes = await self._comptes.desactiver_comptes_employe(s, i) if self._comptes else []
             return EmployeeSortieResultat(employe=masquer(await reponse(s, x), droits), comptes=comptes)
+
+    async def modifier_declaration_periode(
+        self, s: AsyncSession, i: int, r: DeclarationPeriodeRequete, droits: DroitsEmploye
+    ) -> list[EmployeePeriodeReponse]:
+        """Début et fin de déclaration CNSS d'une période close, désignée par son mois de sortie (KAN-366)."""
+        action = self._auditeur.auditer(s, "EMPLOYE_MODIFICATION", TypeOperation.UPDATE, "Employee", i)
+        async with s.begin(), action as cible:
+            x = await self._obtenir(s, i)
+            sortie = (
+                await s.execute(
+                    select(EmployeeSortie).where(EmployeeSortie.employee_id == i, EmployeeSortie.periode == r.sortie)
+                )
+            ).scalar_one_or_none()
+            if sortie is None:
+                raise DeclarationInvalide(f"Aucune sortie enregistrée en {_en_clair(r.sortie)}.")
+            periodes = await lire_cycles(s, i, avec_cnss=True)
+            periode = next(p for p in periodes if p.sortie == r.sortie)
+            actuel = periode.date_declaration_cnss
+            debut = r.date_declaration_cnss if "date_declaration_cnss" in r.model_fields_set else actuel
+            fin = sortie.date_fin_declaration_cnss
+            if "date_fin_declaration_cnss" in r.model_fields_set:
+                fin = r.date_fin_declaration_cnss
+            if (refus := refus_periode(periodes, r.sortie, debut, fin)) is not None:
+                raise DeclarationInvalide(f"{refus}.")
+            if debut != actuel:
+                await poser_debut(s, x, sortie, debut, actuel=actuel, derniere=periode is periodes[-1])
+            sortie.date_fin_declaration_cnss = fin
+            cible.perimetre["sortie"] = afficher_periode(r.sortie)
+            await s.flush()
+            return [sans_employe(p) for p in await lire_cycles(s, i, avec_cnss=droits.lit(Groupe.CNSS))]
 
     async def annuler_sortie(
         self,

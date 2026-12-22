@@ -7,6 +7,7 @@ import { CollectionShellComponent, CollectionShellConfig } from '../../shared/ui
 import { MessageComponent } from '../../shared/ui/message/message.component';
 import { SelectComponent } from '../../shared/ui/select/select.component';
 import { EmployeeFiltres } from '../employee/filtres/employee-filtres';
+import { EmployeeDroits } from '../employee/models/employee-droits';
 import { EmployeeFiltresComponent } from '../employee/filtres/employee-filtres.component';
 import { CycleEtat } from './cycle-etat';
 import { outilFiltresCycles } from './cycle-outils-assistant';
@@ -44,6 +45,12 @@ const CONFIGURATION_CYCLES: CollectionShellConfig = {
             <input type="checkbox" class="stp-checkbox" [checked]="etat.filtres().reembauches" (change)="changerReembauches($event)" />
             <span>Réembauchés seulement</span>
           </label>
+          @if (voitCnss()) {
+            <label class="app-check">
+              <input type="checkbox" class="stp-checkbox" [checked]="etat.filtres().datesCnssACompleter" (change)="changerDatesCnss($event)" />
+              <span>Dates CNSS à compléter</span>
+            </label>
+          }
         </div>
         <app-employee-filtres [value]="etat.filtres().employes" [avecStatut]="false" (valueChange)="changerEmployes($event)"></app-employee-filtres>
         @if (etat.resultat.error()) {
@@ -59,6 +66,7 @@ const CONFIGURATION_CYCLES: CollectionShellConfig = {
 export class CycleVuesComponent {
   protected readonly configuration = CONFIGURATION_CYCLES;
   protected readonly etat = inject(CycleEtat);
+  protected readonly voitCnss = inject(EmployeeDroits).voitCnss;
   private readonly auth = inject(AuthService);
   protected readonly peutExporter = this.auth.hasPermission('CYCLE_EXPORT');
   protected readonly situations = Object.entries(SITUATIONS).map(([value, { libelle }]) => ({ value: value as SituationPeriode, label: libelle }));
@@ -76,6 +84,10 @@ export class CycleVuesComponent {
 
   protected changerReembauches(evenement: Event): void {
     this.etat.appliquer({ ...this.etat.filtres(), reembauches: (evenement.target as HTMLInputElement).checked });
+  }
+
+  protected changerDatesCnss(evenement: Event): void {
+    this.etat.appliquer({ ...this.etat.filtres(), datesCnssACompleter: (evenement.target as HTMLInputElement).checked });
   }
 
   protected changerEmployes(employes: EmployeeFiltres): void {

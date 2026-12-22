@@ -17,6 +17,7 @@ from staport.domains.banque.service import ServiceBanque
 from staport.domains.chantier.service import ServiceChantier
 from staport.domains.common.audit_contexte import Auditeur
 from staport.domains.employee.attestation import ServiceAttestation
+from staport.domains.employee.certificat import ServiceCertificat
 from staport.domains.employee.domiciliation import ServiceDomiciliation
 from staport.domains.employee.mouvements_pdf import ServiceMouvementsPdf
 from staport.domains.employee.service import ServiceEmployee
@@ -61,6 +62,7 @@ class ContexteAuth:
     employees: ServiceEmployee
     mouvements_pdf: ServiceMouvementsPdf
     attestations: ServiceAttestation
+    certificats: ServiceCertificat
     domiciliations: ServiceDomiciliation
     paies: ServicePaie
     export_paie: ServiceExportPaie
@@ -133,6 +135,7 @@ def creer_contexte(
         employees=service_employee,
         mouvements_pdf=ServiceMouvementsPdf(service_employee),
         attestations=ServiceAttestation(publication, service_parametre),
+        certificats=ServiceCertificat(publication, service_parametre),
         domiciliations=ServiceDomiciliation(publication, service_parametre),
         paies=service_paie,
         export_paie=ServiceExportPaie(),

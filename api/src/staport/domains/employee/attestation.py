@@ -120,11 +120,14 @@ def manques(x: Employee, derniere_sortie: int | None = None) -> list[str]:
     return raisons
 
 
+def qualite(fonction: str) -> str:
+    """« d'AGENT », « de CHAUFFEUR » : le mot qui précède la fonction, élidé devant une voyelle."""
+    return f"d{APOSTROPHE}" if fonction[:1].upper() in VOYELLES else "de "
+
+
 def corps(a: Attestation) -> list[Paragraphe]:
     """Le texte de l'attestation ; la raison sociale et les données de l'employé sont en gras."""
     formule, accord = FORMULES[a.civilite]
-    # « en qualité d'AGENT », « en qualité de CHAUFFEUR » : élision devant une voyelle.
-    qualite = f"d{APOSTROPHE}" if a.fonction[:1].upper() in VOYELLES else "de "
     return [
         [
             ("Nous soussignés, la ", False),
@@ -135,7 +138,7 @@ def corps(a: Attestation) -> list[Paragraphe]:
             (a.cin, True),
             (f", immatriculé{accord} à la CNSS sous N° ", False),
             (a.matricule_cnss, True),
-            (f", travaille au sein de notre Société en qualité {qualite}", False),
+            (f", travaille au sein de notre Société en qualité {qualite(a.fonction)}", False),
             (a.fonction, True),
             (" depuis le ", False),
             (f"{a.depuis:%d/%m/%Y}", True),
@@ -183,20 +186,25 @@ def creer_papier(capital_social: int) -> DocumentObject:
 
 def construire_docx(a: Attestation) -> bytes:
     """L'attestation en Word A4 sur le papier à en-tête de la société."""
-    document = creer_papier(a.capital_social)
+    return mettre_en_page(TITRE, corps(a), a.fait_le, a.capital_social)
+
+
+def mettre_en_page(titre_document: str, paragraphes: list[Paragraphe], fait_le: date, capital_social: int) -> bytes:
+    """Lieu et date, titre, deux paragraphes et « La Direction » : la page commune à l'attestation et au certificat."""
+    document = creer_papier(capital_social)
 
     date_lieu = document.add_paragraph()
     date_lieu.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    date_lieu.add_run(f"{LIEU} LE {a.fait_le:%d/%m/%Y}").bold = True
+    date_lieu.add_run(f"{LIEU} LE {fait_le:%d/%m/%Y}").bold = True
     lignes_vides(document, TAILLE_CONTENU, TAILLE_VIDE)
 
     titre = document.add_paragraph()
     titre.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    texte_titre = titre.add_run(TITRE)
+    texte_titre = titre.add_run(titre_document)
     texte_titre.bold, texte_titre.font.size = True, TAILLE_TITRE
     lignes_vides(document, TAILLE_VIDE, TAILLE_VIDE)
 
-    for segments, retrait in zip(corps(a), RETRAITS_CORPS, strict=True):
+    for segments, retrait in zip(paragraphes, RETRAITS_CORPS, strict=True):
         paragraphe = document.add_paragraph()
         paragraphe.paragraph_format.first_line_indent = retrait
         paragraphe.paragraph_format.line_spacing = INTERLIGNE_CORPS
@@ -247,6 +255,18 @@ class LecteurCapitalSocial(Protocol):
     async def capital_social(self, session: AsyncSession) -> int: ...
 
 
+async def retenir_civilite(auditeur: Auditeur, s: AsyncSession, i: int, civilite: Civilite, *, origine: str) -> None:
+    """La civilité choisie pour un document reste sur la fiche ; `origine` nomme le document dans l'historique."""
+    action = auditeur.auditer(s, "EMPLOYE_MODIFICATION", TypeOperation.UPDATE, "Employee", i)
+    async with s.begin(), action as cible:
+        fiche = await repository.par_id(s, i)
+        if fiche is None:
+            raise EmployeeIntrouvable(i)
+        fiche.civilite = civilite
+        cible.perimetre["origine"] = origine
+        await s.flush()
+
+
 class ServiceAttestation:
     def __init__(self, auditeur: Auditeur, parametres: LecteurCapitalSocial) -> None:
         self._auditeur = auditeur
@@ -280,12 +300,5 @@ class ServiceAttestation:
             )
             a_enregistrer = memoriser_civilite and x.civilite != civilite
         if a_enregistrer:
-            action = self._auditeur.auditer(s, "EMPLOYE_MODIFICATION", TypeOperation.UPDATE, "Employee", i)
-            async with s.begin(), action as cible:
-                fiche = await repository.par_id(s, i)
-                if fiche is None:
-                    raise EmployeeIntrouvable(i)
-                fiche.civilite = civilite
-                cible.perimetre["origine"] = "ATTESTATION_TRAVAIL"
-                await s.flush()
+            await retenir_civilite(self._auditeur, s, i, civilite, origine="ATTESTATION_TRAVAIL")
         return DocumentGenere(construire_docx(attestation), f"Attestation_de_travail_{attestation.cin}.docx")

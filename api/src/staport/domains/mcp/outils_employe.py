@@ -330,6 +330,9 @@ def enregistrer(
                     "dateDeclarationCnss": (
                         None if p.date_declaration_cnss is None else p.date_declaration_cnss.isoformat()
                     ),
+                    "dateFinDeclarationCnss": (
+                        None if p.date_fin_declaration_cnss is None else p.date_fin_declaration_cnss.isoformat()
+                    ),
                 }
                 for p in periodes
             ],

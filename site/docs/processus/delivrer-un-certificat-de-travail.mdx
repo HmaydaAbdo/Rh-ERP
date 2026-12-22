@@ -1,0 +1,36 @@
+---
+title: Délivrer un certificat de travail
+sidebar_position: 19
+hide_table_of_contents: true
+---
+
+import BpmnViewer from "@site/src/components/BpmnViewer";
+
+# Délivrer un certificat de travail
+
+**Acteur** : le chargé RH ou l'administrateur (`DOCUMENT_ADMIN_EDITER`, `EMPLOYEE_READ` et la lecture CNSS). **Quand** : une personne qui a quitté l'entreprise, en STC ou en abandon, demande son certificat.
+
+<BpmnViewer src="bpmn/delivrer-un-certificat-de-travail.bpmn" />
+
+## Règles
+
+- Le certificat est réservé aux employés **sortis**. Pour une personne en poste, il est refusé : « cet employé est encore en
+  poste ». Son document est l'[attestation](./delivrer-un-document.mdx).
+- « Depuis le … jusqu'au … » reprend le **début et la fin de la déclaration CNSS** de la période quittée.
+- Une personne partie plusieurs fois a un certificat par période. La dernière est proposée.
+- Tant qu'une des deux dates ou le matricule manque, le certificat est bloqué et la page dit ce qui manque.
+- Les dates se saisissent sur place avec le droit de modifier la CNSS, ou arrivent par
+  l'[import des déclarations](./importer-les-declarations-cnss.mdx).
+- Le document est un Word : on le relit, on le retouche au besoin, puis on l'imprime.
+
+## Ce que ce processus change ailleurs
+
+| Module touché | Effet |
+|---|---|
+| Employé | les dates saisies restent sur la période quittée ; la civilité choisie reste sur la fiche, seulement pour qui peut modifier l'identité |
+| Cycles d'emploi | la période n'est plus dans « Dates CNSS à compléter » |
+
+## Ce que les autres modules changent ici
+
+Une sortie, saisie ou venue de la paie, ouvre le droit au certificat. Un rétablissement en poste le retire et efface la fin
+de déclaration. Une réembauche le ferme tant que la personne est en poste.

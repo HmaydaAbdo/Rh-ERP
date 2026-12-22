@@ -126,7 +126,7 @@
         </ng-template>
       }
       <ng-template stpOnglet="periodes" libelle="Périodes d’emploi">
-        <app-employee-periodes [employeId]="employee.id" [version]="employee.version" />
+        <app-employee-periodes [employeId]="employee.id" [version]="employee.version" (modifiee)="relire(employee.id)" />
       </ng-template>
       @if (canViewHistory()) {
         <ng-template stpOnglet="historique" libelle="Historique">

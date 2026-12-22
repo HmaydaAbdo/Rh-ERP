@@ -15,13 +15,15 @@ from .cnss import classeur as classeur_cnss
 from .cycles import classeur as classeur_cycles
 from .droits import GROUPES, GROUPES_EMBAUCHE, Action, Cycles, DroitsEmploye, Groupe, Mouvements
 from .export_liste import classeur as classeur_liste
-from .import_cnss import importer_cnss, modele_cnss
+from .import_cnss import SituationModele, importer_cnss, modele_cnss, modele_prerempli
 from .import_domiciliation import importer_domiciliations, modele_domiciliation
 from .import_statuts import modele_statuts
 from .repository import TRIS_PUBLICS
 from .schemas import (
     AttestationTravailRequete,
+    CertificatTravailRequete,
     CnssImportReponse,
+    DeclarationPeriodeRequete,
     DimensionEmployes,
     DomiciliationImportReponse,
     DomiciliationSalaireRequete,
@@ -175,6 +177,17 @@ async def periodes(
     identifiant: int, session: Session, contexte: Contexte, droits: Droits
 ) -> list[EmployeePeriodeReponse]:
     return await contexte.employees.periodes(session, identifiant, droits)
+
+
+@employees.put(
+    "/{identifiant}/periodes/declaration-cnss",
+    dependencies=[Depends(exiger(Action.MODIFIER)), *ecrire(Groupe.CNSS)],
+)
+async def modifier_declaration_periode(
+    identifiant: int, corps: DeclarationPeriodeRequete, session: Session, contexte: Contexte, droits: Droits
+) -> list[EmployeePeriodeReponse]:
+    """Début et fin de déclaration CNSS d'une période d'emploi close ; rend toutes les périodes de l'employé."""
+    return await contexte.employees.modifier_declaration_periode(session, identifiant, corps, droits)
 
 
 @employees.get("/{identifiant}", dependencies=[Depends(exiger(Action.CONSULTER))])
@@ -367,6 +380,18 @@ async def modele_import_cnss() -> StreamingResponse:
     )
 
 
+@employees.get(
+    "/import/cnss/modele/prerempli", dependencies=[Depends(exiger(Action.IMPORTER_CNSS)), *ecrire(Groupe.CNSS)]
+)
+async def modele_import_cnss_prerempli(session: Session, situation: SituationModele) -> StreamingResponse:
+    """Le même modèle, avec les employés à compléter : sortis sans début ou sans fin, ou en poste à déclarer."""
+    return StreamingResponse(
+        await modele_prerempli(session, situation),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=Import_CNSS_a_completer.xlsx"},
+    )
+
+
 @employees.post("/import/cnss/analyse", dependencies=[Depends(exiger(Action.IMPORTER_CNSS)), *ecrire(Groupe.CNSS)])
 async def analyser_declarations_cnss(
     session: Session,
@@ -384,8 +409,8 @@ async def importer_declarations_cnss(
     contexte: Contexte,
     file: UploadFile = File(...),  # noqa: B008
 ) -> CnssImportReponse:
-    """Déclarations CNSS (matricule, date) par CIN : les lignes valides sont enregistrées, les autres ignorées avec
-    leur raison (CIN inconnu compris)."""
+    """Déclarations CNSS (matricule, début, fin ; une cellule vide ne change rien) par CIN : les lignes valides sont
+    enregistrées, les autres ignorées avec leur raison (CIN inconnu compris)."""
     return await importer_cnss(contexte.audit, session, file.filename, await file.read(), ecrire=True)
 
 
@@ -463,6 +488,25 @@ async def attestation_travail(
     fiche si l'appelant peut modifier l'Identité."""
     document = await contexte.attestations.generer(
         session, identifiant, corps.civilite, date.today(), memoriser_civilite=memorise_civilite(droits)
+    )
+    return Response(
+        document.contenu, media_type=TYPE_DOCX, headers={"Content-Disposition": f"attachment; filename={document.nom}"}
+    )
+
+
+@employees.post("/{identifiant}/certificat-travail", dependencies=delivrer(Groupe.CNSS))
+async def certificat_travail(
+    identifiant: int, corps: CertificatTravailRequete, session: Session, contexte: Contexte, droits: Droits
+) -> Response:
+    """Certificat de travail d'un employé sorti, en Word, pour la période d'emploi close au mois `sortie` ; la civilité
+    choisie reste sur la fiche si l'appelant peut modifier l'Identité."""
+    document = await contexte.certificats.generer(
+        session,
+        identifiant,
+        corps.sortie,
+        corps.civilite,
+        date.today(),
+        memoriser_civilite=memorise_civilite(droits),
     )
     return Response(
         document.contenu, media_type=TYPE_DOCX, headers={"Content-Disposition": f"attachment; filename={document.nom}"}

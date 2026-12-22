@@ -10,10 +10,7 @@ import { NotificationService } from '../../../shared/ui/feedback/feedback.servic
 import { EmployeeDroits } from '../models/employee-droits';
 import { Employee } from '../models/employee.model';
 import { EmployeeService } from '../services/employee.service';
-
-function toIsoDate(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
+import { toIsoDate } from './dates-cnss';
 
 /**
  * « CNSS à déclarer » : le rappel d'un employé jamais déclaré ou revenu après une sortie (KAN-343), et, pour le revenu dont

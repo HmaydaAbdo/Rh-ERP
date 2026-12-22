@@ -47,6 +47,46 @@ test.describe('Documents administratifs', () => {
     expect(mock.bodies['POST /employees/9/attestation-travail']).toEqual([{ civilite: 'MADAME' }]);
   });
 
+  test('certificat de travail : la fin de déclaration se complète sur place, puis le Word se télécharge', async ({ page }) => {
+    const sorti = { ...EMPLOYE, statut: 'INACTIF', chantier: null };
+    const periode = {
+      numero: 1, dateEmbauche: '2024-06-01', sortie: '2025-03', motif: 'STC', enCours: false, dureeMois: 9, chantier: 'C196',
+      dateDeclarationCnss: '2024-06-01', dateFinDeclarationCnss: null
+    };
+    const mock = await mockApi(page, { username: 'rh', permissions: [...DROITS, 'EMPLOYEE_UPDATE', 'EMPLOYEE_CNSS_WRITE'] }, {
+      'POST /employees/search': () => pageDe([sorti]),
+      'GET /employees/9': () => sorti,
+      'GET /employees/9/periodes': () => [periode],
+      'PUT /employees/9/periodes/declaration-cnss': () => [{ ...periode, dateFinDeclarationCnss: '2025-03-31' }],
+      'POST /employees/9/certificat-travail': (_requete, route) => {
+        void route.fulfill({ body: 'PK', contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+        return null;
+      }
+    });
+    await page.goto('/documents');
+    await page.getByRole('link', { name: 'Certificat de travail' }).click();
+
+    await choisir(page, 'Employé', 'ALAMI YOUSSEF — AB123456');
+    await expect(page.getByText('la date de fin de déclaration CNSS n’est pas renseignée')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Télécharger en Word' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Compléter les dates CNSS' }).click();
+    await page.getByLabel('Fin de déclaration').fill('2025-03-31');
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(page.getByText('31/03/2025')).toBeVisible();
+    await choisir(page, 'Civilité', 'Monsieur');
+
+    const telechargement = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Télécharger en Word' }).click();
+    expect((await telechargement).suggestedFilename()).toBe('Certificat_de_travail_AB123456.docx');
+    expect(mock.bodies['PUT /employees/9/periodes/declaration-cnss']).toEqual([
+      { sortie: '2025-03', dateDeclarationCnss: '2024-06-01', dateFinDeclarationCnss: '2025-03-31' }
+    ]);
+    expect(mock.bodies['POST /employees/9/certificat-travail']).toEqual([{ sortie: '2025-03', civilite: 'MONSIEUR' }]);
+    if (process.env['CAPTURE']) {
+      await page.screenshot({ path: `${process.env['CAPTURE']}/certificat.png`, fullPage: true });
+    }
+  });
+
   test('attestation de travail : un employé sorti se trouve par son nom, avec la raison du refus', async ({ page }) => {
     const sorti = { ...EMPLOYE, statut: 'INACTIF' };
     await mockApi(page, { username: 'rh', permissions: DROITS }, {

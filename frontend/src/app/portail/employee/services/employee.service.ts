@@ -9,6 +9,8 @@ import { PeriodeEmploi } from '../../cycle/cycle.model';
 import { GenreDirecteur } from '../../banque/models/banque.model';
 import {
   CnssImportResult,
+  DeclarationPeriodeRequest,
+  SituationModeleCnss,
   DomiciliationImportResult,
   Civilite,
   Employee,
@@ -70,6 +72,11 @@ export class EmployeeService {
   /** Les périodes d'emploi calculées d'un employé (KAN-339). */
   periodes(id: number): Observable<PeriodeEmploi[]> {
     return this.http.get<PeriodeEmploi[]>(`${this.baseUrl}/${id}/periodes`);
+  }
+
+  /** Début et fin de déclaration CNSS d'une période terminée ; `null` efface la date. Rend toutes les périodes. */
+  declarerPeriode(id: number, dto: DeclarationPeriodeRequest): Observable<PeriodeEmploi[]> {
+    return this.http.put<PeriodeEmploi[]>(`${this.baseUrl}/${id}/periodes/declaration-cnss`, dto);
   }
 
   getById(id: number): Observable<Employee> {
@@ -140,6 +147,11 @@ export class EmployeeService {
     return this.http.get(`${this.baseUrl}/import/cnss/modele`, { responseType: 'blob' });
   }
 
+  /** Le même modèle, déjà rempli avec les employés à compléter. */
+  telechargerModeleCnssPrerempli(situation: SituationModeleCnss): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/import/cnss/modele/prerempli`, { params: { situation }, responseType: 'blob' });
+  }
+
   /** Domiciliations (CIN, banque, RIB) : l'analyse n'écrit rien, l'import enregistre ; `mettreAJour` change aussi celles qui diffèrent (`EMPLOYEE_BANQUE_IMPORT`). */
   analyserDomiciliations(file: File, mettreAJour: boolean): Observable<DomiciliationImportResult> {
     return this.http.post<DomiciliationImportResult>(`${this.baseUrl}/import/domiciliation/analyse`, this.fichier(file), { params: { mettreAJour } });
@@ -188,6 +200,11 @@ export class EmployeeService {
   /** L'attestation de travail en Word ; la civilité choisie reste sur la fiche (`DOCUMENT_ADMIN_EDITER`). */
   attestationTravail(id: number, civilite: Civilite): Observable<Blob> {
     return this.http.post(`${this.baseUrl}/${id}/attestation-travail`, { civilite }, { responseType: 'blob' });
+  }
+
+  /** Le certificat de travail d'un employé sorti, en Word, pour la période terminée au mois `sortie`. */
+  certificatTravail(id: number, dto: { sortie: string; civilite: Civilite }): Observable<Blob> {
+    return this.http.post(`${this.baseUrl}/${id}/certificat-travail`, dto, { responseType: 'blob' });
   }
 
   /** La lettre de domiciliation irrévocable du salaire en Word ; la civilité reste sur la fiche, le destinataire sur la banque. */

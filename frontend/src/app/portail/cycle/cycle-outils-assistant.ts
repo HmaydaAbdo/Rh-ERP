@@ -16,6 +16,7 @@ const parametres = z.object({
   equipeIds,
   reembauches: z.boolean().optional().describe('Vrai : seulement les employés partis puis revenus.'),
   situation: z.enum(['EN_COURS', 'TERMINEE', 'A_VERIFIER']).nullable().optional().describe('Situation de la période ; null = toutes.'),
+  datesCnssACompleter: z.boolean().optional().describe('Vrai : seulement les périodes terminées sans début ou sans fin de déclaration CNSS.'),
   reinitialiser: z.boolean().optional().describe('Efface les filtres avant d’appliquer les autres champs.')
 });
 
@@ -23,7 +24,7 @@ export type ArgumentsFiltresCycles = z.infer<typeof parametres>;
 
 /** Les filtres résultants : ceux de la page, remplacés champ par champ par ce que l'agent précise. */
 export function fusionnerFiltresCycles(courants: CycleFiltres, demande: ArgumentsFiltresCycles): CycleFiltres {
-  const base: CycleFiltres = demande.reinitialiser ? { employes: AUCUN_FILTRE, reembauches: false, situation: null } : courants;
+  const base: CycleFiltres = demande.reinitialiser ? { employes: AUCUN_FILTRE, reembauches: false, situation: null, datesCnssACompleter: false } : courants;
   return {
     employes: {
       ...base.employes,
@@ -35,7 +36,8 @@ export function fusionnerFiltresCycles(courants: CycleFiltres, demande: Argument
       equipeIds: demande.equipeIds ?? base.employes.equipeIds
     },
     reembauches: demande.reembauches ?? base.reembauches,
-    situation: demande.situation === undefined ? base.situation : demande.situation
+    situation: demande.situation === undefined ? base.situation : demande.situation,
+    datesCnssACompleter: demande.datesCnssACompleter ?? base.datesCnssACompleter
   };
 }
 
@@ -44,7 +46,7 @@ export function outilFiltresCycles(courants: () => CycleFiltres, appliquer: (fil
   return {
     name: 'cycles_regler_filtres',
     description:
-      'Règle les filtres de la page « Cycles d’emploi » actuellement ouverte (nom, CIN, fonctions, chantiers, chantiers sur la carte ou non, équipes, réembauchés seulement, situation). ' +
+      'Règle les filtres de la page « Cycles d’emploi » actuellement ouverte (nom, CIN, fonctions, chantiers, chantiers sur la carte ou non, équipes, réembauchés seulement, situation, dates CNSS à compléter). ' +
       'À utiliser seulement si l’écran ouvert est celui des cycles d’emploi. Ne change pas de page.',
     parameters: parametres,
     handler: async (demande) => {

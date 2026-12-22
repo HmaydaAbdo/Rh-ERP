@@ -142,9 +142,20 @@ class EmployeeSortieRequete(ModeleApi):
     version: int
     periode: PeriodePaie
     motif: MotifSortie
+    # Fin de déclaration CNSS de la période, si elle est déjà connue (écriture de la CNSS) ; se complète plus tard.
+    date_fin_declaration_cnss: date | None = None
 
     def libelle(self) -> str:
         return self.motif.value
+
+
+class DeclarationPeriodeRequete(ModeleApi):
+    """Déclaration CNSS d'une période close, désignée par son mois de sortie. Une date absente reste inchangée ; `null`
+    l'efface (KAN-366)."""
+
+    sortie: PeriodePaie
+    date_declaration_cnss: date | None = None
+    date_fin_declaration_cnss: date | None = None
 
 
 class EmployeeSortieAnnulationRequete(ModeleApi):
@@ -381,6 +392,10 @@ class EmployeeCyclesRecherche(EmployeeAffectationRecherche):
 
     reembauches: bool = Field(default=False, description="Seulement les employés à plusieurs périodes.")
     situation: SituationPeriode | None = None
+    dates_cnss_a_completer: bool = Field(
+        default=False,
+        description="Périodes closes sans début ou sans fin de déclaration CNSS ; sans effet sans la lecture CNSS.",
+    )
 
 
 class EmployeeMouvementsRecherche(EmployeeAffectationRecherche):
@@ -455,6 +470,8 @@ class EmployeePeriodeReponse(ModeleApi):
     chantier: str | None = None
     # Déclaration CNSS de la période (KAN-351) ; vide : à déclarer, ou non lisible sans le droit de la CNSS.
     date_declaration_cnss: date | None = None
+    # Fin de déclaration (KAN-366) : seulement pour une période close.
+    date_fin_declaration_cnss: date | None = None
 
 
 class EmployeeCycleReponse(EmployeePeriodeReponse):
@@ -588,6 +605,13 @@ class AttestationTravailRequete(ModeleApi):
     civilite: Civilite
 
 
+class CertificatTravailRequete(ModeleApi):
+    """La période d'emploi quittée, désignée par son mois de sortie, et la civilité imprimée."""
+
+    sortie: PeriodePaie
+    civilite: Civilite
+
+
 class DomiciliationSalaireRequete(ModeleApi):
     civilite: Civilite
     # Destinataire de la lettre (« Monsieur le Directeur » ou « Madame la Directrice ») : choisi à l'impression comme la
@@ -597,16 +621,20 @@ class DomiciliationSalaireRequete(ModeleApi):
 
 class CnssImportReponse(ModeleApi):
     """Import des déclarations CNSS : les lignes valides sont enregistrées, les autres ignorées avec leur raison.
-    `ecrit` dit si le fichier a été enregistré ou seulement analysé ; `remplacements` : les fiches déjà déclarées dont
-    le fichier change le matricule ou la date (KAN-353)."""
+    `ecrit` dit si le fichier a été enregistré ou seulement analysé ; `remplacements` : les valeurs déjà enregistrées
+    que le fichier change (KAN-353) ; `debuts` et `fins` : les dates enregistrées, ajoutées ou remplacées ;
+    `a_verifier` : les fins de déclaration d'un autre mois que la sortie, acceptées (KAN-366)."""
 
     ecrit: bool
     total_lignes: int
     mis_a_jour: int
     inchanges: int
+    debuts: int
+    fins: int
     sans_declaration: int
     doublons: int
     remplacements: list[EmployeeImportLigne]
+    a_verifier: list[EmployeeLigneIgnoree]
     ignores: int
     lignes_ignorees: list[EmployeeLigneIgnoree]
 

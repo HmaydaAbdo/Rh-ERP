@@ -473,7 +473,9 @@ AUDITEES = {
     ("POST", "/employees/import/statuts"): "EMPLOYE_SORTIE_IMPORT",
     # Sortie de données ; écrit une EMPLOYE_MODIFICATION seulement quand la civilité choisie change.
     ("POST", "/employees/{identifiant}/attestation-travail"): "EMPLOYE_MODIFICATION",
+    ("POST", "/employees/{identifiant}/certificat-travail"): "EMPLOYE_MODIFICATION",
     ("POST", "/employees/{identifiant}/domiciliation-salaire"): "EMPLOYE_MODIFICATION",
+    ("PUT", "/employees/{identifiant}/periodes/declaration-cnss"): "EMPLOYE_MODIFICATION",
     ("POST", "/paie"): "PAIE_CREATION",
     ("PUT", "/paie/{identifiant}"): "PAIE_MODIFICATION",
     ("DELETE", "/paie/{identifiant}"): "PAIE_SUPPRESSION",

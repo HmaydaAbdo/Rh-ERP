@@ -84,6 +84,7 @@ employee_sortie_aud = Table(
     Column("equipe_id", BigInteger),
     Column("import_paie", Boolean),
     Column("date_declaration_cnss", Date),
+    Column("date_fin_declaration_cnss", Date),
 )
 Index("idx_employe_sortie_aud_rev", employee_sortie_aud.c.rev)
 registre.enregistrer(
@@ -103,6 +104,7 @@ registre.enregistrer(
                 "equipe_id",
                 "import_paie",
                 "date_declaration_cnss",
+                "date_fin_declaration_cnss",
             )
         ),
     )

@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
 import { BadgeComponent } from '../../../shared/ui/badge/badge.component';
@@ -8,12 +8,13 @@ import { MessageComponent } from '../../../shared/ui/message/message.component';
 import { PeriodeEmploi, situationDe, SITUATIONS } from '../../cycle/cycle.model';
 import { libellePeriode } from '../../paie/paie-format';
 import { formaterAnciennete, libelleMotif } from '../../sortie/list/sortie-list.component';
+import { EmployeeDeclarationPeriodeComponent } from '../cnss/employee-declaration-periode.component';
 import { EmployeeService } from '../services/employee.service';
 
 /** Section « Périodes d'emploi » de la fiche : de la plus récente à la plus ancienne (cycles calculés, KAN-339). */
 @Component({
   selector: 'app-employee-periodes',
-  imports: [DatePipe, BadgeComponent, ButtonComponent, MessageComponent],
+  imports: [DatePipe, BadgeComponent, ButtonComponent, EmployeeDeclarationPeriodeComponent, MessageComponent],
   template: `
     <section aria-labelledby="fiche-periodes">
       <h2 id="fiche-periodes" class="app-lecteur">Périodes d’emploi</h2>
@@ -35,12 +36,16 @@ import { EmployeeService } from '../services/employee.service';
                 @if (periode.dateDeclarationCnss) {
                   <small>Déclaré à la CNSS le {{ periode.dateDeclarationCnss | date: 'dd/MM/yyyy' }}</small>
                 }
+                @if (periode.dateFinDeclarationCnss) {
+                  <small>Fin de déclaration le {{ periode.dateFinDeclarationCnss | date: 'dd/MM/yyyy' }}</small>
+                }
                 @if (periode.sortie) {
                   <small>Sortie en {{ libellePeriode(periode.sortie) }} : {{ libelleMotif(periode.motif ?? '') }}</small>
                 }
                 @if (periode.dureeMois !== null) {
                   <small>{{ formaterDuree(periode.dureeMois) }}{{ periode.chantier ? ' · ' + periode.chantier : '' }}</small>
                 }
+                <app-employee-declaration-periode [employeId]="employeId()" [periode]="periode" (modifiee)="enregistrees($event)" />
               </dd>
             </div>
           }
@@ -58,6 +63,8 @@ export class EmployeePeriodesComponent {
   readonly employeId = input.required<number>();
   /** Version de la fiche : une sortie ou une réembauche la change, les périodes sont alors relues. */
   readonly version = input.required<number>();
+  /** Une date CNSS a changé : la fiche, qui porte celle de la dernière période, est à relire. */
+  readonly modifiee = output<void>();
 
   protected readonly periodes = rxResource({
     params: () => ({ id: this.employeId(), version: this.version() }),
@@ -68,6 +75,11 @@ export class EmployeePeriodesComponent {
   protected readonly libellePeriode = libellePeriode;
   protected readonly libelleMotif = libelleMotif;
   protected readonly formaterDuree = formaterAnciennete;
+
+  protected enregistrees(periodes: PeriodeEmploi[]): void {
+    this.periodes.set(periodes);
+    this.modifiee.emit();
+  }
 
   protected situation(periode: PeriodeEmploi) {
     return SITUATIONS[situationDe(periode)];

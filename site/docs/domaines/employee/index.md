@@ -179,6 +179,7 @@ Table `employe_sortie`, entité `EmployeeSortie`, auditée :
 | `equipe_id` | `BIGINT` | FK vers `equipe` : équipe de la période close, même source |
 | `import_paie` | `BOOLEAN` | Vrai pour un départ confirmé par l'import de paie (retiré si le mois importé est supprimé) |
 | `date_declaration_cnss` | `DATE` | Déclaration CNSS de la période close ; posée quand une nouvelle déclaration la remplace sur la fiche, vide tant que la fiche la porte encore (révision `0029`, KAN-351) |
+| `date_fin_declaration_cnss` | `DATE` | Fin de déclaration CNSS de la période close, facultative ; « jusqu'au » du certificat de travail (révision `0031`, KAN-366). Effacée avec la sortie : rétablissement en poste, ou suppression du mois de paie qui l'avait posée |
 
 L’unicité `(employee_id, periode)` permet plusieurs départs à des mois différents pour une personne
 qui revient puis repart. Les bulletins et départs sont les sources du parcours historique.
@@ -268,7 +269,10 @@ Les tranches sont : âge `<25`, `25–34`, `35–44`, `45–54`, `55+`; ancienne
 | `DELETE /employees/{id}` | `EMPLOYEE_DELETE` | `204`; absent `404`, fiche utilisée `409` |
 | `POST /employees/import` | `EMPLOYEE_IMPORT` et les écritures de la création | Multipart `file`, `creerFonctions` et `creerChantiers` (répétables : références inconnues confirmées), paramètre `confirmerMineurs` ; `200` avec les lignes ignorées, fichier non conforme `400`. `POST /employees/import/analyse` donne la vérification sans écrire. Audité `EMPLOYE_IMPORT` (nom, taille et empreinte du fichier, lignes lues, fiches créées) |
 | `GET /employees/import/statuts/modele`, `POST /employees/import/statuts/analyse`, `POST /employees/import/statuts` | `EMPLOYEE_SORTIE` | Statuts de sortie en lot (voir [Import des statuts de sortie](#import-des-statuts-de-sortie)). Audité `EMPLOYE_SORTIE_IMPORT` à la confirmation |
-| `POST /employees/import/cnss/analyse`, `POST /employees/import/cnss` | `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` | Multipart `file` : déclarations CNSS par CIN, vérifiées puis enregistrées (voir [Import des déclarations CNSS](#import-des-déclarations-cnss)) ; `200` avec `ecrit`, `misAJour`, `inchanges`, `sansDeclaration`, `doublons`, `remplacements`, `lignesIgnorees` ; fichier non conforme `400`. L’enregistrement est audité `EMPLOYE_IMPORT_CNSS` |
+| `POST /employees/import/cnss/analyse`, `POST /employees/import/cnss` | `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` | Multipart `file` : déclarations CNSS par CIN, vérifiées puis enregistrées (voir [Import des déclarations CNSS](#import-des-déclarations-cnss)) ; `200` avec `ecrit`, `misAJour`, `inchanges`, `debuts`, `fins`, `sansDeclaration`, `doublons`, `remplacements`, `aVerifier`, `lignesIgnorees` ; fichier non conforme `400`. L’enregistrement est audité `EMPLOYE_IMPORT_CNSS` |
+| `GET /employees/import/cnss/modele`, `GET /employees/import/cnss/modele/prerempli` | `EMPLOYEE_CNSS_IMPORT` ; le second aussi `EMPLOYEE_CNSS_WRITE` | Modèle vide, ou rempli selon `situation` : `SORTIS` (une ligne par période terminée à qui une date manque) ou `EN_POSTE` (employés à déclarer) |
+| `PUT /employees/{id}/periodes/declaration-cnss` | `EMPLOYEE_UPDATE` et `EMPLOYEE_CNSS_WRITE` | Corps `{ sortie, dateDeclarationCnss, dateFinDeclarationCnss }` : dates d'une période terminée, désignée par son mois de sortie ; champ absent inchangé, `null` efface. Rend toutes les périodes ; `400` si une date est impossible |
+| `POST /employees/{id}/certificat-travail` | `DOCUMENT_ADMIN_EDITER`, `EMPLOYEE_READ` et `EMPLOYEE_CNSS_READ` | Corps `{ sortie, civilite }` ; certificat de travail en Word d'un employé sorti, pour la période terminée ce mois-là. `400` si l'employé est en poste ou si le matricule, le début ou la fin de déclaration manque (`employee/certificat.py`, KAN-366). Même règle que l'attestation pour la civilité |
 | `POST /employees/{id}/attestation-travail` | `DOCUMENT_ADMIN_EDITER`, `EMPLOYEE_READ` et `EMPLOYEE_CNSS_READ` | Corps `{ civilite }` ; attestation de travail en Word A4 (`.docx`), à retoucher puis imprimer (le PDF a été retiré le 2026-11-27). Bahnschrift Light, contenu en 14 pt, titre et signature en 16 pt ; raison sociale et données de l’employé en gras. En-tête : le logo seul ; pied de page : le bandeau des coordonnées légales, dont le capital social lu dans le paramètre `societe.capital-social`. `400` si l’employé est sorti ou si le matricule ou la date de déclaration CNSS manque ; la civilité choisie s’imprime toujours ; elle n’est enregistrée sur la fiche (`EMPLOYE_MODIFICATION`, périmètre `origine = ATTESTATION_TRAVAIL`) que pour qui a `EMPLOYEE_UPDATE` et `EMPLOYEE_IDENTITE_WRITE` |
 | `GET /employees/import/modele` | `EMPLOYEE_IMPORT` | Modèle XLSX à remplir, avec les listes des fonctions et des chantiers ouverts |
 
@@ -295,18 +299,19 @@ décrits dans [le catalogue MCP](../../ia/etat-technique-et-catalogue-mcp.md#cat
 Une période va d'une embauche à une sortie. Rien n'est enregistré à part : elles sont calculées depuis la fiche, les
 départs et les bulletins (`periodes.py`, KAN-339). La fiche les montre, de la plus récente à la plus ancienne ; l'écran
 « Cycles d'emploi » (menu) les présente en trois vues, sans aucun montant. Les filtres (nom, CIN, fonctions, chantiers,
-équipes, situation, « Réembauchés seulement ») sont dans l'URL, communs aux trois vues ; l'export Excel porte les mêmes lignes.
+équipes, situation, « Réembauchés seulement », « Dates CNSS à compléter » pour qui lit la CNSS) sont dans l'URL, communs aux trois vues ; l'export Excel porte les mêmes lignes.
 
 | Vue | Contenu |
 |---|---|
-| Tabulaire (`/cycles`) | une ligne par période : employé, rang, situation, embauche, déclaration CNSS, sortie, motif, durée, chantier |
+| Tabulaire (`/cycles`) | une ligne par période : employé, rang, situation, embauche, début et fin de déclaration CNSS, sortie, motif, durée, chantier |
 | Cartes (`/cycles/cartes`) | une carte par chantier, équipe, fonction ou situation : nombre de périodes, part du total, « Voir la liste » |
 | Analytique (`/cycles/analytique`) | indicateurs, puis répartition par chantier, équipe et fonction, empilée par situation, chaque graphique avec son tableau de données |
 
 **Déclaration CNSS de la période (KAN-351).** Une période close montre la déclaration gardée sur son départ, sinon
 celle de la fiche si elle tombe dans ses mois ; la période en cours montre celle de la fiche si elle ne précède ni son
 embauche ni le dernier départ. Vide : à déclarer. La date ne sort (écran, fiche, export Excel, MCP) que pour qui lit le
-groupe CNSS ([droits](droits.md)).
+groupe CNSS ([droits](droits.md)). La **fin** de déclaration n'existe que sur une période terminée ; elle est facultative et
+ne précède jamais le début (KAN-366). « Dates CNSS à compléter » montre les périodes terminées sans début ou sans fin.
 
 Indicateurs (calculés sur les périodes filtrées) : périodes ; chantiers et équipes concernés ; employés concernés ;
 réembauchés (employés ayant plus d'une période) ; durée moyenne des périodes terminées, en mois arrondis (les périodes
@@ -374,13 +379,17 @@ La fiche porte `banque_id` et `rib` (ensemble ou aucun, RIB de 24 chiffres à cl
 
 ## Import des déclarations CNSS
 
-Le classeur `.xlsx` (première feuille) contient au moins les colonnes **CIN**, **Matricule CNSS** et
-**Date de déclaration**, dans n’importe quel ordre et parmi d’autres colonnes (N°, nom et prénom). Chaque
-ligne retrouve sa fiche par son CIN canonique ; une ligne sans matricule ni date est un employé non déclaré :
-elle est comptée et ne change rien. Une ligne qui répète exactement une ligne précédente (même CIN, même
-matricule, même date) est comptée comme doublon (`doublons`) et ne change rien. Une ligne refusée est ignorée avec sa raison, sans bloquer les autres
-(CIN inconnu ou invalide, matricule invalide ou déjà porté par une autre fiche,
-date manquante, future ou antérieure à la date d'embauche (KAN-351), CIN ou matricule en doublon contradictoire dans le fichier). Une fiche déjà à jour n’est pas réécrite.
+Le classeur `.xlsx` (première feuille) n'exige que la colonne **CIN**. Les autres sont lues si elles existent, dans
+n’importe quel ordre : **Matricule CNSS**, **Début de déclaration** (l'ancien titre « Date de déclaration » reste
+accepté), **Fin de déclaration**, **Mois de sortie** (KAN-366). Une **case vide ne change rien**. Chaque ligne retrouve sa
+fiche par son CIN canonique ; une ligne sans aucune valeur est comptée (`sansDeclaration`) et ne change rien.
+
+La période visée est celle du « Mois de sortie » ; sans lui, la période en cours d'un employé en poste, ou la seule période
+terminée d'un sorti. Une personne partie plusieurs fois demande le mois. Une ligne qui en répète une autre est un doublon
+(`doublons`). Une ligne refusée est ignorée avec sa raison, sans bloquer les autres : CIN inconnu ou invalide, matricule
+invalide ou déjà porté, date future, début antérieur à l'embauche (KAN-351), fin antérieure au début, lignes
+contradictoires. Une fin hors du mois de sortie est enregistrée et signalée (`aVerifier`). Une fiche déjà à jour n’est pas
+réécrite.
 
 L’assistant vérifie d’abord le fichier sans rien écrire (`POST /employees/import/cnss/analyse`, KAN-353) : il montre le
 nombre de fiches à enregistrer, les déclarations déjà enregistrées que le fichier **remplace** (ancienne et nouvelle
@@ -399,7 +408,7 @@ production du 18/12/2026 : aucune incohérence entre fiche, sorties, bulletins e
 | Heures sup. → | Employé | un salaire vide ou inutilisable se complète depuis la saisie ou l'import des heures sup., avec les droits d'Employés ; un salaire utilisable n'est jamais remplacé (KAN-355) | `heuresupp/salaire.py` |
 | Employé → | Chantier, Équipe, Fonction, Banque | effectifs lus en direct ; une référence utilisée ne se supprime pas ; un chantier clôturé se réactive à l'affectation, sur confirmation | services des domaines propriétaires |
 | Employé → | Comptes | sortie : comptes désactivés ; retour : réactivation proposée ; suppression : comptes détachés | `employee/comptes.py` |
-| Employé → | Documents | attestation de travail, lettre de domiciliation | `employee/attestation.py`, `employee/domiciliation.py` |
+| Employé → | Documents | attestation et domiciliation (en poste), certificat de travail (sorti) | `employee/attestation.py`, `employee/domiciliation.py`, `employee/certificat.py` |
 | Employé → | IA | outils MCP de lecture, mêmes masques que l'API | `mcp/outils_employe.py` |
 | → Employé | Paie (import) | la fiche suit le dernier mois importé (fonction, chantier, équipe), création, retour en poste, départ proposé ou constaté | `paie/fiche_employe.py`, `paie/import_service.py` |
 | → Employé | Paie (suppression d'un mois) | retire les départs du mois importé, les rétablit à la restauration | `paie/fiche_employe.py` |
@@ -470,6 +479,11 @@ civilité (immatriculé·e, intéressé·e) et élide « en qualité d’ » dev
 « jusqu’à nos jours ». En-tête au logo seul, pied de page au bandeau des coordonnées légales dont le capital social
 est un paramètre. Elle n’est délivrée qu’à un employé en poste et déclaré ; sinon la page et l’API nomment ce qui
 manque.
+
+Le **certificat de travail** (`/documents/certificat`, KAN-366) est réservé aux employés sortis. Il a la même mise en page
+que l'attestation. « Depuis le … jusqu'au … » reprend le début et la fin de la déclaration CNSS de la période quittée
+(décision du 2026-12-22) ; il est bloqué tant qu'une des deux manque. La page propose la dernière période, laisse choisir une
+autre, et permet de saisir les dates sur place avec le droit CNSS. Il n'est pas journalisé (sortie de données).
 
 ## Parcours frontend et exports
 

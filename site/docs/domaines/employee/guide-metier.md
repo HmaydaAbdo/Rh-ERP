@@ -19,7 +19,7 @@ Il répond à quatre besoins :
 |---|---|
 | Connaître l'effectif | Qui est en poste aujourd'hui, sur quel chantier, dans quelle équipe, à quelle fonction |
 | Suivre les mouvements | Qui est entré, qui est sorti, qui est revenu, mois par mois |
-| Tenir les obligations | Déclarations CNSS à faire, domiciliations de salaire, attestations de travail |
+| Tenir les obligations | Déclarations CNSS à faire, domiciliations de salaire, attestations et certificats de travail |
 | Garder l'historique | Toutes les périodes d'emploi d'une personne, et la trace de chaque modification |
 
 Tous les autres modules s'appuient sur lui : la paie, les heures supplémentaires, les chantiers, les équipes, les
@@ -36,7 +36,7 @@ chaque groupe a ses propres droits de lecture et de modification (voir la sectio
 | Emploi | Date d'embauche, fonction, chantier, équipe, situation (en poste ou sorti) | Un employé en poste a toujours un chantier ; l'équipe est facultative |
 | Données personnelles | Date de naissance | Sert au calcul de l'âge et au contrôle de l'âge à l'embauche |
 | Rémunération | Salaire et type de salaire (mensuel ou journalier) | Le salaire peut être complété plus tard : la fiche est alors marquée « Salaire à compléter » |
-| CNSS | Matricule CNSS et date de déclaration | Un employé en poste non déclaré est marqué « CNSS à déclarer » |
+| CNSS | Matricule CNSS, début de déclaration, et fin de déclaration après un départ | Un employé en poste non déclaré est marqué « CNSS à déclarer » |
 | Banque | Banque et RIB du salaire | La banque et le RIB vont toujours ensemble |
 
 La fiche montre aussi, sans qu'on ait à les saisir : l'ancienneté, l'âge, les périodes d'emploi successives, les mois
@@ -51,7 +51,7 @@ payés, le total perçu et le parcours mois par mois (chantier, fonction, salair
 | **STC / Sortie** | Les départs d'un mois, par motif, avec l'export PDF |
 | **Entrants** | Les arrivées d'un mois : nouvelles embauches et retours d'anciens employés |
 | **Cycles d'emploi** | Toutes les périodes d'emploi (une ligne par période), avec la déclaration CNSS de chacune et l'export Excel |
-| **Documents** | L'attestation de travail et la lettre de domiciliation de salaire, prêtes à imprimer |
+| **Documents** | L'attestation de travail, le certificat de travail et la lettre de domiciliation de salaire, prêts à imprimer |
 | **Banques** | La liste des banques et le nombre d'employés domiciliés dans chacune |
 
 Les filtres (nom, CIN, fonction, chantier, équipe, situation, banque, « Salaire à compléter », « CNSS à déclarer »,
@@ -108,8 +108,8 @@ jusqu'à la saisie de la nouvelle date de déclaration.
 ### 4.5 Les périodes d'emploi
 
 Chaque passage dans l'entreprise est une **période d'emploi** : elle commence à une embauche et se termine à une sortie.
-L'écran « Cycles d'emploi » les présente toutes, avec pour chacune : la date d'embauche, la date de déclaration CNSS,
-le mois de sortie, le motif, la durée et le chantier. La fiche les rappelle, de la plus récente à la plus ancienne.
+L'écran « Cycles d'emploi » les présente toutes, avec pour chacune : la date d'embauche, le début et la fin de
+déclaration CNSS, le mois de sortie, le motif, la durée et le chantier. La fiche les rappelle, de la plus récente à la plus ancienne.
 
 ### 4.6 La suppression
 
@@ -127,6 +127,7 @@ heures supplémentaires, sorties) ne peut pas être supprimée : on enregistre s
 | Type de salaire | Déduit du montant : jusqu'à 500 DH, c'est un tarif journalier ; au-delà, un salaire mensuel |
 | Matricule CNSS | Des chiffres seulement, unique : un matricule n'appartient qu'à une personne |
 | Déclaration CNSS | Jamais future, et **jamais antérieure à la date d'embauche** : on recrute d'abord, on déclare ensuite |
+| Fin de déclaration | Facultative, pour une période terminée : elle ne précède pas le début et n'est jamais future. Hors du mois de sortie, elle est acceptée et signalée |
 | Déclaration et retour | Chaque période d'emploi a sa propre déclaration. Au retour, l'ancienne date est conservée sur la période passée et une nouvelle est demandée |
 | Banque et RIB | Saisis ensemble. Le RIB compte 24 chiffres, sa clé est contrôlée, et il est unique |
 | Sortie | Un seul départ par personne et par mois, avec un motif : STC ou Abandon |
@@ -142,6 +143,7 @@ Le module ne bloque pas le travail quand une information manque : il la **signal
 | CNSS à déclarer | Employé en poste sans déclaration | Déclarer et saisir le matricule et la date |
 | CNSS à redéclarer | Employé revenu, ou déclaration d'avant son embauche en cours | Saisir la nouvelle date de déclaration |
 | RIB manquant | Pas de domiciliation de salaire | Saisir la banque et le RIB |
+| Dates CNSS à compléter | Période terminée sans début ou sans fin de déclaration (écran « Cycles d'emploi ») | Compléter sur la fiche ou par import, avant un certificat de travail |
 | Période « à vérifier » | Une date d'embauche ancienne manque | Corriger la date sur la fiche |
 
 ## 6. Les imports
@@ -151,7 +153,7 @@ Quatre imports partent du bouton « Importer » de l'écran Employés. Chacun pr
 | Import | Ce qu'il fait | Comment il retrouve l'employé |
 |---|---|---|
 | **Employés** | Crée de nouvelles fiches, fait revenir d'anciens employés et met à jour des employés en poste | Par le CIN |
-| **Déclarations CNSS** | Renseigne le matricule et la date de déclaration | Par le CIN |
+| **Déclarations CNSS** | Renseigne le matricule, le début et la fin de déclaration ; une case vide ne change rien | Par le CIN, et le mois de sortie si la personne est partie plusieurs fois |
 | **Domiciliations** | Renseigne la banque et le RIB du salaire | Par le CIN |
 | **Statuts de sortie** | Enregistre des départs en lot (STC ou Abandon) au dernier mois de paie importé | Par le CIN |
 
@@ -176,6 +178,7 @@ Principes communs :
 | Document | Contenu | Conditions |
 |---|---|---|
 | Attestation de travail | Atteste que la personne travaille dans l'entreprise depuis sa date de déclaration | Employé en poste, avec matricule et date de déclaration CNSS valables |
+| Certificat de travail | Atteste que la personne a travaillé dans l'entreprise du début à la fin de sa déclaration CNSS | Employé sorti (STC ou Abandon), avec matricule, début et fin de déclaration |
 | Lettre de domiciliation de salaire | Engagement de verser le salaire sur le compte indiqué, adressée à la banque | Employé en poste, avec banque et RIB |
 | Liste des employés (Excel) | Les employés affichés, avec les filtres de l'écran | Chacun n'y trouve que les informations qu'il a le droit de lire |
 | Mouvements du mois (PDF) | Les sortants et les entrants d'un mois | — |
@@ -185,6 +188,7 @@ Principes communs :
 Quand une condition manque, le document n'est pas produit et l'écran **dit pourquoi** ; l'information manquante se
 complète sur place. L'attestation et la lettre sont réservées aux employés en poste :
 un employé sorti se trouve par son nom ou son CIN, mais le document est refusé : « cet employé a quitté son poste » (KAN-365).
+Le certificat de travail suit la règle inverse : il est réservé aux employés sortis (KAN-366).
 
 Une date de naissance au **1er janvier** signifie que la date est inconnue : la fiche affiche « Date inconnue » et un
 âge approximatif.
@@ -201,7 +205,7 @@ flowchart LR
   E(("Fiche de l'employé"))
   subgraph Lisent["Ce qui suit la fiche"]
     C[Chantiers, équipes, fonctions, banques]
-    D[Attestation et domiciliation]
+    D[Attestation, certificat et domiciliation]
     A[Comptes d'accès]
     I[Tableau de bord et assistant]
   end
@@ -228,7 +232,7 @@ Chaque processus a sa page et son schéma : voir [Processus](../../processus/ind
 | **Équipes** | L'effectif de chaque équipe |
 | **Fonctions** | Le nombre de personnes par fonction ; une fonction utilisée ne peut pas être supprimée |
 | **Banques** | Le nombre d'employés domiciliés dans chaque banque ; une banque utilisée ne peut pas être supprimée |
-| **Documents** | Les informations de l'attestation de travail et de la lettre de domiciliation |
+| **Documents** | Les informations de l'attestation, du certificat de travail et de la lettre de domiciliation |
 | **Comptes d'accès** | À la sortie d'un employé, ses accès à l'application sont coupés ; à son retour, ils peuvent être rétablis |
 | **Carte et tableau de bord** | Les effectifs par chantier et les indicateurs d'accueil |
 
