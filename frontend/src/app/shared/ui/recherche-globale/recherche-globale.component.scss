@@ -1,0 +1,109 @@
+@use 'breakpoints' as bp;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.recherche {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.recherche__loupe {
+  position: absolute;
+  inset-inline-start: var(--space-sm);
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.recherche__champ {
+  width: 100%;
+  min-height: var(--control-height);
+  padding-block: 0;
+  padding-inline: 2rem 3.75rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-canvas);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--control-font-size);
+  text-overflow: ellipsis;
+
+  &::placeholder { color: var(--color-text-muted); }
+
+  &:focus-visible {
+    border-color: var(--color-primary);
+    outline: 2px solid var(--color-focus);
+    outline-offset: 0;
+  }
+}
+
+.recherche__raccourci {
+  position: absolute;
+  inset-inline-end: var(--space-sm);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  pointer-events: none;
+}
+
+.recherche__panneau {
+  width: min(28rem, calc(100vw - 1rem));
+  padding: var(--space-xs);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-floating);
+  box-shadow: var(--shadow-lg);
+}
+
+.recherche__liste {
+  max-height: min(24rem, 70vh);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.recherche__resultat {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--control-height);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+
+  &:hover,
+  &[data-active='true'] {
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+  }
+}
+
+.recherche__libelle {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recherche__detail { color: var(--color-text-muted); }
+
+.recherche__etat {
+  margin: 0;
+  padding: var(--space-sm);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+
+  &:empty { display: none; }
+}
+
+@include bp.touch {
+  .recherche__raccourci { display: none; }
+  .recherche__champ { padding-inline-end: var(--space-sm); }
+}

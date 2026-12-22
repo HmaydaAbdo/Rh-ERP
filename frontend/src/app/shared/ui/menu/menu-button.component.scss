@@ -1,32 +1,24 @@
 .stp-menu {
-  position: relative;
   display: inline-flex;
 }
 
-// Le menu Aria reste dans le DOM ; l'attribut `data-visible` dit s'il est ouvert.
+// Panneau flottant (overlay du CDK, couche supérieure du navigateur) : jamais rogné par une cellule de tableau ou une fenêtre.
 .stp-menu__panel {
-  position: absolute;
-  inset-block-start: calc(100% + var(--space-xs));
-  inset-inline-end: 0;
-  z-index: 20;
-  min-width: 14rem;
+  min-width: 13rem;
   padding: var(--space-xs);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-floating);
   box-shadow: var(--shadow-lg);
-
-  &:not([data-visible='true']) {
-    display: none;
-  }
 }
 
 .stp-menu__item {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-sm);
+  min-height: var(--control-height);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-md);
   color: var(--color-text);
   font-size: var(--text-sm);
   cursor: pointer;
@@ -35,6 +27,17 @@
   &[data-active='true'] {
     background: var(--color-primary-soft);
     color: var(--color-primary);
+  }
+
+  &--danger,
+  &--danger:hover,
+  &--danger[data-active='true'] {
+    color: var(--color-danger);
+  }
+
+  &--danger:hover,
+  &--danger[data-active='true'] {
+    background: var(--color-danger-bg);
   }
 
   &[aria-disabled='true'] {

@@ -10,6 +10,19 @@
   (basculerTheme)="theme.basculer()"
   (deconnecter)="onLogout()"
 >
+  <div shell-recherche>
+    @if (navigationVisible()) {
+      <!-- Chargée après l'écran : le premier affichage ne paie pas la recherche. -->
+      @defer (on idle) {
+        <app-recherche />
+      }
+    }
+  </div>
+  <div shell-outils>
+    @if (assistantVisible() && !enEspaceAssistant()) {
+      <button stp-button type="button" variant="text" icon="sparkles" iconOnly aria-label="Ouvrir Staport Intelligence" title="Staport Intelligence (Ctrl K)" (click)="fil.ouvrirEspace()"></button>
+    }
+  </div>
   <router-outlet></router-outlet>
 </stp-app-shell>
 

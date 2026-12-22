@@ -16,7 +16,7 @@ describe('AuthCardComponent', () => {
     const racine: HTMLElement = fixture.nativeElement;
 
     expect(racine.querySelector('h1')?.textContent).toBe('Bienvenue');
-    expect(racine.querySelector('.auth-card__intro p')?.textContent).toBe('Connectez-vous.');
+    expect(racine.querySelector('.auth-card__intro h1 + p')?.textContent).toBe('Connectez-vous.');
     expect(racine.querySelector('.auth-card button')?.textContent).toBe('Action');
   });
 

@@ -61,6 +61,11 @@ export class EmployeeActionsComponent {
   });
 
   protected readonly assistantImport = signal(false);
+  protected readonly peutOuvrirImport = computed(() => this.canImport() || this.canImportCnss() || this.canSortir());
+  protected readonly actionsTelephone = computed<MenuAction[]>(() => [
+    ...this.exports(),
+    ...(this.peutOuvrirImport() ? [{ label: 'Importer', icon: 'upload', command: () => this.assistantImport.set(true) }] : [])
+  ]);
   protected readonly voitCnss = this.droits.voitCnss;
   protected readonly cnssEnCours = signal(false);
 

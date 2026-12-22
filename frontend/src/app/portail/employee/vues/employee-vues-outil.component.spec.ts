@@ -58,7 +58,7 @@ describe('EmployeeVuesComponent : outil de l’agent (KAN-270)', () => {
           provide: COPILOT_KIT_CONFIG,
           useValue: { runtimeUrl: 'http://localhost/ia/copilotkit' },
         },
-        { provide: EmployeeService, useValue: {} },
+        { provide: EmployeeService, useValue: { search: () => of({ content: [], page: { totalElements: 0 } }) } },
         { provide: FunctionReferenceService, useValue: REFERENTIEL },
         { provide: ChantierReferenceService, useValue: REFERENTIEL },
         { provide: EquipeReferenceService, useValue: REFERENTIEL },

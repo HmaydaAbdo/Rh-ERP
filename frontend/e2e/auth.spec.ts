@@ -59,7 +59,9 @@ test.describe('Connexion', () => {
 
     await expect(page.getByRole('heading', { name: 'Mot de passe oublié' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Retour à la connexion' })).toBeVisible();
-    await expect(page.getByText(/Staport|Espace privé|Fonctionnalités|Paie et ressources humaines/i)).toHaveCount(0);
+    // Le nom du produit une seule fois, sans texte promotionnel.
+    await expect(page.getByText('Staport Intelligence')).toHaveCount(1);
+    await expect(page.getByText(/Espace privé|Fonctionnalités|Paie et ressources humaines/i)).toHaveCount(0);
 
     for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(viewport);

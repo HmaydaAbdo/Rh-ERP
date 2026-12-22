@@ -27,6 +27,8 @@ Ils doivent être ajoutés à `/catalogue` et au registre documentaire :
 |---|---|---|
 | `app-collection-shell` | En-tête, actions projetées, filtres projetés et navigation entre vues | Configuration locale déterministe et projection d'actions/filtres |
 | `app-collection-table` | Barre total/outils, colonnes, cellules projetées, états chargement/vide/erreur et export | Données locales, `ColumnState`, projection de cellules |
+| `stp-filtres-rapides`, `stp-onglets`, `stp-retour`, `stp-menu-button` (KAN-360) | **Fait** : `/catalogue`, « Filtres rapides » et « Retour, onglets d'une fiche et menu d'actions » | Données locales |
+| `stp-recherche-globale` (KAN-360) | Visible dans la barre du haut de chaque écran, donc non répété au catalogue (un seul `Alt R` par page) | `RechercheApplicationComponent` |
 | `app-column-chooser` | Choix, ordre et visibilité des colonnes, clavier | État de colonnes local |
 | `app-lazy-select` | Recherche et chargement progressif sans backend réel | Source mémoire déterministe conforme à `LazySelectSource` |
 | `app-month-picker` | Sélection de mois, navigation d'année et mois indisponibles | Valeurs locales incluant une période vide et limitée |

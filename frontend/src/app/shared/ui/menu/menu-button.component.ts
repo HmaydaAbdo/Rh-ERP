@@ -1,5 +1,6 @@
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@angular/aria/menu';
-import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
+import { booleanAttribute, ChangeDetectionStrategy, Component, input, viewChild } from '@angular/core';
 
 import { ButtonComponent, ButtonVariant } from '../button/button.directive';
 import { IconComponent } from '../icon/icon.component';
@@ -9,8 +10,16 @@ export interface MenuAction {
   label: string;
   icon?: string;
   disabled?: boolean;
+  /** Action destructrice : en rouge, à placer en dernier. */
+  danger?: boolean;
   command: () => void;
 }
+
+const POSITIONS: ConnectedPosition[] = [
+  { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 4 },
+  { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -4 },
+  { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 4 }
+];
 
 /**
  * Bouton qui ouvre un menu d'actions (`role="menu"`, navigation aux flèches, Échap, recherche à la frappe) — Angular Aria.
@@ -20,10 +29,11 @@ export interface MenuAction {
  */
 @Component({
   selector: 'stp-menu-button',
-  imports: [Menu, MenuContent, MenuItem, MenuTrigger, ButtonComponent, IconComponent],
+  imports: [Menu, MenuContent, MenuItem, MenuTrigger, CdkConnectedOverlay, CdkOverlayOrigin, ButtonComponent, IconComponent],
   templateUrl: './menu-button.component.html',
   styleUrl: './menu-button.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(keydown)': 'isoler($event)' }
 })
 export class MenuButtonComponent {
   readonly items = input.required<MenuAction[]>();
@@ -34,6 +44,17 @@ export class MenuButtonComponent {
   readonly disabled = input(false, { transform: booleanAttribute });
   /** Colle le bouton au précédent (bouton scindé) : pas d'arrondi ni de bordure du côté de la jonction. */
   readonly joinPrevious = input(false, { transform: booleanAttribute });
+
+  protected readonly positions = POSITIONS;
+  protected readonly menu = viewChild<Menu<MenuAction>>(Menu);
+  private readonly declencheur = viewChild(MenuTrigger);
+
+  /** Dans une cellule de tableau, la grille ne doit pas prendre les touches du menu ouvert, ni celles qui l'ouvrent. */
+  protected isoler(evenement: KeyboardEvent): void {
+    if (this.declencheur()?.expanded() || ['Enter', ' '].includes(evenement.key)) {
+      evenement.stopPropagation();
+    }
+  }
 
   protected select(action: MenuAction | undefined): void {
     if (action && !action.disabled) {

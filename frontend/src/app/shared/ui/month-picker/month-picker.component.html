@@ -15,7 +15,6 @@
         type="button"
         class="month-picker__mois"
         [class.month-picker__mois--selectionne]="tuile.selectionnee"
-        [style.animation-delay.ms]="tuile.numero * 22"
         [disabled]="!tuile.disponible"
         [attr.aria-pressed]="tuile.selectionnee"
         (click)="choisir(tuile)"

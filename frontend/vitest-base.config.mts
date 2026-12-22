@@ -9,8 +9,9 @@ process.env['PLAYWRIGHT_BROWSERS_PATH'] ??= fileURLToPath(new URL('./.angular/pl
 // `createRequire` et casse le chargement dans le navigateur. Le build de production prend déjà la version navigateur.
 // Sur les machines partagées de la CI, Chromium met parfois plus de 60 s (défaut) à se connecter : sans cette marge, le test échoue
 // avec « Failed to connect to the browser session » sans qu'aucun test ne soit en cause (constaté sur la PR 194).
+// Fenêtre d'un poste de bureau : sous 768 px, un tableau devient une liste (`stpCompactRow`), testée à part.
 export default defineConfig({
-  test: { browser: { connectTimeout: 180_000 } },
+  test: { browser: { connectTimeout: 180_000, viewport: { width: 1280, height: 900 } } },
   resolve: {
     alias: [
       { find: /^@shared/, replacement: sharedPath },

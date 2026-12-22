@@ -1,4 +1,5 @@
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, contentChild, Directive, effect, inject, input, model, output, signal, TemplateRef } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, contentChild, DestroyRef, Directive, effect, inject, input, model, output, signal, TemplateRef } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { AgGridAngular } from 'ag-grid-angular';
 import {
   AllCommunityModule,
@@ -41,6 +42,15 @@ export class TableRowActionsDirective {
   readonly template = inject(TemplateRef);
 }
 
+/**
+ * Gabarit d'une ligne sur téléphone : quand il est fourni, une liste d'une ligne par enregistrement remplace la grille sous
+ * 768 px (nom, statut, deux repères), sans défilement horizontal. Le tri reste proposé au-dessus de la liste.
+ */
+@Directive({ selector: 'ng-template[stpCompactRow]' })
+export class TableCompactRowDirective {
+  readonly template = inject(TemplateRef);
+}
+
 /** Gabarit du pied : une cellule par colonne (`let-col="col"`), en gras — totaux d'un tableau. */
 @Directive({ selector: 'ng-template[stpFooter]' })
 export class TableFooterDirective {
@@ -53,7 +63,7 @@ const LIGNE_PIED = { __pied: true };
 /**
  * Thème AG Grid de Staport (API de thèmes officielle) : les valeurs sont les jetons de `_tokens.scss`, lus par le navigateur à
  * chaque rendu ; le changement de thème clair / sombre s'applique donc sans reconstruire la grille. Bordures franches (cadre, trait
- * d'en-tête), séparateurs de ligne visibles, lignes hautes.
+ * d'en-tête), séparateurs de ligne visibles ; les hauteurs suivent la densité choisie (`data-densite`).
  */
 const THEME = themeQuartz.withParams({
   backgroundColor: 'var(--color-surface)',
@@ -66,11 +76,14 @@ const THEME = themeQuartz.withParams({
   rowHoverColor: 'var(--table-row-hover-bg)',
   fontFamily: 'var(--font-sans)',
   headerFontWeight: 600,
-  fontSize: 15,
-  headerFontSize: 14,
-  rowHeight: 48,
-  headerHeight: 46,
-  cellHorizontalPadding: 16,
+  fontSize: 'var(--text-base)',
+  headerFontSize: 'var(--text-sm)',
+  rowHeight: 'var(--table-row-height)',
+  headerHeight: 'var(--table-header-height)',
+  autoHeightMinBodyHeight: 'var(--table-row-height)',
+  // Au-delà de l'écran, la grille défile elle-même : l'en-tête et la pagination restent en vue.
+  autoHeightMaxBodyHeight: 'var(--table-max-body-height)',
+  cellHorizontalPadding: 10,
   wrapperBorder: { style: 'solid', width: 1, color: 'var(--table-border)' },
   headerRowBorder: { style: 'solid', width: 1, color: 'var(--table-border)' },
   rowBorder: { style: 'solid', width: 1, color: 'var(--table-border-light)' },
@@ -91,7 +104,7 @@ const THEME = themeQuartz.withParams({
  */
 @Component({
   selector: 'stp-table',
-  imports: [AgGridAngular, ButtonComponent, SelectComponent],
+  imports: [AgGridAngular, ButtonComponent, SelectComponent, NgTemplateOutlet],
   templateUrl: './table.component.html',
   styleUrl: './table.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -113,6 +126,8 @@ export class TableComponent<T extends object> {
   readonly resizable = input(true);
   /** Faux : la colonne des actions n'est pas affichée (ex. l'utilisateur n'a pas la permission des actions). */
   readonly rowActionsVisible = input(true);
+  /** Largeur de la colonne des actions, en pixels : à réduire quand une ligne n'a qu'un menu. */
+  readonly rowActionsWidth = input(140);
   /** Ligne cliquable (et atteignable au clavier, Entrée) quand cette fonction répond vrai ; `rowClick` émet alors la ligne. */
   readonly rowClickable = input<((row: T) => boolean) | null>(null);
 
@@ -129,9 +144,11 @@ export class TableComponent<T extends object> {
   protected readonly cell = contentChild(TableCellDirective);
   protected readonly rowActions = contentChild(TableRowActionsDirective);
   protected readonly footer = contentChild(TableFooterDirective);
+  protected readonly compactRow = contentChild(TableCompactRowDirective);
   protected readonly showActions = computed(() => !!this.rowActions() && this.rowActionsVisible());
 
   protected readonly theme = THEME;
+  protected readonly textes = { loadingOoo: 'Chargement…' };
   protected readonly cellRenderer = TableCellRendererComponent;
   protected readonly noRowsOverlay = TableEmptyOverlayComponent;
   protected readonly noRowsParams = computed(() => ({ message: this.emptyMessage() }));
@@ -156,8 +173,15 @@ export class TableComponent<T extends object> {
     return this.paginated() ? rows.slice(this.first(), this.first() + this.rows()) : rows;
   });
 
-  /** Téléphone : la première colonne reste en vue pendant le défilement horizontal. */
-  private readonly etroit = signal(false);
+  private readonly requeteEtroit = typeof window === 'undefined' ? null : window.matchMedia('(max-width: 767px)');
+  private readonly etroit = signal(this.requeteEtroit?.matches ?? false);
+  /** Téléphone, avec un gabarit de ligne : la liste remplace la grille. */
+  protected readonly enListe = computed(() => this.etroit() && !!this.compactRow());
+  protected readonly trisProposes = computed<SelectOption<string>[]>(() =>
+    this.columns()
+      .filter((c) => c.sortable !== false)
+      .map((c) => ({ value: this.sortKey(c), label: c.header }))
+  );
 
   protected readonly colDefs = computed<ColDef[]>(() => {
     const definitions: ColDef[] = this.columns().map((colonne, index) => ({
@@ -174,7 +198,8 @@ export class TableComponent<T extends object> {
       suppressMovable: !this.reorderable(),
       // Largeur = contenu : jamais de retour à la ligne ni de troncature, chaque colonne prend la place dont elle a besoin (`ajusterColonnes`).
       minWidth: colonne.minWidth ?? 60,
-      pinned: this.etroit() && index === 0 ? 'left' : null,
+      // La première colonne (l'identité de la ligne) reste en vue pendant le défilement horizontal.
+      pinned: index === 0 ? 'left' : null,
       lockPinned: true,
       cellClass: [colonne.align, colonne.cellClass].filter(Boolean).join(' ') || undefined,
       headerClass: colonne.align || undefined,
@@ -191,8 +216,10 @@ export class TableComponent<T extends object> {
         sortable: false,
         resizable: false,
         suppressMovable: true,
-        width: 140,
-        minWidth: 90,
+        width: this.rowActionsWidth(),
+        minWidth: 48,
+        pinned: this.etroit() ? null : 'right',
+        lockPinned: true,
         cellClass: 'stp-table__actions',
         cellRenderer: this.cellRenderer,
         cellRendererParams: {
@@ -212,13 +239,10 @@ export class TableComponent<T extends object> {
       if (this.lazy()) {
         this.emitLazy();
       }
-      const fenetre = typeof window === 'undefined' ? null : window;
-      const mediaQuery = fenetre?.matchMedia('(max-width: 767px)');
-      if (mediaQuery) {
-        this.etroit.set(mediaQuery.matches);
-        mediaQuery.addEventListener('change', (evenement) => this.etroit.set(evenement.matches));
-      }
     });
+    const suivreLargeur = (evenement: MediaQueryListEvent): void => this.etroit.set(evenement.matches);
+    this.requeteEtroit?.addEventListener('change', suivreLargeur);
+    inject(DestroyRef).onDestroy(() => this.requeteEtroit?.removeEventListener('change', suivreLargeur));
     // Le tri affiché suit l'état du parent (URL, première charge) sans relancer de chargement.
     effect(() => {
       const champ = this.sortField();
@@ -246,8 +270,32 @@ export class TableComponent<T extends object> {
     }
     const triee = evenement.api.getColumnState().find((colonne) => colonne.sort);
     const colonne = triee ? this.columns().find((c) => c.field === triee.colId) : undefined;
-    this.sortField.set(colonne ? this.sortKey(colonne) : null);
-    this.sortOrder.set(triee?.sort === 'desc' ? -1 : 1);
+    const champ = colonne ? this.sortKey(colonne) : null;
+    const ordre = triee?.sort === 'desc' ? -1 : 1;
+    // La grille prévient aussi, après coup, du tri que le parent vient de lui donner : rien n'a changé, la page reste.
+    if (champ === this.sortField() && (champ === null || ordre === this.sortOrder())) {
+      return;
+    }
+    this.sortField.set(champ);
+    this.sortOrder.set(ordre);
+    this.first.set(0);
+    this.emitLazy();
+  }
+
+  /** Tri choisi dans la liste (téléphone) : même effet qu'un clic sur l'en-tête de la colonne. */
+  protected trierPar(champ: unknown): void {
+    if (typeof champ === 'string') {
+      this.definirTri(champ, 1);
+    }
+  }
+
+  protected inverserTri(): void {
+    this.definirTri(this.sortField(), this.sortOrder() === 1 ? -1 : 1);
+  }
+
+  private definirTri(champ: string | null, ordre: 1 | -1): void {
+    this.sortField.set(champ);
+    this.sortOrder.set(ordre);
     this.first.set(0);
     this.emitLazy();
   }

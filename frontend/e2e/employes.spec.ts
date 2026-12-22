@@ -94,7 +94,8 @@ test.describe('Employés — Cartes et Analytique', () => {
     await expect(page.getByRole('heading', { name: 'Mouvements mois par mois' })).toBeVisible();
     await expect(page.locator('a.stp-button', { hasText: 'Voir les cartes' })).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    // Les graphiques se redimensionnent après la fenêtre.
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     const accessibilite = await new AxeBuilder({ page }).include('.app-dashboard').analyze();
     expect(accessibilite.violations.map((v) => v.id)).toEqual([]);
   });

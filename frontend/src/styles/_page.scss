@@ -48,23 +48,19 @@
   }
 }
 
-// ---- Filtres : bande calme, distincte des données sans devenir une seconde carte ----
+// ---- Filtres : une ligne au-dessus des données, sans cadre propre ----
 .app-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-sm);
-  margin-bottom: var(--space-lg);
-  padding: var(--space-md);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-alt);
+  margin-bottom: var(--space-sm);
 
   > input.stp-input,
   > stp-select,
   > app-lazy-select,
   > label {
-    flex: 1 1 9.5rem;
+    flex: 1 1 7.5rem;
     max-width: 15rem;
     min-width: 0;
   }
@@ -114,7 +110,7 @@
   }
 
   // Les filtres moins utilisés, repliés derrière un bouton : une seconde ligne pleine largeur
-  .app-toolbar__more {
+  .app-toolbar__more:not([hidden]) {
     display: flex;
     flex: 1 1 100%;
     flex-wrap: wrap;
@@ -177,7 +173,7 @@
   }
 
   // Filtres secondaires : toujours dans la ligne sur grand écran, repliés derrière « Filtres » sur téléphone
-  .app-toolbar__toggle {
+  .app-toolbar__toggle.stp-button {
     display: none;
   }
 
@@ -190,6 +186,32 @@
       flex: 1 1 8rem;
       max-width: 14rem;
       min-width: 0;
+    }
+  }
+
+  // Tablette : listes plus étroites et bouton réduit à son icône, pour que la barre tienne sur une ligne
+  @include bp.tablet-down {
+    .app-toolbar__secondary > stp-select,
+    .app-toolbar__secondary > app-lazy-select {
+      --select-marge-debut: var(--space-sm);
+      --select-marge-fin: 2rem;
+
+      flex-basis: 7rem;
+    }
+
+    .app-toolbar__bureau.stp-button {
+      margin-inline-start: auto;
+      padding-inline: var(--space-sm-md);
+    }
+
+    // L'icône seule à l'écran, le nom reste lu par les lecteurs d'écran
+    .app-toolbar__bureau-texte {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
 
@@ -222,8 +244,12 @@
       flex: 1;
     }
 
-    .app-toolbar__toggle {
+    .app-toolbar__toggle.stp-button {
       display: inline-flex;
+    }
+
+    .app-toolbar__bureau.stp-button {
+      display: none;
     }
 
     .app-toolbar__secondary {
@@ -249,7 +275,7 @@
       display: none;
     }
 
-    .app-toolbar__more {
+    .app-toolbar__more:not([hidden]) {
       grid-column: 1 / -1;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -334,42 +360,28 @@
 }
 
 // ---- Écran à plusieurs vues (Paie, Employés) ----
-// La carte de page, puis un en-tête qui porte sur une ligne le titre, les onglets de vue (`app-vue-switcher`) posés sur le filet,
-// et les actions à droite (`.app-vues__actions`, sur l'hôte du composant d'actions).
+// Le titre, les vues (`app-vue-switcher`) et, à droite, les actions (`.app-vues__actions`) sur une ligne ; les données suivent
+// directement sur le fond de page, sans carte autour : le tableau a déjà son cadre.
 .app-vues {
   min-width: 0;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  border-radius: var(--radius-lg);
-  padding: var(--space-lg);
-  box-shadow: var(--shadow-sm);
-
-  @include bp.phone {
-    padding: var(--space-md);
-  }
 }
 
-// Quand la largeur manque (fenêtre étroite, actions nombreuses), les actions passent sur une ligne AU-DESSUS du titre et
-// des onglets plutôt que de les recouvrir : `wrap-reverse` empile les lignes de bas en haut, la première (titre, onglets)
-// reste posée sur le filet. Le sens transversal est inversé : `flex-start` aligne donc les éléments en bas.
+// Quand la largeur manque, les actions passent sur une ligne au-dessus plutôt que de recouvrir le titre (`wrap-reverse`).
 .app-vues__header {
   display: flex;
   flex-wrap: wrap-reverse;
-  align-items: flex-start;
-  gap: var(--space-sm) var(--space-xl);
-  margin-bottom: var(--space-md);
-  border-bottom: 1px solid var(--color-border);
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+  margin-bottom: var(--space-sm-md);
 
   h1 {
     margin: 0;
-    padding-bottom: var(--space-sm);
     font-size: var(--text-page-title);
-    font-weight: 600;
+    font-weight: 700;
     line-height: 1.15;
     white-space: nowrap;
   }
 
-  // Les actions à droite, au niveau du titre et des onglets, sans toucher au filet qui porte les onglets
   .app-vues__actions {
     display: flex;
     flex: 0 1 auto;
@@ -379,22 +391,31 @@
     justify-content: flex-end;
     gap: var(--space-sm);
     margin-inline-start: auto;
-    align-self: center;
-    padding-bottom: var(--space-xs);
   }
 
-  // Téléphone : le titre au-dessus, les onglets se partagent la largeur, puis les actions
+  .app-action-etroite,
+  .app-action-basse {
+    display: none;
+  }
+
+  @include bp.tablet-down {
+    .app-action-large {
+      display: none;
+    }
+
+    .app-action-etroite {
+      display: inline-flex;
+    }
+  }
+
+  // Téléphone : le titre, les vues qui se partagent la largeur, puis les actions
   @include bp.phone {
     flex-direction: column;
     flex-wrap: nowrap;
     align-items: stretch;
-    gap: 0;
 
     .app-vues__actions {
-      flex-wrap: wrap;
       margin-inline-start: 0;
-      align-self: stretch;
-      padding-block: var(--space-sm);
 
       // L'hôte du composant d'actions prend toute la largeur : sans cela il se cale sur son contenu et un bouton long
       // (« Mouvements du mois (PDF) ») sort de son cadre.
@@ -403,5 +424,51 @@
         min-width: 0;
       }
     }
+
+    // Avec un menu d'actions, le titre et le menu partagent la première ligne
+    &:has(.app-action-etroite, .app-action-basse) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+
+      app-vue-switcher {
+        grid-row: 2;
+        grid-column: 1 / -1;
+      }
+
+      .app-page__actions--liste {
+        display: flex;
+      }
+    }
+
+    .app-page__actions {
+      justify-content: flex-end;
+    }
+
+    .app-action-haute {
+      display: none;
+    }
+
+    .app-action-basse {
+      position: fixed;
+      inset-block-end: 0;
+      inset-inline: 0;
+      z-index: 20;
+      display: grid;
+      padding: var(--space-sm) var(--space-md) max(var(--space-sm), env(safe-area-inset-bottom));
+      border-block-start: 1px solid var(--color-border);
+      background: var(--color-surface);
+    }
+  }
+}
+
+// La barre basse ne couvre pas la fin de la liste
+@include bp.phone {
+  .app-vues:has(.app-action-basse) {
+    padding-block-end: 4.5rem;
+  }
+
+  // Une liste d'une ligne par enregistrement n'a ni colonnes ni densité à régler
+  .app-table-bar:has(+ stp-table .stp-table__tri) .app-table-bar__tools {
+    display: none;
   }
 }

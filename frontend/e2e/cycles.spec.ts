@@ -77,6 +77,8 @@ test('Fiche employé : les périodes d’emploi, la plus récente d’abord', as
     ...REFERENTIELS
   });
   await page.goto('/employees/9');
+  await page.getByRole('tab', { name: 'Périodes d’emploi' }).click();
+  await expect(page).toHaveURL(/onglet=periodes/);
 
   const section = page.getByRole('region', { name: 'Périodes d’emploi' });
   await expect(section.locator('dt').first()).toContainText('Période 2');

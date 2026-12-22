@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, output, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { filter, map, startWith } from 'rxjs';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 
+import { ButtonComponent } from '../button/button.directive';
 import { IconComponent } from '../icon/icon.component';
+import { MenuAction, MenuButtonComponent } from '../menu/menu-button.component';
 
-/** Destination du menu : l'icône est le nom d'une icône de `stp-icon`. `groupe` rattache l'entrée à un groupe repliable. */
+/** Destination du menu : l'icône est le nom d'une icône de `stp-icon`. `groupe` rattache l'entrée à un groupe du menu. */
 export interface ShellNavItem {
   readonly label: string;
   readonly icon: string;
@@ -13,21 +13,22 @@ export interface ShellNavItem {
   readonly groupe?: string;
 }
 
-/** Groupe repliable du menu (placé à l'endroit de sa première entrée). */
+/** Groupe du menu : un titre écrit au-dessus de ses entrées, dans l'ordre de la liste fournie. */
 export interface ShellNavGroupe {
   readonly id: string;
   readonly label: string;
-  readonly icon: string;
 }
 
-type EntreeMenu =
-  | { readonly type: 'lien'; readonly item: ShellNavItem; readonly index: number }
-  | { readonly type: 'groupe'; readonly groupe: ShellNavGroupe; readonly enfants: readonly ShellNavItem[]; readonly index: number };
+interface SectionMenu {
+  readonly id: string;
+  readonly label: string | null;
+  readonly items: readonly ShellNavItem[];
+}
 
 /**
- * Coque de l'application : rail de navigation iconique qui se déploie au survol ou au focus, barre du haut et tiroir sur
- * téléphone et tablette tactile, mode carte (le rail cède la largeur à la carte, un bouton ouvre le volet), lien d'évitement
- * et zone de contenu. Le contenu de l'écran courant est projeté ; la navigation, le thème et la déconnexion sont pilotés
+ * Coque de l'application : menu toujours ouvert et groupé par domaine, barre du haut (recherche, outils, thème, compte), tiroir
+ * sur téléphone et tablette, mode carte (le menu cède la largeur à la carte, un bouton ouvre le volet), lien d'évitement
+ * et zone de contenu. La recherche (`shell-recherche`) et les outils (`shell-outils`) sont projetés. Le contenu de l'écran courant est projeté ; la navigation, le thème et la déconnexion sont pilotés
  * par l'application (entrées et sorties), jamais codés ici.
  *
  *   <stp-app-shell [items]="…" [groupes]="…" [utilisateur]="…" [theme]="…" (basculerTheme)="…" (deconnecter)="…">
@@ -36,13 +37,12 @@ type EntreeMenu =
  */
 @Component({
   selector: 'stp-app-shell',
-  imports: [RouterLink, RouterLinkActive, IconComponent],
+  imports: [RouterLink, RouterLinkActive, ButtonComponent, IconComponent, MenuButtonComponent],
   templateUrl: './app-shell.component.html',
   styleUrl: './app-shell.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AppShellComponent {
-  private readonly router = inject(Router);
   private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly items = input<readonly ShellNavItem[]>([]);
@@ -57,33 +57,22 @@ export class AppShellComponent {
   readonly basculerTheme = output<void>();
   readonly deconnecter = output<void>();
 
-  /** Menu en tiroir (téléphone, tablette tactile) : ouvert par le bouton de la barre du haut, fermé par le fond, Échap ou un choix. */
+  /** Menu en tiroir (téléphone, tablette) : ouvert par le bouton de la barre du haut, fermé par le fond, Échap ou un choix. */
   protected readonly menuOuvert = signal(false);
   protected readonly menuCarteOuvert = signal(false);
-  private readonly groupesRepliesParUtilisateur = signal<ReadonlyMap<string, boolean>>(new Map());
   private fermetureMenuCarte?: number;
 
-  private readonly urlCourante = toSignal(
-    this.router.events.pipe(
-      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-      map((event) => event.urlAfterRedirects.split(/[?#]/, 1)[0] ?? ''),
-      startWith((this.router.url.split(/[?#]/, 1)[0]) ?? '')
-    ),
-    { initialValue: this.router.url.split(/[?#]/, 1)[0] ?? '' }
-  );
+  protected readonly libelleTheme = computed(() => (this.theme() === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre'));
+  protected readonly actionsCompte = computed<MenuAction[]>(() => [{ label: 'Se déconnecter', icon: 'log-out', command: () => this.deconnecter.emit() }]);
 
-  protected readonly entrees = computed<readonly EntreeMenu[]>(() => {
+  /** Les entrées sans groupe d'abord, puis chaque groupe qui a au moins une entrée : un groupe sans droit n'apparaît pas. */
+  protected readonly sections = computed<readonly SectionMenu[]>(() => {
     const groupes = this.groupes();
-    const resultat: EntreeMenu[] = [];
-    this.items().forEach((item, index) => {
-      const groupe = groupes.find((g) => g.id === item.groupe);
-      if (!groupe) {
-        resultat.push({ type: 'lien', item, index });
-      } else if (!resultat.some((e) => e.type === 'groupe' && e.groupe.id === groupe.id)) {
-        resultat.push({ type: 'groupe', groupe, enfants: this.items().filter((i) => i.groupe === groupe.id), index });
-      }
-    });
-    return resultat;
+    const connus = new Set(groupes.map((g) => g.id));
+    return [
+      { id: 'sans-groupe', label: null, items: this.items().filter((i) => !i.groupe || !connus.has(i.groupe)) },
+      ...groupes.map((g) => ({ id: g.id, label: g.label, items: this.items().filter((i) => i.groupe === g.id) }))
+    ].filter((section) => section.items.length > 0);
   });
 
   constructor() {
@@ -94,19 +83,6 @@ export class AppShellComponent {
       }
     });
     inject(DestroyRef).onDestroy(() => this.annulerFermetureMenuCarte());
-  }
-
-  /** Un groupe est ouvert quand l'écran courant en fait partie, sauf si l'utilisateur l'a replié ou déplié lui-même depuis. */
-  protected groupeOuvert(groupe: ShellNavGroupe, enfants: readonly ShellNavItem[]): boolean {
-    const choix = this.groupesRepliesParUtilisateur().get(groupe.id);
-    if (choix !== undefined) return choix;
-    const url = this.urlCourante();
-    return enfants.some((e) => url === e.route || url.startsWith(`${e.route}/`));
-  }
-
-  protected changerGroupe(groupe: ShellNavGroupe, evenement: Event): void {
-    const ouvert = (evenement.currentTarget as HTMLDetailsElement).open;
-    this.groupesRepliesParUtilisateur.update((m) => new Map(m).set(groupe.id, ouvert));
   }
 
   protected basculerMenu(): void {

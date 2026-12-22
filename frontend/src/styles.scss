@@ -13,7 +13,6 @@
 @use 'styles/datagrid';
 @use 'styles/map';
 @use 'styles/table';
-@use 'styles/lumiere';
 
 *,
 *::before,
@@ -28,6 +27,11 @@ body {
   background: var(--color-canvas);
   color: var(--color-text);
   font-family: var(--font-sans);
+}
+
+// Sur `body` seulement : sur `html`, cette taille changerait la valeur de tous les `rem`.
+body {
+  font-size: var(--text-base);
 }
 
 :root {
@@ -68,12 +72,7 @@ html {
 }
 
 // Un panneau qui défile (tiroir, fenêtre, panneau latéral) ne fait pas défiler la page derrière lui
-.p-dialog-content,
-.p-sidebar-content,
-.app-sidebar,
-.p-overlaypanel-content,
-.p-dropdown-items-wrapper,
-.p-multiselect-items-wrapper {
+.app-sidebar {
   overscroll-behavior: contain;
 }
 
@@ -154,23 +153,12 @@ body:has(.carte-page__nature) .stp-select__bulk-action {
 
   .stp-button,
   .stp-input,
-  .stp-select__input,
-  .p-button,
-  .p-inputtext,
-  .p-dropdown,
-  .p-multiselect {
+  .stp-select__input {
     min-height: var(--control-height);
   }
 
-  .p-button.p-button-icon-only {
-    min-width: var(--control-height);
-  }
-
-  .p-inputtext,
   .stp-input,
-  .stp-select__input,
-  .p-dropdown .p-dropdown-label,
-  .p-multiselect .p-multiselect-label {
+  .stp-select__input {
     font-size: var(--control-font-size);
   }
 }

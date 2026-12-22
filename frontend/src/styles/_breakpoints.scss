@@ -34,9 +34,9 @@ $form-compact-max: 48rem;
   }
 }
 
-//// Navigation compacte (menu en tiroir) : téléphone, et tablette tactile où le survol du menu replié n'existe pas.
+/// Navigation compacte (menu en tiroir) : téléphone et tablette, où un menu toujours ouvert prendrait trop de place aux données.
 @mixin compact-nav {
-  @media (max-width: $phone-max), (hover: none) and (max-width: $tablet-max) {
+  @media (max-width: $tablet-max) {
     @content;
   }
 }

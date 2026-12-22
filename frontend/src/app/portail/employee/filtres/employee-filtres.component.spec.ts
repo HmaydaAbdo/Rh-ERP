@@ -43,15 +43,40 @@ describe('EmployeeFiltresComponent', () => {
     expect(emis).toEqual([]);
   });
 
-  it('émet le nom et le CIN après un court délai, en une fois', async () => {
+  it('range le nom et le CIN saisis dans le même champ, après un court délai, en une fois', async () => {
     vi.useFakeTimers();
 
-    saisir(racine(), 'input[aria-label="Nom & prénom"]', 'ali');
-    saisir(racine(), 'input[aria-label="CIN"]', 'AB1');
+    saisir(racine(), 'input[aria-label="Nom ou CIN"]', 'ali ben AB1');
     await vi.advanceTimersByTimeAsync(350);
     TestBed.tick();
 
-    expect(emis.at(-1)).toEqual({ ...AUCUN_FILTRE, chantierIds: [2], nomPrenom: 'ali', cin: 'AB1' });
+    expect(emis).toEqual([{ ...AUCUN_FILTRE, chantierIds: [2], nomPrenom: 'ali ben', cin: 'AB1' }]);
+  });
+
+  it('garde le texte tapé, espace comprise, quand la page renvoie les mêmes filtres', async () => {
+    vi.useFakeTimers();
+    saisir(racine(), 'input[aria-label="Nom ou CIN"]', 'ali ');
+    await vi.advanceTimersByTimeAsync(350);
+    TestBed.tick();
+
+    fixture.componentRef.setInput('value', emis.at(-1));
+    fixture.detectChanges();
+
+    expect(formulaire().recherche().value()).toBe('ali ');
+  });
+
+  it('replie la carte derrière « Plus de filtres » et compte les filtres cachés', () => {
+    const plus = () => racine().querySelector('#employes-plus') as HTMLElement;
+    const bouton = Array.from(racine().querySelectorAll('button')).find((b) => b.textContent?.includes('Plus de filtres')) as HTMLButtonElement;
+    expect(plus().hidden).toBe(true);
+
+    formulaire().surCarte().value.set(true);
+    bouton.click();
+    fixture.detectChanges();
+
+    expect(plus().hidden).toBe(false);
+    expect(bouton.getAttribute('aria-expanded')).toBe('true');
+    expect(bouton.querySelector('.app-toolbar__badge')?.textContent).toBe('1');
   });
 
   it('émet sans attendre les fonctions, les chantiers et le statut', () => {

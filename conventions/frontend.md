@@ -277,8 +277,11 @@ tableau qui perd son tri, sa recherche ou son export.
 ## Style unique
 
 Tous les tableaux interactifs ont **le même style**, défini une seule fois dans le design system Staport
-(`shared/ui/table/table.component.scss`, couleurs dans les tokens `--table-*` de `styles/_tokens.scss`) : lignes compactes, grille
-visible, en-têtes en majuscules sur fond neutre, alternance de lignes, survol, état vide illustré, paginateur compact. Les classes d'alignement
+(`shared/ui/table/table.component.scss`, couleurs dans les tokens `--table-*` de `styles/_tokens.scss`) : lignes compactes (densité au
+choix de l'utilisateur), bordures visibles, alternance de lignes, survol, état vide illustré, paginateur compact. La première colonne et les
+actions restent en vue au défilement horizontal ; l'en-tête et la pagination restent en vue au défilement vertical (la grille défile
+elle-même au-delà de l'écran, paramètre officiel `autoHeightMaxBodyHeight`). Sous 768 px, un gabarit `stpCompactRow` remplace la grille par une
+liste. Plus de deux actions par ligne : un `stp-menu-button` (`rowActionsWidth` réduit). Les classes d'alignement
 (`text-center`, `text-right`) et de graisse (`font-semibold`, `font-bold`) utilisées par `TableColumn.align` et
 `cellClass` y sont définies. **Aucun écran ne redéfinit ces règles** : toute évolution du style se fait dans
 `table.component.scss`, pour tous les tableaux interactifs à la fois. Aucun tableau HTML natif n'est écrit : une petite liste statique utilise aussi `stp-table` (`[paginated]="false"`).

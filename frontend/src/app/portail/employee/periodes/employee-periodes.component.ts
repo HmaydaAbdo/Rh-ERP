@@ -16,13 +16,13 @@ import { EmployeeService } from '../services/employee.service';
   imports: [DatePipe, BadgeComponent, ButtonComponent, MessageComponent],
   template: `
     <section aria-labelledby="fiche-periodes">
-      <h2 id="fiche-periodes" class="app-section-title mb-2">Périodes d’emploi</h2>
+      <h2 id="fiche-periodes" class="app-lecteur">Périodes d’emploi</h2>
       @if (periodes.error()) {
         <stp-message severity="error" text="Impossible de charger les périodes d’emploi.">
           <button stp-button variant="text" type="button" (click)="periodes.reload()">Réessayer</button>
         </stp-message>
       } @else if (periodes.hasValue()) {
-        <dl class="app-facts">
+        <dl class="app-facts app-facts--grille">
           @for (periode of recentes(); track periode.numero) {
             <div>
               <dt>Période {{ periode.numero }} <stp-badge [severity]="situation(periode).severite" [value]="situation(periode).libelle" /></dt>

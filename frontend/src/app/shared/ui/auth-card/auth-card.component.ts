@@ -16,6 +16,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     <div class="auth-page">
       <section class="auth-card" aria-labelledby="auth-card-titre">
         <header class="auth-card__intro">
+          <p class="auth-card__marque"><img src="assets/brand/monogramme.svg" alt="" width="28" height="28" /> Staport Intelligence</p>
           <h1 id="auth-card-titre">{{ titre() }}</h1>
           @if (description()) {
             <p>{{ description() }}</p>
@@ -33,8 +34,13 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       place-items: center;
       min-height: 100svh;
       padding: var(--space-xl) var(--space-md);
-      background: var(--color-canvas);
+      // Seule page, avec l'espace de l'assistant, à garder une lueur : les écrans de travail ont un fond uni.
+      background: radial-gradient(60rem 28rem at 50% -14rem, var(--lumiere-aurore), transparent 70%), var(--color-canvas);
       color: var(--color-text);
+
+      @media (forced-colors: active) {
+        background-image: none;
+      }
     }
 
     .auth-card {
@@ -61,6 +67,14 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
         font-size: var(--text-page-title);
         font-weight: var(--weight-semibold);
         line-height: var(--leading-tight);
+      }
+
+      .auth-card__marque {
+        display: flex;
+        align-items: center;
+        gap: var(--space-sm);
+        color: var(--color-text);
+        font-weight: var(--weight-semibold);
       }
 
       p {

@@ -17,7 +17,8 @@ import { RIB_REGLE, ribCanonique, ribValide } from '../models/rib';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
 import { DateInputComponent } from '../../../shared/ui/date-input/date-input.component';
 import { FieldErrorComponent } from '../../../shared/ui/field-error/field-error.component';
-import { IconComponent } from '../../../shared/ui/icon/icon.component';
+import { ListesVisitees } from '../../../shared/ui/retour/listes-visitees.service';
+import { RetourComponent } from '../../../shared/ui/retour/retour.component';
 import { NumberInputComponent } from '../../../shared/ui/number-input/number-input.component';
 import { MessageComponent } from '../../../shared/ui/message/message.component';
 import { SelectComponent } from '../../../shared/ui/select/select.component';
@@ -73,7 +74,7 @@ interface EmployeeSaisie {
 
 @Component({
   selector: 'app-employee-form',
-  imports: [FormField, FormRoot, RouterLink, LazySelectComponent, ButtonComponent, FieldErrorComponent, IconComponent, SelectComponent, DateInputComponent, NumberInputComponent, MessageComponent, EmployeeReembaucheComponent],
+  imports: [FormField, FormRoot, RouterLink, LazySelectComponent, ButtonComponent, FieldErrorComponent, RetourComponent, SelectComponent, DateInputComponent, NumberInputComponent, MessageComponent, EmployeeReembaucheComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './employee-form.component.html'
 })
@@ -162,6 +163,12 @@ export class EmployeeFormComponent {
       ? this.chantierReferenceService.avecClotures
       : this.chantierReferenceService
   );
+  private readonly listes = inject(ListesVisitees);
+  /** Annuler ramène d'où l'on vient : la fiche en modification, la liste telle qu'elle était en création. */
+  protected readonly adresseAnnulation = computed(() => {
+    const id = this.employeeId();
+    return this.router.parseUrl(id === null ? this.listes.adresse('/employees') : `/employees/${id}`);
+  });
   protected readonly estInactif = computed(() => this.modele().statut === 'INACTIF');
   protected readonly loading = signal(false);
   protected readonly erreurChargement = signal(false);

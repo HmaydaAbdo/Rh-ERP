@@ -1,3 +1,4 @@
+import { attendreGrille } from '../../../shared/testing/grille';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
@@ -142,7 +143,7 @@ describe('EmployeeImportWizardComponent', () => {
     expect(racine().textContent).toContain('Statuts de sortie');
   });
 
-  it('montre les sorties par groupe, cochées d’office, et n’enregistre que les lignes confirmées', () => {
+  it('montre les sorties par groupe, cochées d’office, et n’enregistre que les lignes confirmées', async () => {
     ouvrir(SORTIE);
     const importe = vi.fn();
     fixture.componentInstance.importe.subscribe(importe);
@@ -153,6 +154,7 @@ describe('EmployeeImportWizardComponent', () => {
 
     expect(service.analyserStatuts).toHaveBeenCalledTimes(1);
     expect(composant().etape()).toBe('verification');
+    await attendreGrille(fixture);
     const texte = racine().textContent ?? '';
     expect(texte).toContain('novembre 2026');
     expect(texte).toContain('Abandons (1)');

@@ -1,7 +1,7 @@
 import { registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
 import { LOCALE_ID } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, of, Subject, throwError } from 'rxjs';
 
@@ -63,6 +63,15 @@ describe('EmployeeDetailComponent', () => {
 
   const valeurs = (page: HTMLElement) => Array.from(page.querySelectorAll('.app-facts dd')).map((d) => d.textContent?.replace(/\s+/g, ' ').trim());
 
+  const onglets = (page: HTMLElement) => Array.from(page.querySelectorAll<HTMLElement>('[role="tab"]'));
+  async function ouvrir(fixture: ComponentFixture<EmployeeDetailComponent>, page: HTMLElement, libelle: string): Promise<void> {
+    onglets(page).find((o) => o.textContent?.trim() === libelle)!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+  const actions = (fixture: ComponentFixture<EmployeeDetailComponent>) => fixture.componentInstance['autresActions']().map((a) => a.label);
+
   it('annonce le chargement avant de présenter l’identité', () => {
     const reponse = new Subject<Employee>();
     const { fixture, page } = afficher(LECTURE, EMPLOYE, reponse);
@@ -96,12 +105,11 @@ describe('EmployeeDetailComponent', () => {
 
     expect(service.getById).toHaveBeenCalledWith(9);
     expect(page.querySelector('h1')?.textContent).toBe('Ali Alaoui');
-    expect(page.querySelector('.app-profile__avatar')?.textContent).toBe('AA');
-    expect(page.querySelector('.app-profile__identity p span')?.textContent).toBe('CIN AB123');
+    expect(Array.from(page.querySelectorAll('.app-profile__identity p span')).map((e) => e.textContent)).toEqual(['MACON', 'Chantier C196', 'CIN AB123']);
     expect(valeurs(page)).toEqual(['MACON', 'C196', 'Sans équipe', '5 ans et 11 mois depuis le 02/11/2020', '36 ans né le 07/03/1990', 'Non déclaré']);
   });
 
-  it('montre l’équipe, puis le salaire et le parcours à qui peut lire la rémunération et la paie seulement', () => {
+  it('montre l’équipe, puis le salaire et le parcours à qui peut lire la rémunération et la paie seulement', async () => {
     const employe: Employee = { ...EMPLOYE, equipe: { id: 5, code: 'OP', libelle: 'Opérateurs' }, salaire: 120, typeSalaire: 'JOURNALIER' };
 
     const sans = afficher(LECTURE, employe).page;
@@ -111,8 +119,10 @@ describe('EmployeeDetailComponent', () => {
     expect(paie.parcours).not.toHaveBeenCalled();
 
     TestBed.resetTestingModule();
-    const avec = afficher([...LECTURE, 'EMPLOYEE_REMUNERATION_READ', 'PAIE_READ'], employe).page;
+    const { fixture, page: avec } = afficher([...LECTURE, 'EMPLOYEE_REMUNERATION_READ', 'PAIE_READ'], employe);
     expect(valeurs(avec)[3]?.replace(/\s+/g, ' ')).toBe('120 par jour');
+    expect(paie.parcours).not.toHaveBeenCalled();
+    await ouvrir(fixture, avec, 'Paie');
     expect(avec.querySelector('app-paie-parcours')).not.toBeNull();
     expect(paie.parcours).toHaveBeenCalledWith(9);
   });
@@ -123,13 +133,36 @@ describe('EmployeeDetailComponent', () => {
     expect(page.querySelector('stp-badge')?.textContent?.trim()).toBe('Sorti');
   });
 
-  it('propose « Sortie » à un employé en poste, « Rétablir en poste » à un employé sorti, avec le droit de sortie', () => {
+  it('propose la sortie à un employé en poste, « Rétablir en poste » à un employé sorti, avec le droit de sortie', () => {
     const boutons = (page: HTMLElement) => Array.from(page.querySelectorAll('button')).map((b) => b.textContent?.trim());
-    expect(boutons(afficher([...LECTURE, 'EMPLOYEE_SORTIE']).page)).toContain('Sortie');
+    expect(boutons(afficher([...LECTURE, 'EMPLOYEE_SORTIE']).page)).toContain('Enregistrer une sortie');
     TestBed.resetTestingModule();
-    expect(boutons(afficher([...LECTURE, 'EMPLOYEE_SORTIE'], { ...EMPLOYE, statut: 'INACTIF' }).page)).toContain('Rétablir en poste');
+    expect(actions(afficher([...LECTURE, 'EMPLOYEE_SORTIE'], { ...EMPLOYE, statut: 'INACTIF' }).fixture)).toEqual(['Rétablir en poste']);
     TestBed.resetTestingModule();
-    expect(boutons(afficher(LECTURE).page)).not.toContain('Sortie');
+    const sans = afficher(LECTURE);
+    expect(boutons(sans.page)).not.toContain('Enregistrer une sortie');
+    expect(actions(sans.fixture)).toEqual([]);
+  });
+
+  it('range la suppression dans « Autres actions », avec le droit de supprimer', () => {
+    const { fixture, page } = afficher([...LECTURE, 'EMPLOYEE_DELETE']);
+
+    expect(actions(fixture)).toEqual(['Supprimer']);
+    expect(page.querySelector('button[aria-label="Autres actions"]')).not.toBeNull();
+  });
+
+  it('signale le salaire manquant, et ne propose de le compléter qu’à qui peut l’écrire', () => {
+    const lecture = [...LECTURE, 'EMPLOYEE_REMUNERATION_READ'];
+    const sans = afficher(lecture).page;
+    expect(sans.querySelector('stp-message')?.textContent).toContain('Le salaire manque sur cette fiche');
+    expect(sans.querySelector('stp-message a')).toBeNull();
+    TestBed.resetTestingModule();
+
+    const avec = afficher([...lecture, 'EMPLOYEE_UPDATE', 'EMPLOYEE_REMUNERATION_WRITE']).page;
+    expect(avec.querySelector('stp-message a')?.getAttribute('href')).toContain('/employees/9/edit');
+    TestBed.resetTestingModule();
+
+    expect(afficher(LECTURE).page.querySelector('stp-message')).toBeNull();
   });
 
   it('propose « Modifier » seulement à qui peut écrire', () => {
@@ -147,17 +180,13 @@ describe('EmployeeDetailComponent', () => {
     expect(avec.page.textContent).toContain('Historique');
   });
 
-  it('ouvre l’historique de l’employé dans un dialogue et ne le charge qu’à l’ouverture', async () => {
+  it('charge l’historique à l’ouverture de son onglet seulement', async () => {
     const { fixture, page } = afficher(['EMPLOYEE_READ', 'AUDIT_READ']);
     expect(audit.historique).not.toHaveBeenCalled();
 
-    (Array.from(page.querySelectorAll('button')).find((b) => b.textContent?.includes('Historique')) as HTMLButtonElement).click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await ouvrir(fixture, page, 'Historique');
 
-    expect(document.querySelector('[role="dialog"]')?.getAttribute('aria-labelledby')).toBeTruthy();
+    expect(page.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Historique');
     expect(audit.historique).toHaveBeenCalledWith('Employee', 9, expect.anything());
-    document.querySelectorAll('.cdk-overlay-container > *').forEach((e) => e.remove());
   });
 });

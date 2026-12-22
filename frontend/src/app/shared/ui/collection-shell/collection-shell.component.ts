@@ -1,6 +1,9 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, effect, inject, input, output } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
 
+import { ListesVisitees } from '../retour/listes-visitees.service';
 import { VueOnglet, VueSwitcherComponent } from '../vue-switcher/vue-switcher.component';
 
 /** Contrat de présentation partagé des collections métier. Les permissions restent évaluées par le domaine. */
@@ -34,4 +37,22 @@ export class CollectionShellComponent {
   readonly configuration = input.required<CollectionShellConfig>();
   readonly contentVisible = input(true);
   readonly outletActivated = output<unknown>();
+
+  private readonly router = inject(Router);
+  private readonly listes = inject(ListesVisitees);
+  private readonly url = toSignal(
+    this.router.events.pipe(filter((e) => e instanceof NavigationEnd), map((e) => e.urlAfterRedirects)),
+    { initialValue: this.router.url }
+  );
+
+  constructor() {
+    // La liste telle que l'utilisateur la quitte : c'est là que ramène le « Retour » d'une fiche (`stp-retour`).
+    effect(() => {
+      const url = this.url();
+      const vues = this.configuration().vues;
+      if (vues.some((vue) => vue.lien === url.split(/[?#]/, 1)[0])) {
+        this.listes.retenir(vues[0].lien, url);
+      }
+    });
+  }
 }

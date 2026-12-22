@@ -32,6 +32,16 @@ input[type='file'] {
   z-index: 900;
 }
 
+// La couche d'une liste prend la largeur du champ, la liste visible peut être plus étroite : la partie vide ne bloque pas
+// le bouton qu'elle recouvre.
+.cdk-overlay-pane:has(> .stp-select__popup) {
+  pointer-events: none;
+
+  > .stp-select__popup {
+    pointer-events: auto;
+  }
+}
+
 .stp-dialog-backdrop {
   background: var(--color-overlay);
 }

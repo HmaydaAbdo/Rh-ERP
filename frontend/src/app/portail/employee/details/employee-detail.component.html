@@ -1,6 +1,6 @@
 @if (loading() || erreurChargement()) {
   <div class="app-page app-page--narrow">
-    <a routerLink="/employees" class="app-back"><stp-icon name="arrow-left" /> Employés</a>
+    <stp-retour liste="/employees" libelle="Employés" />
     <div class="app-page__header"><h1>Fiche de l’employé</h1></div>
     @if (loading()) {
       <stp-message text="Chargement de l’employé…" />
@@ -12,122 +12,125 @@
   </div>
 } @else if (employee(); as employee) {
   <div class="employee-fiche app-page">
-    <a routerLink="/employees" class="app-back"><stp-icon name="arrow-left" /> Employés</a>
+    <stp-retour liste="/employees" libelle="Employés" />
 
     <header class="app-profile">
-      <span class="app-profile__avatar" aria-hidden="true">{{ initiales() }}</span>
       <div class="app-profile__identity">
-        <h1>{{ employee.nomPrenom }}</h1>
+        <div class="app-profile__titre">
+          <h1>{{ employee.nomPrenom }}</h1>
+          <stp-badge [value]="libelleStatut(employee.statut)" [severity]="employee.statut === 'ACTIF' ? 'success' : 'neutral'" [icon]="employee.statut === 'ACTIF' ? null : 'log-out'"></stp-badge>
+        </div>
         <p>
+          <span>{{ employee.fonction.libelle ?? employee.fonction.abreviation }}</span>
+          <span>{{ employee.chantier ? 'Chantier ' + employee.chantier.code : 'Sans chantier' }}</span>
           <span>CIN {{ employee.cin }}</span>
-          <stp-badge [value]="libelleStatut(employee.statut)" [severity]="employee.statut === 'ACTIF' ? 'success' : 'neutral'"></stp-badge>
         </p>
       </div>
       <div class="app-page__actions">
-        @if (canViewHistory()) {
-          <button stp-button variant="secondary" icon="history" type="button" (click)="historiqueOuvert.set(true)">Historique</button>
+        @if (canWrite()) {
+          <a stp-button variant="secondary" icon="pencil" [routerLink]="['/employees', employee.id, 'edit']">Modifier</a>
         }
-        @if (peutSortir()) {
-          @if (employee.statut === 'ACTIF') {
-            <button stp-button variant="secondary" icon="log-out" type="button" (click)="sortieOuverte.set(true)">Sortie</button>
-          } @else {
-            <button stp-button variant="secondary" icon="history" type="button" [loading]="annulationEnCours()" (click)="annulerSortie(employee)">Rétablir en poste</button>
-          }
+        @if (peutSortir() && employee.statut === 'ACTIF') {
+          <button stp-button variant="secondary" icon="log-out" type="button" (click)="sortieOuverte.set(true)">Enregistrer une sortie</button>
         }
         @if (peutReembaucher() && employee.statut === 'INACTIF') {
-          <button stp-button variant="secondary" icon="user-check" type="button" (click)="reembaucheOuverte.set(true)">Réembaucher</button>
+          <button stp-button icon="user-check" type="button" (click)="reembaucheOuverte.set(true)">Réembaucher</button>
         }
-        @if (peutSupprimer()) {
-          <button stp-button variant="danger-text" icon="trash-2" type="button" (click)="suppressionOuverte.set(true)">Supprimer</button>
-        }
-        @if (canWrite()) {
-          <a stp-button [routerLink]="['/employees', employee.id, 'edit']">Modifier</a>
+        @if (autresActions().length > 0) {
+          <stp-menu-button variant="secondary" icon="ellipsis" ariaLabel="Autres actions" [items]="autresActions()" />
         }
       </div>
     </header>
 
-    <section aria-labelledby="fiche-situation">
-      <h2 id="fiche-situation" class="app-section-title mb-2">Situation actuelle</h2>
-      <dl class="app-facts">
-        <div>
-          <dt>Fonction</dt>
-          <dd>{{ employee.fonction.abreviation }}</dd>
-        </div>
-        <div>
-          <dt>Chantier</dt>
-          <dd>{{ employee.chantier?.code ?? 'Sans chantier' }}</dd>
-        </div>
-        <div>
-          <dt>Équipe</dt>
-          <dd>{{ employee.equipe ? employee.equipe.code + ' — ' + employee.equipe.libelle : 'Sans équipe' }}</dd>
-        </div>
-        @if (voitRemuneration()) {
-          <div>
-            <dt>Salaire</dt>
-            <dd>
-              @if (employee.salaire !== null) {
-                {{ employee.salaire | number: '1.0-0' }} {{ employee.typeSalaire === 'JOURNALIER' ? 'par jour' : 'par mois' }}
-              } @else {
-                <stp-badge value="À compléter" severity="warning"></stp-badge>
-              }
-            </dd>
-          </div>
+    @if (voitRemuneration() && employee.salaire === null) {
+      <stp-message severity="warn" class="mb-3">
+        Le salaire manque sur cette fiche.
+        @if (peutCompleterSalaire()) {
+          <a class="app-link" [routerLink]="['/employees', employee.id, 'edit']" fragment="salaire">Compléter</a>
         }
-        <div>
-          <dt>Ancienneté</dt>
-          <dd>{{ anciennete() }} <small>depuis le {{ employee.dateEmbauche | date: 'dd/MM/yyyy' }}</small></dd>
-        </div>
-        @if (voitPersonnel()) {
-          <div>
-            <dt>Âge</dt>
-            <dd>{{ age() }} ans <small>né le {{ employee.dateNaissance | date: 'dd/MM/yyyy' }}</small></dd>
-          </div>
-        }
-        @if (voitBanque()) {
-        <div>
-          <dt>Domiciliation du salaire</dt>
-          <dd>
-            @if (employee.banque && employee.rib) {
-              {{ employee.banque.nom }} <small>RIB {{ ribLisible(employee.rib) }}</small>
-            } @else {
-              Non renseignée
-            }
-          </dd>
-        </div>
-        }
-        @if (voitCnss()) {
-        <div>
-          <dt>Déclaration CNSS</dt>
-          <dd>
-            @if (employee.matriculeCnss) {
-              N° {{ employee.matriculeCnss }}
-              @if (employee.dateDeclarationCnss) { <small>déclaré le {{ employee.dateDeclarationCnss | date: 'dd/MM/yyyy' }}</small> }
-            } @else {
-              Non déclaré
-            }
-            <app-employee-cnss-redeclaration [employee]="employee" (declaree)="declarer($event)" />
-          </dd>
-        </div>
-        }
-      </dl>
-    </section>
-
-    <app-employee-periodes [employeId]="employee.id" [version]="employee.version" />
-
-    @if (voitParcours()) {
-      <app-paie-parcours [employeId]="employee.id" />
+      </stp-message>
     }
-  </div>
-}
 
-@if (employee(); as employee) {
-  @if (canViewHistory()) {
-    <stp-dialog header="Historique de l’employé" width="50rem" [(open)]="historiqueOuvert">
-      @if (historiqueOuvert()) {
-        <app-audit-historique entite="Employee" [id]="employee.id"></app-audit-historique>
+    <stp-onglets label="Rubriques de la fiche" [actif]="onglet()" (actifChange)="ouvrirOnglet($event)">
+      <ng-template stpOnglet="resume" libelle="Résumé">
+        <dl class="app-facts app-facts--grille">
+          <div>
+            <dt>Fonction</dt>
+            <dd>{{ employee.fonction.abreviation }}</dd>
+          </div>
+          <div>
+            <dt>Chantier</dt>
+            <dd>{{ employee.chantier?.code ?? 'Sans chantier' }}</dd>
+          </div>
+          <div>
+            <dt>Équipe</dt>
+            <dd>{{ employee.equipe ? employee.equipe.code + ' — ' + employee.equipe.libelle : 'Sans équipe' }}</dd>
+          </div>
+          @if (voitRemuneration()) {
+            <div>
+              <dt>Salaire</dt>
+              <dd>
+                @if (employee.salaire !== null) {
+                  {{ employee.salaire | number: '1.0-0' }} {{ employee.typeSalaire === 'JOURNALIER' ? 'par jour' : 'par mois' }}
+                } @else {
+                  <stp-badge value="À compléter" severity="warning"></stp-badge>
+                }
+              </dd>
+            </div>
+          }
+          <div>
+            <dt>Ancienneté</dt>
+            <dd>{{ anciennete() }} <small>depuis le {{ employee.dateEmbauche | date: 'dd/MM/yyyy' }}</small></dd>
+          </div>
+          @if (voitPersonnel()) {
+            <div>
+              <dt>Âge</dt>
+              <dd>{{ age() }} ans <small>né le {{ employee.dateNaissance | date: 'dd/MM/yyyy' }}</small></dd>
+            </div>
+          }
+          @if (voitBanque()) {
+            <div>
+              <dt>Domiciliation du salaire</dt>
+              <dd>
+                @if (employee.banque && employee.rib) {
+                  {{ employee.banque.nom }} <small>RIB {{ ribLisible(employee.rib) }}</small>
+                } @else {
+                  Non renseignée
+                }
+              </dd>
+            </div>
+          }
+          @if (voitCnss()) {
+            <div>
+              <dt>Déclaration CNSS</dt>
+              <dd>
+                @if (employee.matriculeCnss) {
+                  N° {{ employee.matriculeCnss }}
+                  @if (employee.dateDeclarationCnss) { <small>déclaré le {{ employee.dateDeclarationCnss | date: 'dd/MM/yyyy' }}</small> }
+                } @else {
+                  Non déclaré
+                }
+                <app-employee-cnss-redeclaration [employee]="employee" (declaree)="declarer($event)" />
+              </dd>
+            </div>
+          }
+        </dl>
+      </ng-template>
+      @if (voitParcours()) {
+        <ng-template stpOnglet="paie" libelle="Paie">
+          <app-paie-parcours [employeId]="employee.id" />
+        </ng-template>
       }
-    </stp-dialog>
-  }
+      <ng-template stpOnglet="periodes" libelle="Périodes d’emploi">
+        <app-employee-periodes [employeId]="employee.id" [version]="employee.version" />
+      </ng-template>
+      @if (canViewHistory()) {
+        <ng-template stpOnglet="historique" libelle="Historique">
+          <app-audit-historique entite="Employee" [id]="employee.id"></app-audit-historique>
+        </ng-template>
+      }
+    </stp-onglets>
+  </div>
 }
 
 <app-employee-sortie [employee]="employee()" [(open)]="sortieOuverte" (sorti)="employee.set($event)" />

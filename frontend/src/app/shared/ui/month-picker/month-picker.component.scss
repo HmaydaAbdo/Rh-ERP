@@ -42,10 +42,9 @@
     border-radius: var(--radius-md);
     background: var(--color-surface);
     color: var(--color-text);
+    font: inherit;
     font-size: var(--text-base);
     cursor: pointer;
-    opacity: 0;
-    animation: page-entree var(--duration-base) var(--ease-out) both;
     transition: border-color var(--duration-base), background-color var(--duration-base), color var(--duration-base);
 
     &:hover:not(:disabled) {

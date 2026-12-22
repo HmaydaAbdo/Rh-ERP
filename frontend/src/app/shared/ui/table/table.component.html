@@ -1,4 +1,28 @@
 <div class="stp-table" [class.stp-table--loading]="loading()" [attr.aria-busy]="loading()">
+  @if (enListe()) {
+    <div class="stp-table__tri">
+      <stp-select [clearable]="false" ariaLabel="Trier par" placeholder="Trier par" [options]="trisProposes()" [value]="sortField()" (valueChange)="trierPar($event)" />
+      <button
+        stp-button
+        variant="secondary"
+        iconOnly
+        type="button"
+        [icon]="sortOrder() === 1 ? 'arrow-up' : 'arrow-down'"
+        [disabled]="sortField() === null"
+        [attr.aria-label]="sortOrder() === 1 ? 'Ordre croissant, inverser' : 'Ordre décroissant, inverser'"
+        (click)="inverserTri()"
+      ></button>
+    </div>
+    @if (displayed().length > 0) {
+      <ul class="stp-table__liste" [attr.aria-label]="label()">
+        @for (ligne of displayed(); track $index) {
+          <li><ng-container [ngTemplateOutlet]="compactRow()!.template" [ngTemplateOutletContext]="{ $implicit: ligne }" /></li>
+        }
+      </ul>
+    } @else {
+      <p class="stp-table__liste-vide" role="status">{{ loading() ? 'Chargement…' : emptyMessage() }}</p>
+    }
+  } @else {
   <ag-grid-angular
     class="stp-table__grid"
     domLayout="autoHeight"
@@ -7,6 +31,7 @@
     [rowData]="displayed()"
     [pinnedBottomRowData]="pinnedBottom()"
     [loading]="loading()"
+    [localeText]="textes"
     [ensureDomOrder]="true"
     [suppressColumnVirtualisation]="true"
     [suppressRowVirtualisation]="true"
@@ -25,6 +50,7 @@
     (rowClicked)="onRowClicked($event)"
     (cellKeyDown)="onCellKeyDown($event)"
   />
+  }
 
   @if (paginated()) {
   <nav class="stp-table__paginator" aria-label="Pagination">

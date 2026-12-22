@@ -12,13 +12,7 @@
   --sens-ecriture: -1;
 }
 
-// ---- Un écran qui arrive : il apparaît en fondu en montant de quelques pixels ----
-// `backwards` et non `both` : une animation qui garde son état final crée un contexte d'empilement permanent, et les fenêtres et
-// panneaux de l'écran (position fixe) passeraient sous le fond qui les masque.
-.app-content > :not(router-outlet) {
-  animation: page-entree var(--duration-base) var(--ease-out) backwards;
-}
-
+// ---- Un élément qui arrive (notification, panneau du mois) : fondu en montant. Un écran, lui, s'affiche sans animation (KAN-360). ----
 @keyframes page-entree {
   from {
     opacity: 0;
@@ -130,7 +124,8 @@ html.theme-transition *::after {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    // 0 et non 0,01 ms : une durée non nulle anime aussi les couleurs héritées, un niveau après l'autre, au changement de thème.
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 

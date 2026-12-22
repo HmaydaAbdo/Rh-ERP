@@ -113,19 +113,13 @@
 
 @include bp.compact-nav {
   .app-map-page {
-    width: calc(100% + 2 * var(--space-xl));
-    height: max(26rem, calc(100svh - var(--topbar-height) - env(safe-area-inset-top)));
-    margin: calc(-1 * var(--space-md)) calc(-1 * var(--space-xl)) calc(-1 * var(--space-md));
-  }
-}
-
-@include bp.phone {
-  .app-map-page {
     width: calc(100% + 2 * var(--space-md));
     height: max(26rem, calc(100svh - var(--topbar-height) - env(safe-area-inset-top)));
     margin: calc(-1 * var(--space-md));
   }
+}
 
+@include bp.phone {
   .app-map-page__search {
     top: var(--space-sm);
     inset-inline-start: var(--space-sm);

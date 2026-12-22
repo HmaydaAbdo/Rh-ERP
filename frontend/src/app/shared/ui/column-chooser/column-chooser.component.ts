@@ -36,7 +36,7 @@ import { SelectComponent, SelectOption } from '../select/select.component';
     }
 
     stp-select {
-      min-width: 9rem;
+      width: 11rem;
     }
   `
 })

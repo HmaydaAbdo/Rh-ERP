@@ -109,9 +109,14 @@ test.describe('Catalogue des composants', () => {
     await page.getByRole('button', { name: 'Page suivante' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'page 2/3' })).toBeVisible();
 
-    await entetes.filter({ hasText: 'Nom' }).focus();
+    // La première colonne reste en vue au défilement : ce sont les suivantes qui se déplacent.
+    const deuxieme = (await entetes.nth(1).innerText()).trim();
+    const troisieme = (await entetes.nth(2).innerText()).trim();
+    await entetes.nth(1).focus();
     await page.keyboard.press('Shift+ArrowRight');
-    await expect(entetes.first()).toContainText('Fonction');
+    await expect(entetes.nth(1)).toContainText(troisieme);
+    await expect(entetes.nth(2)).toContainText(deuxieme);
+    await expect(entetes.first()).toContainText('Nom');
   });
 
   test('le graphique se parcourt et sélectionne un point au clavier', async ({ page }) => {

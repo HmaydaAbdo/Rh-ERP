@@ -36,6 +36,8 @@ test('la liste filtrée affiche les champs métier et le total', async ({ page }
   expect(api.bodies['POST /heures-supp/search']?.[0]).toMatchObject({ periode: '2026-10', cin: 'AB123', nomPrenom: 'Salma' });
 
   await page.setViewportSize({ width: 390, height: 844 });
+  // La colonne d'actions du tableau se replie après le redimensionnement.
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   const diagnostic = await page.evaluate(() => ({
     debordement: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     elements: Array.from(document.querySelectorAll<HTMLElement>('body *')).map((element) => ({

@@ -160,12 +160,15 @@ nouveau reprend ces règles dès sa création.
 | | |
 |---|---|
 | Couleur de marque | Le bleu du logo (`--brand-700` en thème clair), décliné en échelle `--brand-50` … `--brand-950`. Le thème sombre suit **Graphite Staport** : canevas noir mat `#0D0D0D`, surface graphite `#151515`, action bleue `#168DFF`, focus bleu clair `#68AAFF`, texte net `#EDEDED`, accent cuivre rare `#C88E5C`. Le thème clair reste minéral avec son accent cuivre ; les statuts métier et graphiques gardent leurs couleurs sémantiques. |
-| Lumière (décision du 2026-11-21, E24) | Le traitement premium de l'espace assistant s'applique à **toute l'application**, assistant et modules métiers. **Sombre : accent champagne clair `#e8cf9c`** (texte `#1a1408` dessus) sur noir chaud ; **clair : bleu `#1e40af`** (pas d'or). Les jetons `--lumiere-*` (aurore en haut, lueurs de coin, verre dépoli, liseré, reflet, halo, verre du rail) et `--bouton-*` (dégradé vertical, reflet, halo du bouton principal) sont dans `styles/_tokens.scss` pour les deux thèmes ; `styles/_lumiere.scss` les pose sur le fond (`html body`), la carte de page `.app-vues` et le rail `.app-sidebar` ; le bouton principal est dans `styles/_buttons.scss`. L'assistant ne porte plus de teinte propre : `--ia-*` pointe vers ces jetons. Le verre est remplacé par les surfaces pleines avec `prefers-reduced-transparency`. Aucune information ne passe par ces effets ; contrastes contrôlés par `npm run check:contraste` ([rapport](contraste-jetons.md)). |
-| Logo | Monogramme « S » : `src/assets/brand/monogramme.svg` (favicon uniquement) — dessin provisoire, à remplacer par une version vectorielle du logo. Aucun logo dans l'authentification ou le menu latéral |
+| Direction « le Registre » (choix du propriétaire du 2026-12-21, KAN-360) | L'interface de travail est **plate et dense** : fonds unis, bordures nettes, aucun halo, dégradé ni verre sur les écrans de travail (remplace le traitement « Lumière » du 2026-11-21, dont `styles/_lumiere.scss`). Les couleurs ne changent pas : accent bleu `#1e40af` en clair, champagne `#e8cf9c` en sombre. Quatre niveaux de fond (menu, page, panneau, flottant `--color-surface-floating`), trois ombres teintées, rayons de 6 et 8 px, pastilles arrondies réservées aux statuts et aux filtres. Une lueur discrète reste sur la connexion ; l'espace assistant garde ses jetons `--lumiere-*`. Contrastes contrôlés par `npm run check:contraste` ([rapport](contraste-jetons.md)). |
+| Logo | Monogramme « S » : `src/assets/brand/monogramme.svg` (favicon, haut du menu et carte de connexion), dessin provisoire à remplacer par une version vectorielle du logo |
 | Typographie | IBM Plex Sans (texte) et IBM Plex Mono (identifiants), **embarquées** (`@fontsource`, déclarées dans `angular.json`) — l'application fonctionne hors ligne ; `--text-page-title` pour les titres d'écran, `--text-display` réservé à l'accroche d'accueil |
-| Thème | Clair ou sombre : clair par défaut (décision du 2026-11-02) tant que l'utilisateur n'a pas choisi, puis son choix est mémorisé sur ce navigateur ; bouton lune/soleil au bas du menu latéral. Le script d'`index.html` pose `data-theme` avant le premier affichage. Graphite Staport et ses règles d'usage sont définis dans design-system.md (`conventions/design-system.md`). |
-| Menu latéral | Fond bleu très foncé en clair et graphite en sombre (`--color-sidebar-*`), repère cuivre discret. Chaque destination du menu a une icône dédiée, sans répétition. Sur grand écran, le menu reste iconique et compact ; Fonctions et Équipes sont deux entrées séparées. Sur `/carte`, le rail disparaît : un hamburger précède le filtre, et révèle par survol ou focus clavier un volet animé qui se replie à la sortie. L'animation est coupée avec `prefers-reduced-motion`. Sur **téléphone et tablette compacte**, le menu garde son tiroir piloté par la barre du haut. |
-| Authentification | Connexion, mot de passe oublié et réinitialisation partagent la carte `stp-auth-card` (`shared/ui/auth-card`) : une carte plate centrée sur le fond de page, qui suit le thème de l'application, même si une session est active ; aucun logo ni liste des fonctions du produit. La composition reste centrée sur téléphone et tablette. |
+| Thème | Clair ou sombre : clair par défaut (décision du 2026-11-02) tant que l'utilisateur n'a pas choisi, puis son choix est mémorisé sur ce navigateur ; bouton lune/soleil dans la barre du haut (au bas du menu en tiroir et sur la carte). Le script d'`index.html` pose `data-theme` avant le premier affichage. Graphite Staport et ses règles d'usage sont définis dans design-system.md (`conventions/design-system.md`). |
+| Menu latéral | Toujours ouvert sur grand écran, fond bleu très foncé en clair et graphite en sombre (`--color-sidebar-*`), entrées groupées par domaine avec un titre écrit : Suivi, Personnel, Paie, Organisation, Administration. Un groupe dont l'utilisateur ne voit aucune entrée n'apparaît pas. Sur `/carte`, le menu cède la place à la carte : un hamburger précède le filtre et révèle le volet par survol ou focus. Sous 1024 px, le menu est un tiroir ouvert par la barre du haut. |
+| Barre du haut | Recherche globale (`Alt R`), assistant (`Ctrl K`), thème et compte. La recherche trouve les écrans, les employés (nom ou CIN) et les chantiers que l'utilisateur a le droit de consulter ; elle n'affiche jamais le CIN. |
+| Densité des tableaux | Compacte par défaut (lignes de 36 px), confortable au choix (44 px), mémorisée sur ce navigateur (`core/densite`). Au doigt, les lignes font toujours 44 px. |
+| Retour à une liste | Filtres, page, taille et tri sont dans l'URL ; le lien de retour d'une fiche (`stp-retour`) rouvre la liste telle qu'elle a été quittée. |
+| Authentification | Connexion, mot de passe oublié et réinitialisation partagent la carte `stp-auth-card` (`shared/ui/auth-card`) : une carte plate centrée sur le fond de page, qui suit le thème de l'application, même si une session est active ; le monogramme et le nom du produit en tête, sans liste de fonctions. La composition reste centrée sur téléphone et tablette. |
 
 Le shell de navigation s'affiche ou se masque selon la session et la route d'authentification, mais l'application conserve un seul
 `router-outlet` monté. Cela garde stables les contrôles accessibles à popup (sélecteurs, comboboxes) pendant la transition entre
@@ -211,12 +214,11 @@ ce qui provoquerait une boucle de redirections pour un utilisateur sans droit su
 
 ### Menu
 
-`core/navigation/nav-items.ts` contient les destinations et leurs permissions. `NAV_ITEMS` fixe la priorité
-de l'écran d'accueil; `SIDEBAR_ITEMS` place Carte en première position dans le menu sans changer cette priorité.
-Fonctions et Équipes sont affichées séparément avec leurs icônes dédiées. « Heures sup. » est le libellé compact du
+`core/navigation/nav-items.ts` contient les destinations, leurs permissions et leur groupe. `NAV_ITEMS` fixe la priorité
+de l'écran d'accueil ; `SIDEBAR_ITEMS` les range dans l'ordre du menu sans changer cette priorité, sous les groupes de
+`NAV_GROUPES` (Suivi, Personnel, Paie, Organisation, Administration). Chaque entrée a un groupe et une icône. « Heures sup. » est le libellé compact du
 domaine Heures supplémentaires dans le menu ; le nom complet reste dans les pages et titres. Utilisateurs, Rôles,
-Paramètres et Journal restent regroupés sous « Administration système » ; chaque destination garde sa permission et son
-icône propre. **Un nouvel écran s'ajoute dans ce fichier.**
+Paramètres et Journal sont dans le groupe « Administration » ; chaque destination garde sa permission. **Un nouvel écran s'ajoute dans ce fichier.**
 
 ### Boutons d'action
 
@@ -257,7 +259,11 @@ La règle de réutilisation, le registre des éléments à présenter au catalog
 |---|---|---|
 | `stp-icon` | Icône Lucide décorative ; jeu d'icônes dans `ui/icon/icons.ts` (ajouter une icône = l'y ajouter) | `@lucide/angular` |
 | `button[stp-button]` / `a[stp-button]` | Bouton natif ; `variant` (primary, secondary, text, danger, danger-text), `icon`, `iconOnly`, `loading` (arrête aussi les `(click)` posés par le parent) | HTML natif |
-| `stp-badge` | Pastille de statut (success, warning, danger, info, neutral), contraste calculé par thème | |
+| `stp-badge` | Pastille de statut (success, warning, danger, info, neutral), contraste calculé par thème ; une icône accompagne le texte (réussite, attention, erreur) et `icon` la remplace | |
+| `stp-onglets` + `ng-template stpOnglet` | Onglets d'une fiche (Angular Aria) ; `actif` se lie à l'URL ; le contenu n'est créé qu'à la première ouverture | |
+| `stp-filtres-rapides` | Dossiers à traiter au-dessus d'une collection, avec leur nombre ; un seul ouvert à la fois | |
+| `stp-recherche-globale` | Champ de recherche de la barre du haut (combobox et liste Angular Aria), sans connaissance des domaines | |
+| `stp-retour` | Lien de retour vers une liste, avec ses filtres, sa page et son tri | |
 | `stp-dialog` | Dialogue modal ou tiroir (`placement="end"`) : piège de focus, Échap, `closable`, panneau en overlay | CDK Overlay + A11y |
 | `stp-menu-button`, `stp-split-button` | Menu d'actions (`role="menu"`, flèches, Échap) ; bouton scindé | Angular Aria `menu` |
 | `stp-select` | Liste déroulante simple/multiple, toujours recherchable, options locales filtrées puis révélées par blocs de 40 au défilement, panneau contraint à la fenêtre et défilable, navigation clavier qui garde l'option active visible, effacement, `loadMore`, valeur `V` ou `V[]` ; en multiple, les valeurs choisies qui ne figurent pas dans les options affichées sont conservées | Aria `combobox` + `listbox`, CDK Overlay |

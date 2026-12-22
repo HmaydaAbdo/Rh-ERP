@@ -1,3 +1,4 @@
+import { attendreGrille } from '../../../shared/testing/grille';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
@@ -81,6 +82,7 @@ describe('PaieImportWizardComponent', () => {
     await ouvrir(['PAIE_IMPORT', 'PAIE_READ', 'EMPLOYEE_UPDATE', 'EMPLOYEE_CREATE', 'EMPLOYEE_SORTIE', 'EMPLOYEE_REEMBAUCHE', 'EMPLOYEE_EMPLOI_WRITE', 'CHANTIER_READ', 'CHANTIER_WRITE']);
     await analyser();
 
+    await attendreGrille(fixture);
     let texte = dialogue().textContent ?? '';
     expect(Array.from(dialogue().querySelectorAll('.app-parcours__etape')).map((e) => e.textContent?.replace(/\s+/g, ' ').trim()))
       .toEqual(['1 Erreurs du fichier1', '2 Chantiers clôturés1', '3 Nouvelles embauches1', '4 Mises à jour de fiches1']);

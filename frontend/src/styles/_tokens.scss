@@ -20,6 +20,7 @@
   --color-surface-alt: #262523;
   --color-surface-sunken: #353432;
   --color-surface-hover: #3a3937;
+  --color-surface-floating: #353432;
   --color-overlay: rgba(0, 0, 0, 0.62);
 
   --color-text: #f5f4ef;
@@ -37,6 +38,8 @@
   --color-primary-strong: #f3e2bb;
   --color-primary-contrast: #1a1408;
   --color-link: #e8cf9c;
+  // Accent décoratif : traits et courbes seulement, jamais un texte.
+  --color-accent-line: #b79f6d;
   --color-focus: #e8cf9c;
   --color-focus-soft: color-mix(in srgb, var(--color-focus) 14%, transparent);
 
@@ -49,22 +52,13 @@
   --color-sidebar-border: #3a3937;
   --color-sidebar-accent: var(--color-primary);
 
-  // Lumière : aurore en haut, lueurs de coin, verre dépoli des panneaux, reflet, halo et bouton doré (même traitement que l'espace
-  // assistant, étendu à toute l'application ; voir styles/_lumiere.scss).
+  // Lumière : réservée à l'espace de l'assistant et aux pages de connexion (direction « le Registre », KAN-360) ; un écran de
+  // travail a un fond uni.
   --lumiere-aurore: color-mix(in srgb, #d8b46a 22%, transparent);
   --lumiere-coin: color-mix(in srgb, #e8cf9c 9%, transparent);
   --lumiere-chaud: color-mix(in srgb, #c8923a 7%, transparent);
-  --lumiere-verre: color-mix(in srgb, #2b2a28 66%, transparent);
-  --lumiere-verre-bord: color-mix(in srgb, #e8cf9c 30%, #6b6962);
   --lumiere-reflet: color-mix(in srgb, #e8cf9c 18%, transparent);
   --lumiere-halo: color-mix(in srgb, #d8b46a 34%, transparent);
-  --lumiere-sidebar: color-mix(in srgb, #141413 72%, transparent);
-  --bouton-haut: #f1dfb6;
-  --bouton-bas: #dcc08a;
-  --bouton-reflet: rgba(255, 255, 255, 0.55);
-  --bouton-halo: color-mix(in srgb, #e8cf9c 55%, transparent);
-
-  // Rail de navigation
 
   // Statuts : texte sur fond teinté, jamais confondus avec l'action.
   --color-success: #9be3b8;
@@ -86,10 +80,9 @@
   --chart-7: #9085e9;
   --chart-8: #e66767;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.36);
-  --shadow-md: 0 2px 10px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.48);
-  --shadow-sidebar: 0 12px 36px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 2px rgba(15, 11, 4, 0.36);
+  --shadow-md: 0 2px 10px rgba(15, 11, 4, 0.44);
+  --shadow-lg: 0 16px 40px rgba(15, 11, 4, 0.56);
 
   --map-icon-filter: none;
 
@@ -138,12 +131,14 @@
 :root {
   color-scheme: light;
 
-  // ---- Surfaces ----
+  // ---- Surfaces, du fond vers l'avant : navigation (`--color-sidebar-bg`), page (`canvas`), panneaux (`surface`), flottant
+  // (`surface-floating` : menus et listes ouvertes) ----
   --color-canvas: #f3f4f1;
   --color-surface: #ffffff;
   --color-surface-alt: #f4f5f7;
   --color-surface-sunken: #e5e7eb;
   --color-surface-hover: #e8ebf0;
+  --color-surface-floating: #ffffff;
   --color-overlay: rgba(17, 24, 39, 0.5);
 
   // ---- Texte ----
@@ -161,6 +156,8 @@
   --color-primary-strong: #1e40af;
   --color-primary-contrast: #ffffff;
   --color-link: #1e40af;
+  // Accent décoratif : traits et courbes seulement, jamais un texte.
+  --color-accent-line: #5b78d6;
   --color-focus: #1e40af;
   --color-focus-soft: color-mix(in srgb, var(--color-focus) 12%, transparent);
 
@@ -173,19 +170,12 @@
   --color-sidebar-border: #374151;
   --color-sidebar-accent: var(--color-sidebar-active-text);
 
-  // ---- Lumière (thème clair : bleu, voir styles/_lumiere.scss) ----
+  // ---- Lumière : espace de l'assistant et pages de connexion seulement ----
   --lumiere-aurore: color-mix(in srgb, #3b62d8 36%, transparent);
   --lumiere-coin: color-mix(in srgb, #1e40af 13%, transparent);
   --lumiere-chaud: color-mix(in srgb, #60a5fa 12%, transparent);
-  --lumiere-verre: color-mix(in srgb, #ffffff 74%, transparent);
-  --lumiere-verre-bord: color-mix(in srgb, #1e40af 24%, #a9b0bc);
   --lumiere-reflet: rgba(255, 255, 255, 0.9);
   --lumiere-halo: color-mix(in srgb, #1e40af 38%, transparent);
-  --lumiere-sidebar: color-mix(in srgb, #111827 94%, transparent);
-  --bouton-haut: #2a50c8;
-  --bouton-bas: #1e3a8a;
-  --bouton-reflet: rgba(255, 255, 255, 0.28);
-  --bouton-halo: color-mix(in srgb, #1e40af 55%, transparent);
 
   // ---- Statuts : texte sur fond teinté, contraste ≥ 7:1 ----
   --color-success: #14532d;
@@ -211,30 +201,31 @@
 
   --radius-xs: 2px;
   --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  // 6 px : contrôles ; 8 px : panneaux et fenêtres ; pastille : statuts et filtres seulement.
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
   --radius-pill: 999px;
   --radius-badge: 0.625rem;
   --focus-offset: 2px;
   --focus-width: 2px;
 
-  --shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.06);
-  --shadow-md: 0 2px 8px rgba(17, 24, 39, 0.08);
-  --shadow-lg: 0 12px 32px rgba(17, 24, 39, 0.16);
-  --shadow-sidebar: 0 12px 36px rgba(17, 24, 39, 0.2);
+  // Trois niveaux, teintés par la marque : repos, survol, flottant.
+  --shadow-sm: 0 1px 2px rgba(30, 58, 138, 0.07);
+  --shadow-md: 0 2px 8px rgba(30, 58, 138, 0.1);
+  --shadow-lg: 0 12px 32px rgba(30, 58, 138, 0.18);
 
   // ---- Typographie : Inter embarquée (@fontsource-variable/inter), chiffres tabulaires pour les montants ----
   --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, monospace;
   --font-features-numeric: 'tnum' 1, 'cv11' 1;
   --text-xs: 0.75rem;
-  --text-sm: 0.875rem;
-  --text-base: 0.9375rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
   --text-md: 1rem;
   --text-lg: 1.25rem;
   --text-xl: 1.75rem;
-  --text-page-title: clamp(1.5rem, 1.25rem + 0.6vw, 1.875rem);
+  --text-page-title: 1.3125rem;
   --text-display: clamp(2rem, 4vw, 3.5rem);
   --leading-body: 1.5;
   --leading-tight: 1.25;
@@ -243,15 +234,14 @@
   --weight-semibold: 600;
 
   // Hauteur commune des contrôles d'une barre d'outils (champ, bouton, sélecteur)
-  --control-height: 2.5rem;
-  --control-font-size: var(--text-sm);
+  --control-height: 2.125rem;
+  --control-font-size: 0.875rem;
   --control-height-touch: 2.75rem;
   --control-font-size-touch: 1rem;
 
   // ---- Mouvement ----
   --duration-fast: 150ms;
-  --duration-base: 220ms;
-  --duration-stagger: 18ms;
+  --duration-base: 200ms;
   --duration-slow: 400ms;
   --duration-slower: 700ms;
   --duration-slowest: 1200ms;
@@ -280,7 +270,10 @@
 
   // ---- Tableaux de données (voir styles/_tables.scss) : cadre et trait d'en-tête francs, séparateurs de ligne visibles ----
   --table-column-min-width: 3.75rem;
-  --table-row-height: 3rem;
+  --table-row-height: 2.25rem;
+  --table-header-height: 2.125rem;
+  /* Hauteur des lignes d'un tableau avant qu'il défile : l'écran moins la barre, le titre, les filtres et la pagination */
+  --table-max-body-height: max(16rem, calc(100dvh - 21.25rem));
   --table-header-bg: var(--color-surface-sunken);
   --table-border: var(--color-border-strong);
   --table-border-light: var(--color-border);
@@ -344,10 +337,26 @@
   @include theme-dark;
 }
 
+// Densité des tableaux, choisie par l'utilisateur (core/densite/densite.service.ts) : compacte par défaut.
+:root[data-densite='confortable'] {
+  --table-row-height: 2.75rem;
+  --table-header-height: 2.5rem;
+}
+
 // Écrans tactiles et téléphones : cibles d'au moins 44 px et texte de champ d'au moins 16 px (sinon iOS zoome à la saisie).
 @include bp.touch {
   :root {
     --control-height: 2.75rem;
     --control-font-size: 1rem;
+    --table-row-height: 2.75rem;
+    // Barre, filtres et pagination sont plus hauts au doigt
+    --table-max-body-height: max(16rem, calc(100dvh - 24rem));
+  }
+}
+
+// Téléphone : la page défile, pas le tableau dans la page
+@media (max-width: 767px) {
+  :root {
+    --table-max-body-height: none;
   }
 }

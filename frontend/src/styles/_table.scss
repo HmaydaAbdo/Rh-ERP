@@ -1,11 +1,6 @@
 // Règles qui touchent le DOM interne d'AG Grid (`stp-table`) : peu nombreuses, locales à `.stp-table`, sans `::ng-deep`.
 // Le reste de l'aspect (couleurs, bordures, hauteurs, police) vient du thème de la grille, défini dans `shared/ui/table`.
 .stp-table {
-  // Hauteur automatique : la grille ne réserve pas 150 px sous les dernières lignes (de quoi afficher l'état vide)
-  .ag-root-wrapper {
-    --ag-auto-height-min-body-height: var(--table-row-height);
-  }
-
   // Montants et dates alignés : chiffres tabulaires dans toute la grille
   .ag-cell,
   .ag-header-cell-text {
@@ -35,8 +30,42 @@
     justify-content: center;
   }
 
+  // Le défilement au clavier ne cache pas la ligne active sous l'en-tête collant
+  .ag-grid-viewport {
+    scroll-padding-block-start: var(--table-header-height);
+  }
+
+  .stp-table__actions stp-menu-button {
+    display: flex;
+  }
+
   .stp-table__actions {
     gap: var(--space-xs);
+    padding-inline: var(--space-xs);
+
+    // Les boutons d'une ligne tiennent dans la hauteur de la ligne, quelle que soit la densité
+    .stp-button {
+      height: calc(var(--table-row-height) - 0.375rem);
+      min-height: 0;
+    }
+
+    .stp-button--icon-only {
+      width: calc(var(--table-row-height) - 0.375rem);
+      min-width: 0;
+    }
+  }
+
+  // Un lien d'identité dans une cellule : le texte de la ligne, souligné au survol
+  .ag-cell a:not(.stp-button) {
+    color: var(--color-text);
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+      color: var(--color-primary);
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
   }
 
   // En-tête de la colonne d'actions : réservé aux lecteurs d'écran
@@ -75,4 +104,31 @@
   .ag-header-cell-label {
     font-weight: 600;
   }
+}
+
+// Ligne d'une liste sur téléphone (`stpCompactRow`) : le nom et l'état, puis les repères ; toute la ligne ouvre la fiche
+.app-ligne-compacte {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2xs) var(--space-sm);
+  min-height: 3.5rem;
+  padding: var(--space-sm) var(--space-sm-md);
+  color: var(--color-text);
+  text-decoration: none;
+
+  > span {
+    grid-column: 1 / -1;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  > strong {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &:focus-visible { outline-offset: -2px; }
 }

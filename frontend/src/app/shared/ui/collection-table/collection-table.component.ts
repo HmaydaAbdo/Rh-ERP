@@ -1,9 +1,10 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, contentChild, input, model, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, contentChild, inject, input, model, output } from '@angular/core';
 
+import { DensiteService } from '../../../core/densite/densite.service';
 import { ColumnChooserComponent } from '../column-chooser/column-chooser.component';
 import { ColumnState } from '../../table/table-columns';
-import { TableCellDirective, TableComponent, TableFooterDirective, TableLazyLoadEvent, TableRowActionsDirective } from '../table/table.component';
+import { TableCellDirective, TableCompactRowDirective, TableComponent, TableFooterDirective, TableLazyLoadEvent, TableRowActionsDirective } from '../table/table.component';
 import { ButtonComponent } from '../button/button.directive';
 import { MessageComponent } from '../message/message.component';
 
@@ -17,7 +18,7 @@ export interface CollectionTableConfig {
 /** Barre de liste et tableau communs. Les cellules et les actions de ligne sont projetées depuis le domaine. */
 @Component({
   selector: 'app-collection-table',
-  imports: [ColumnChooserComponent, TableComponent, NgTemplateOutlet, TableCellDirective, TableRowActionsDirective, TableFooterDirective, ButtonComponent, MessageComponent],
+  imports: [ColumnChooserComponent, TableComponent, NgTemplateOutlet, TableCellDirective, TableRowActionsDirective, TableCompactRowDirective, TableFooterDirective, ButtonComponent, MessageComponent],
   template: `
       <div class="app-page app-collection-table__surface" [attr.aria-busy]="loading()">
       @if (erreur(); as message) {
@@ -35,6 +36,17 @@ export interface CollectionTableConfig {
         <ng-content select="[table-summary]"></ng-content>
         </div>
         <div class="app-table-bar__tools">
+          <button
+            stp-button
+            class="app-table-bar__densite"
+            variant="text"
+            iconOnly
+            type="button"
+            [icon]="densite.densite() === 'compacte' ? 'rows-3' : 'rows-4'"
+            [attr.aria-label]="densite.densite() === 'compacte' ? 'Aérer les lignes' : 'Resserrer les lignes'"
+            [attr.title]="densite.densite() === 'compacte' ? 'Aérer les lignes' : 'Resserrer les lignes'"
+            (click)="densite.basculer()"
+          ></button>
           <app-column-chooser class="en-ligne" [state]="columnState()"></app-column-chooser>
         </div>
       </div>
@@ -47,7 +59,11 @@ export interface CollectionTableConfig {
         [loading]="loading()"
         [columns]="columnState().visible"
         [rowActionsVisible]="rowActionsVisible()"
+        [rowActionsWidth]="rowActionsWidth()"
         [(first)]="first"
+        [(rows)]="rows"
+        [(sortField)]="sortField"
+        [(sortOrder)]="sortOrder"
         (lazyLoad)="lazyLoad.emit($event)"
         (columnsReorder)="columnState().onReorder($event)"
       >
@@ -59,6 +75,11 @@ export interface CollectionTableConfig {
         @if (rowActions(); as actions) {
           <ng-template stpRowActions let-row>
             <ng-container [ngTemplateOutlet]="actions.template" [ngTemplateOutletContext]="{ $implicit: row }"></ng-container>
+          </ng-template>
+        }
+        @if (compactRow(); as ligne) {
+          <ng-template stpCompactRow let-row>
+            <ng-container [ngTemplateOutlet]="ligne.template" [ngTemplateOutletContext]="{ $implicit: row }"></ng-container>
           </ng-template>
         }
         @if (footer(); as pied) {
@@ -82,10 +103,17 @@ export class CollectionTableComponent<T extends object> {
   /** Faux : la colonne des actions de ligne n'est pas affichée (vue intégrée dans la conversation, en lecture). */
   readonly rowActionsVisible = input(true);
   readonly reessayer = output<void>();
+  readonly rowActionsWidth = input(140);
+  /** Page, taille et tri : liables en double sens pour garder l'état de la liste dans l'URL. */
   readonly first = model(0);
+  readonly rows = model(10);
+  readonly sortField = model<string | null>(null);
+  readonly sortOrder = model<1 | -1>(1);
   readonly lazyLoad = output<TableLazyLoadEvent>();
 
+  protected readonly densite = inject(DensiteService);
   private readonly cell = contentChild(TableCellDirective);
   private readonly rowActions = contentChild(TableRowActionsDirective);
+  private readonly compactRow = contentChild(TableCompactRowDirective);
   private readonly footer = contentChild(TableFooterDirective);
 }

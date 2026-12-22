@@ -8,9 +8,11 @@ import { AuthService } from '../../../core/auth/services/auth.service';
 import { ConfirmDialogService, NotificationService } from '../../../shared/ui/feedback/feedback.service';
 import { BadgeComponent } from '../../../shared/ui/badge/badge.component';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
-import { DialogComponent } from '../../../shared/ui/dialog/dialog.component';
-import { IconComponent } from '../../../shared/ui/icon/icon.component';
+import { MenuAction, MenuButtonComponent } from '../../../shared/ui/menu/menu-button.component';
 import { MessageComponent } from '../../../shared/ui/message/message.component';
+import { OngletDirective, OngletsComponent } from '../../../shared/ui/onglets/onglets.component';
+import { ListesVisitees } from '../../../shared/ui/retour/listes-visitees.service';
+import { RetourComponent } from '../../../shared/ui/retour/retour.component';
 import { AuditHistoriqueComponent } from '../../audit/historique/audit-historique.component';
 import { PaieParcoursComponent } from '../../paie/parcours/paie-parcours.component';
 import { EmployeeDroits } from '../models/employee-droits';
@@ -36,13 +38,13 @@ function duree(depuis: string, aujourdhui: Date): { annees: number; mois: number
 }
 
 /**
- * Fiche d'un employé : son identité, sa situation actuelle (celle du dernier mois de paie, voir ADR 0010), son ancienneté et
+ * Fiche d'un employé : un en-tête stable (identité, état, actions) et des onglets tenus dans l'URL (`?onglet=paie`). Résumé : sa situation actuelle (celle du dernier mois de paie, voir ADR 0010), son ancienneté et
  * son âge ; chaque groupe de champs suit les droits (`EmployeeDroits`) : âge, déclaration CNSS, salaire et parcours de paie
  * (`PaieParcoursComponent`, domaine Paie, qui montre les montants) n'apparaissent qu'à qui peut les voir.
  */
 @Component({
   selector: 'app-employee-detail',
-  imports: [DatePipe, DecimalPipe, RouterLink, AuditHistoriqueComponent, DialogComponent, ButtonComponent, BadgeComponent, IconComponent, MessageComponent, PaieParcoursComponent, EmployeePeriodesComponent, EmployeeSortieComponent, EmployeeReembaucheComponent, EmployeeSuppressionComponent, EmployeeCnssRedeclarationComponent],
+  imports: [DatePipe, DecimalPipe, RouterLink, AuditHistoriqueComponent, ButtonComponent, BadgeComponent, MenuButtonComponent, OngletDirective, OngletsComponent, RetourComponent, MessageComponent, PaieParcoursComponent, EmployeePeriodesComponent, EmployeeSortieComponent, EmployeeReembaucheComponent, EmployeeSuppressionComponent, EmployeeCnssRedeclarationComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './employee-detail.component.html'
 })
@@ -60,9 +62,11 @@ export class EmployeeDetailComponent {
   protected readonly suppressionOuverte = signal(false);
   private readonly router = inject(Router);
 
-  /** La fiche n'existe plus : retour à la liste. */
+  private readonly listes = inject(ListesVisitees);
+
+  /** La fiche n'existe plus : retour à la liste, telle que l'utilisateur l'a quittée. */
   protected apresSuppression(): void {
-    this.router.navigate(['/employees']);
+    void this.router.navigateByUrl(this.listes.adresse('/employees'));
   }
   protected readonly annulationEnCours = signal(false);
   private readonly confirmation = inject(ConfirmDialogService);
@@ -77,7 +81,20 @@ export class EmployeeDetailComponent {
 
   protected readonly canViewHistory = computed(() => this.authService.hasPermission('AUDIT_READ'));
 
-  protected readonly historiqueOuvert = signal(false);
+  protected readonly peutCompleterSalaire = computed(() => this.canWrite() && this.droits.ecrit('REMUNERATION'));
+
+  /** Actions rares ou destructrices, derrière « Autres actions ». */
+  protected readonly autresActions = computed<MenuAction[]>(() => {
+    const employe = this.employee();
+    return employe === null
+      ? []
+      : [
+          ...(this.peutSortir() && employe.statut === 'INACTIF'
+            ? [{ label: 'Rétablir en poste', icon: 'history', disabled: this.annulationEnCours(), command: () => this.annulerSortie(employe) }]
+            : []),
+          ...(this.peutSupprimer() ? [{ label: 'Supprimer', icon: 'trash-2', danger: true, command: () => this.suppressionOuverte.set(true) }] : [])
+        ];
+  });
 
   private readonly route = inject(ActivatedRoute);
   private readonly employeeService = inject(EmployeeService);
@@ -85,20 +102,19 @@ export class EmployeeDetailComponent {
 
   protected readonly employee = signal<Employee | null>(null);
 
+  protected readonly onglet = signal(this.route.snapshot.queryParamMap.get('onglet'));
+
+  /** L'onglet ouvert est dans l'URL (lien, rechargement), sans créer d'étape dans l'historique du navigateur. */
+  protected ouvrirOnglet(id: string | null): void {
+    this.onglet.set(id);
+    void this.router.navigate([], { relativeTo: this.route, replaceUrl: true, queryParams: { onglet: id }, queryParamsHandling: 'merge' });
+  }
+
   protected declarer(fiche: Employee): void {
     this.employee.set(fiche);
   }
   protected readonly loading = signal(true);
   protected readonly erreurChargement = signal(false);
-
-  protected readonly initiales = computed(() =>
-    (this.employee()?.nomPrenom ?? '')
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((mot) => mot[0].toUpperCase())
-      .join('')
-  );
 
   protected readonly anciennete = computed(() => {
     const employe = this.employee();

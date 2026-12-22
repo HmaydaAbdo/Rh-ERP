@@ -1,5 +1,5 @@
 <div class="employee-form app-page app-page--narrow">
-  <a routerLink="/employees" class="app-back"><stp-icon name="arrow-left" /> Employés</a>
+  <stp-retour liste="/employees" libelle="Employés" />
   <div class="app-page__header">
     <h1>{{ isEditMode() ? "Modifier l'employé" : 'Nouvel employé' }}</h1>
   </div>
@@ -12,6 +12,8 @@
     </stp-message>
   } @else {
   <form [formRoot]="form" class="app-form__grid">
+    <div class="app-form__section"><h2>Identité</h2></div>
+
     <div class="field">
       <label for="nomPrenom">Nom &amp; prénom <span class="field__req" aria-hidden="true">*</span></label>
       <input class="stp-input" autocomplete="off" id="nomPrenom" type="text" [formField]="form.nomPrenom" />
@@ -31,6 +33,28 @@
         <stp-field-error [field]="form.dateNaissance" />
       </div>
     }
+
+    <div class="field">
+      <label for="civilite">Civilité (facultative)</label>
+      <stp-select ariaLabel="Civilité" inputId="civilite" [formField]="form.civilite" [options]="civiliteOptions" placeholder="Non renseignée"></stp-select>
+    </div>
+
+    @if (titulaireDuCin(); as titulaire) {
+      <stp-message severity="error">
+        Le CIN {{ titulaire.cin }} appartient déjà à {{ titulaire.nomPrenom }} ({{ titulaire.statut === 'INACTIF' ? 'Sorti' : 'En poste' }}).
+        @if (titulaire.statut === 'INACTIF' && employeeId() === null) {
+          C’est un ancien employé : réembauchez-le au lieu de créer une nouvelle fiche.
+        }
+        <a [routerLink]="['/employees', titulaire.id]">Voir sa fiche</a>
+      </stp-message>
+      @if (titulaire.statut === 'INACTIF' && employeeId() === null && peutReembaucher()) {
+        <div class="app-form__wide">
+          <button stp-button type="button" icon="user-check" (click)="reembaucheOuverte.set(true)">Réembaucher {{ titulaire.nomPrenom }}</button>
+        </div>
+      }
+    }
+
+    <div class="app-form__section"><h2>Emploi</h2></div>
 
     <div class="field">
       <label for="dateEmbauche">Date d'embauche <span class="field__req" aria-hidden="true">*</span></label>
@@ -77,27 +101,7 @@
       <p class="app-form__hint">Un employé sorti n’a pas d’affectation courante. Son historique reste conservé dans ses bulletins de paie.</p>
     }
 
-    @if (titulaireDuCin(); as titulaire) {
-      <stp-message severity="error">
-        Le CIN {{ titulaire.cin }} appartient déjà à {{ titulaire.nomPrenom }} ({{ titulaire.statut === 'INACTIF' ? 'Sorti' : 'En poste' }}).
-        @if (titulaire.statut === 'INACTIF' && employeeId() === null) {
-          C’est un ancien employé : réembauchez-le au lieu de créer une nouvelle fiche.
-        }
-        <a [routerLink]="['/employees', titulaire.id]">Voir sa fiche</a>
-      </stp-message>
-      @if (titulaire.statut === 'INACTIF' && employeeId() === null && peutReembaucher()) {
-        <div class="app-form__wide">
-          <button stp-button type="button" icon="user-check" (click)="reembaucheOuverte.set(true)">Réembaucher {{ titulaire.nomPrenom }}</button>
-        </div>
-      }
-    }
-
-    @if (titulaireDuMatricule(); as titulaire) {
-      <stp-message severity="error">
-        Le matricule CNSS {{ titulaire.matriculeCnss }} appartient déjà à {{ titulaire.nomPrenom }} ({{ titulaire.statut === 'INACTIF' ? 'Sorti' : 'En poste' }}).
-        <a [routerLink]="['/employees', titulaire.id]">Voir sa fiche</a>
-      </stp-message>
-    }
+    <div class="app-form__section" id="salaire-section"><h2>Rémunération</h2></div>
 
     @if (salaireACompleter()) {
       <stp-message severity="warn" text="Salaire à compléter : la fiche a été créée sans salaire." />
@@ -130,12 +134,9 @@
       <p class="app-form__hint">Le salaire sera complété par le gestionnaire de paie.</p>
     }
 
-    <div class="field">
-      <label for="civilite">Civilité (facultative)</label>
-      <stp-select ariaLabel="Civilité" inputId="civilite" [formField]="form.civilite" [options]="civiliteOptions" placeholder="Non renseignée"></stp-select>
-    </div>
-
     @if (voitCnss()) {
+      <div class="app-form__section"><h2>Déclaration CNSS</h2></div>
+
       <div class="field">
         <label for="matriculeCnss">Matricule CNSS (facultatif)</label>
         <input class="stp-input" spellcheck="false" autocomplete="off" inputmode="numeric" id="matriculeCnss" type="text" [formField]="form.matriculeCnss" />
@@ -149,7 +150,16 @@
       </div>
     }
 
+    @if (titulaireDuMatricule(); as titulaire) {
+      <stp-message severity="error">
+        Le matricule CNSS {{ titulaire.matriculeCnss }} appartient déjà à {{ titulaire.nomPrenom }} ({{ titulaire.statut === 'INACTIF' ? 'Sorti' : 'En poste' }}).
+        <a [routerLink]="['/employees', titulaire.id]">Voir sa fiche</a>
+      </stp-message>
+    }
+
     @if (voitBanque()) {
+      <div class="app-form__section"><h2>Domiciliation du salaire</h2></div>
+
       <div class="field">
         <label for="banqueId">Banque (facultative)</label>
         <app-lazy-select
@@ -179,7 +189,7 @@
     }
 
     <div class="app-form__actions">
-      <a stp-button variant="text" routerLink="/employees">Annuler</a>
+      <a stp-button variant="secondary" [routerLink]="adresseAnnulation()">Annuler</a>
       <button stp-button type="submit" [disabled]="creationInterdite()" [loading]="form().submitting()">{{ isEditMode() ? 'Enregistrer' : 'Créer' }}</button>
     </div>
   </form>

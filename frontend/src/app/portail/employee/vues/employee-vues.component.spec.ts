@@ -25,7 +25,7 @@ describe('EmployeeVuesComponent', () => {
       providers: [
         provideRouter([{ path: 'employees', component: EmployeeVuesComponent, children: [{ path: '', component: VueFactice }] }]),
         fournirPermissions(['EMPLOYEE_READ', 'EMPLOYEE_UPDATE', 'EMPLOYEE_IMPORT']).providers,
-        { provide: EmployeeService, useValue: {} },
+        { provide: EmployeeService, useValue: { search: () => of({ content: [], page: { totalElements: 0 } }) } },
         { provide: FunctionReferenceService, useValue: REFERENTIEL },
         { provide: ChantierReferenceService, useValue: REFERENTIEL },
         { provide: EquipeReferenceService, useValue: REFERENTIEL }

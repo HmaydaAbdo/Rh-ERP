@@ -1,12 +1,13 @@
 import { attendreGrille, lignesGrille } from '../../testing/grille';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { fournirSignalForms } from '../../forms/signal-forms.config';
 import { CatalogueComponent } from './catalogue.component';
 
 describe('CatalogueComponent', () => {
   function afficher() {
-    TestBed.configureTestingModule({ providers: [fournirSignalForms()] });
+    TestBed.configureTestingModule({ providers: [fournirSignalForms(), provideRouter([])] });
     const fixture = TestBed.createComponent(CatalogueComponent);
     fixture.detectChanges();
     return { fixture, page: fixture.nativeElement as HTMLElement };

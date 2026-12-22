@@ -195,3 +195,20 @@
     <button stp-button variant="text" icon="x" class="app-toolbar__clear" type="button" aria-label="Effacer les filtres"><span class="app-toolbar__clear-label">Effacer</span></button>
   </form>
 </section>
+
+<section class="mb-8" aria-labelledby="kit-filtres-rapides">
+  <h3 id="kit-filtres-rapides" class="mb-2 text-base font-semibold">Filtres rapides</h3>
+  <stp-filtres-rapides label="Dossiers de l'exemple" [filtres]="dossiers" [actif]="dossier()" (choisi)="dossier.set($event)" />
+</section>
+
+<section class="mb-8" aria-labelledby="kit-onglets">
+  <h3 id="kit-onglets" class="mb-2 text-base font-semibold">Retour, onglets d'une fiche et menu d'actions</h3>
+  <stp-retour liste="/catalogue" libelle="Catalogue" />
+  <div class="my-3">
+    <stp-menu-button label="Autres actions" icon="ellipsis" [items]="actionsFiche" />
+  </div>
+  <stp-onglets label="Fiche de l'exemple" [(actif)]="onglet">
+    <ng-template stpOnglet="resume" libelle="Résumé"><p>Le contenu d'un onglet n'est créé qu'à sa première ouverture.</p></ng-template>
+    <ng-template stpOnglet="historique" libelle="Historique"><p>Aucun changement enregistré dans cet exemple.</p></ng-template>
+  </stp-onglets>
+</section>

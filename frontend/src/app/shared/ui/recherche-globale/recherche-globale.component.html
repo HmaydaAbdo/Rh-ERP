@@ -1,0 +1,62 @@
+<div class="recherche" role="search" cdkOverlayOrigin #origin="cdkOverlayOrigin">
+  <stp-icon class="recherche__loupe" name="search" />
+  <input
+    ngCombobox
+    #combobox="ngCombobox"
+    #champ
+    class="recherche__champ"
+    type="text"
+    autocomplete="off"
+    spellcheck="false"
+    aria-label="Rechercher dans l’application"
+    aria-keyshortcuts="Alt+R"
+    [placeholder]="placeholder()"
+    [value]="saisie()"
+    [(expanded)]="ouvert"
+    (valueChange)="saisir($event)"
+  />
+  <kbd class="recherche__raccourci" aria-hidden="true">Alt R</kbd>
+
+  <ng-template ngComboboxPopup [combobox]="combobox" popupType="listbox">
+    <ng-template
+      [cdkConnectedOverlay]="{ origin, usePopover: 'inline' }"
+      [cdkConnectedOverlayOpen]="true"
+      [cdkConnectedOverlayPositions]="positions"
+      [cdkConnectedOverlayPush]="true"
+      [cdkConnectedOverlayViewportMargin]="8"
+      (overlayOutsideClick)="clicExterieur($event)"
+    >
+      <div class="recherche__panneau">
+        <ul
+          ngComboboxWidget
+          ngListbox
+          #liste="ngListbox"
+          class="recherche__liste"
+          aria-label="Résultats"
+          focusMode="activedescendant"
+          selectionMode="explicit"
+          [value]="aucun"
+          [activeDescendant]="liste.activeDescendant()"
+          (valueChange)="choisir($event)"
+        >
+          @for (resultat of resultats(); track resultat.lien) {
+            <li ngOption class="recherche__resultat" [value]="resultat" [label]="resultat.libelle">
+              <stp-icon [name]="resultat.icone" />
+              <span class="recherche__libelle">{{ resultat.libelle }}</span>
+              <span class="recherche__detail">{{ resultat.detail }}</span>
+            </li>
+          }
+        </ul>
+        <p class="recherche__etat" role="status">
+          @if (erreur(); as message) {
+            {{ message }}
+          } @else if (chargement()) {
+            Recherche…
+          } @else if (resultats().length === 0) {
+            Aucun résultat pour « {{ saisie().trim() }} ».
+          }
+        </p>
+      </div>
+    </ng-template>
+  </ng-template>
+</div>

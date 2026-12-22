@@ -10,13 +10,13 @@ const ITEMS: readonly ShellNavItem[] = [
   { label: 'Utilisateurs', icon: 'user-cog', route: '/admin/users', groupe: 'admin' },
   { label: 'Journal', icon: 'history', route: '/audit', groupe: 'admin' }
 ];
-const GROUPES: readonly ShellNavGroupe[] = [{ id: 'admin', label: 'Administration système', icon: 'layers' }];
+const GROUPES: readonly ShellNavGroupe[] = [{ id: 'admin', label: 'Administration système' }];
 
 @Component({
   imports: [AppShellComponent],
   template: `
     <stp-app-shell
-      [items]="items"
+      [items]="items()"
       [groupes]="groupes"
       utilisateur="hmayda"
       [theme]="theme()"
@@ -30,7 +30,7 @@ const GROUPES: readonly ShellNavGroupe[] = [{ id: 'admin', label: 'Administratio
   `
 })
 class HoteComponent {
-  items = ITEMS;
+  items = signal(ITEMS);
   groupes = GROUPES;
   theme = signal<'light' | 'dark'>('light');
   visible = signal(true);
@@ -56,24 +56,35 @@ describe('AppShellComponent', () => {
     expect(racine.querySelector('main#contenu #ecran')?.textContent).toBe('Écran courant');
     expect(racine.querySelector('nav')?.getAttribute('aria-label')).toBe('Navigation principale');
     expect(Array.from(racine.querySelectorAll('.app-sidebar__link .app-sidebar__label')).map((e) => e.textContent?.trim())).toEqual([
-      'Paie', 'Carte', 'Administration système', 'Utilisateurs', 'Journal'
+      'Paie', 'Carte', 'Utilisateurs', 'Journal'
     ]);
   });
 
-  it("range les entrées d'un groupe sous un seul titre repliable", async () => {
+  it('écrit le titre de chaque groupe au-dessus de ses entrées, toujours visibles', async () => {
     const { racine } = await afficher();
+    const groupe = racine.querySelector('.app-sidebar__nav [role="group"]') as HTMLElement;
 
-    expect(racine.querySelectorAll('details.app-sidebar__group')).toHaveLength(1);
-    expect(racine.querySelectorAll('details .app-sidebar__link--child')).toHaveLength(2);
+    expect(racine.querySelectorAll('.app-sidebar__nav [role="group"]')).toHaveLength(1);
+    expect(document.getElementById(groupe.getAttribute('aria-labelledby') as string)?.textContent).toBe('Administration système');
+    expect(groupe.querySelectorAll('.app-sidebar__link')).toHaveLength(2);
+    expect(racine.querySelector('details')).toBeNull();
   });
 
-  it("ouvre le groupe dont l'écran courant fait partie", async () => {
+  it("n'écrit pas le titre d'un groupe dont l'utilisateur ne voit aucune entrée", async () => {
+    const { fixture, racine, hote } = await afficher();
+    hote.items.set(ITEMS.slice(0, 2));
+    fixture.detectChanges();
+
+    expect(racine.querySelector('.app-sidebar__group-title')).toBeNull();
+  });
+
+  it("signale l'écran courant dans le menu", async () => {
     const { fixture, racine } = await afficher();
     await TestBed.inject(Router).navigateByUrl('/admin/users');
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect((racine.querySelector('details.app-sidebar__group') as HTMLDetailsElement).open).toBe(true);
+    expect(racine.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('Utilisateurs');
   });
 
   it('ouvre le tiroir par le bouton de la barre du haut et le ferme avec Échap', async () => {

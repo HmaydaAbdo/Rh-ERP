@@ -9,12 +9,12 @@
     [attr.aria-labelledby]="titleId"
     [style.width]="width()"
   >
-    <header class="stp-dialog__header">
+    <div class="stp-dialog__header">
       <h2 [id]="titleId">{{ header() }}</h2>
       @if (closable()) {
         <button stp-button variant="text" iconOnly icon="x" type="button" aria-label="Fermer" (click)="close()"></button>
       }
-    </header>
+    </div>
     <div class="stp-dialog__body">
       <ng-content />
     </div>

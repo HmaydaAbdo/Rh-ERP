@@ -496,7 +496,7 @@ repérer la couche touchée et vérifier ses points de contrôle.
 - Garder les filtres de périmètre dans l'URL et les conserver entre les trois vues. Un chantier clôturé
   reste consultable ; ne pas substituer l'état de la fiche Employé aux chiffres des bulletins.
 - Dans la barre latérale, Carte est en première position. Chantier reste une entrée métier distincte ;
-  Fonctions et Équipes sont dans « Référentiel RH » et les écrans d'administration dans « Administration système ».
+  Chantiers, Équipes et Fonctions sont dans le groupe « Organisation » et les écrans d'administration dans « Administration ».
 
 ### Qualification géographique
 

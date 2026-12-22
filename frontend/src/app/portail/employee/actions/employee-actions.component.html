@@ -1,14 +1,23 @@
 <div class="app-page__actions app-page__actions--liste">
   @if (exports().length > 0) {
-    <stp-menu-button label="Exporter" icon="download" [items]="exports()" [disabled]="cnssEnCours()" />
+    <stp-menu-button class="app-action-large" label="Exporter" icon="download" [items]="exports()" [disabled]="cnssEnCours()" />
   }
-  @if (canImport() || canImportCnss() || canSortir()) {
-    <button stp-button icon="upload" type="button" variant="secondary" (click)="assistantImport.set(true)">Importer</button>
+  @if (peutOuvrirImport()) {
+    <button stp-button class="app-action-large" icon="upload" type="button" variant="secondary" (click)="assistantImport.set(true)">Importer</button>
+  }
+  @if (actionsTelephone().length > 0) {
+    <!-- Tablette et téléphone : les fichiers dans un seul menu. -->
+    <stp-menu-button class="app-action-etroite" variant="secondary" icon="ellipsis" ariaLabel="Importer et exporter" [items]="actionsTelephone()" [disabled]="cnssEnCours()" />
   }
   @if (canWrite()) {
-    <button stp-button icon="plus" type="button" routerLink="/employees/new">Nouvel employé</button>
+    <button stp-button class="app-action-haute" icon="plus" type="button" routerLink="/employees/new">Nouvel employé</button>
   }
 </div>
+
+<!-- Téléphone : la création toujours à portée du pouce. -->
+@if (canWrite()) {
+  <div class="app-action-basse"><a stp-button icon="plus" routerLink="/employees/new">Nouvel employé</a></div>
+}
 
 <app-employee-import-wizard [(visible)]="assistantImport" (importe)="importe.emit()" />
 

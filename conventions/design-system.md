@@ -77,6 +77,19 @@ texte / surface et bordure / surface, dans les deux thèmes, sont mesurés par `
 contrôle échoue si un couple requis passe sous son seuil ou si un jeton de l'ancienne identité réapparaît. Une valeur sous les seuils
 est corrigée avant d'être adoptée.
 
+## Surfaces, ombres et densité
+
+Direction « le Registre » (choix du propriétaire du 2026-12-21, KAN-360) :
+
+* Écrans de travail plats : aucun dégradé, halo ni verre. Quatre niveaux de fond seulement : menu, page (`--color-canvas`), panneau
+  (`--color-surface`), flottant (`--color-surface-floating`). Une ombre signale ce qui flotte, pas une décoration.
+* `--color-primary` pour le texte et l'action ; `--color-accent-line` pour les traits et les graphiques seulement.
+* Rayons de 6 et 8 px ; la forme arrondie est réservée aux statuts et aux filtres rapides.
+* Mouvement de 120 à 200 ms, pour un changement d'état seulement ; aucune animation d'entrée de page.
+* Tableaux compacts par défaut, confortables au choix (`data-densite`), 44 px au doigt.
+* Un statut se lit sans la couleur : texte et icône.
+* Une action rare ou destructrice va dans le menu « … », en dernier et en rouge ; l'action courante reste visible.
+
 ## Bordures
 
 * **Tableaux** : cadre extérieur et trait sous l'en-tête en bordure **franche** (≥ 3:1 sur la surface voisine) ; séparateurs de
@@ -91,7 +104,8 @@ est corrigée avant d'être adoptée.
 * Une seule famille sans empattement, de milieu de gamme, sobre et très lisible : **Inter** (licence OFL), embarquée dans
   l'application (`@fontsource-variable/inter`), chiffres tabulaires (`font-variant-numeric: tabular-nums`) pour tous les montants,
   jamais de CDN. Pas de police d'affichage décorative.
-* Échelle à jetons uniquement ; corps de texte courant de 15 à 16 px, interligne de 1,5 ; titres en graisse 600.
+* Échelle à jetons uniquement ; texte de travail de 14 px, secondaire de 13 px (direction « le Registre », KAN-360), 16 px dans les champs
+  au doigt ; interligne de 1,5 ; titres en graisse 600 ou 700.
 * Prévoir dès maintenant l'arabe de droite à gauche : propriétés logiques (`margin-inline-start`, `inset-inline`) au lieu de
   gauche/droite ; police arabe à choisir au moment de livrer l'arabe. **Contrôle automatisé** : `npm run check:logique`
   (`scripts/check-proprietes-logiques.mjs`, branché dans la CI) refuse `margin-left`, `padding-right`, `left:`, `right:`,
@@ -99,7 +113,7 @@ est corrigée avant d'être adoptée.
   `inset-inline-end`, `text-align: start|end`, `ms-*`, `me-*`, `text-end`. Les glissements horizontaux multiplient leur
   décalage par `--sens-ecriture` (`1`, ou `-1` sous `dir="rtl"`, défini dans `_motion.scss`). Les options de bibliothèques
   (`left`/`right` de Chart.js ou de MapLibre) ne sont pas du CSS et ne sont pas concernées. `e2e/rtl.spec.ts` essaie le catalogue
-  et la paie en `dir="rtl"` (aucun débordement, aucune violation axe, rail à droite).
+  et la paie en `dir="rtl"` (aucun débordement, aucune violation axe, menu à droite).
 
 ## Composants partagés
 
@@ -130,7 +144,7 @@ ses données depuis le navigateur (ni PDF d'impression, ni CSV). Seuls subsisten
 paie, lancés depuis l'action « Exporter » de l'écran ou de son assistant. Le survol et le focus d'un conteneur mettent en évidence sa
 bordure, avec les jetons de couleur, d'ombre et de durée du design system. Le mouvement reste discret et respecte `prefers-reduced-motion`.
 
-Sur `/carte` en grand écran, le rail latéral habituel s'efface au profit d'un hamburger fixe juste avant le filtre. Le
+Sur `/carte` en grand écran, le menu latéral s'efface au profit d'un hamburger fixe juste avant le filtre. Le
 survol ou le focus du bouton révèle le volet ; celui-ci reste visible pendant le survol ou le focus du bouton ou du volet,
 puis se replie à la sortie. Un court glissement et une révélation en cascade des liens indiquent l'entrée dans la navigation
 sans déplacer la carte ni ses contrôles. `prefers-reduced-motion` supprime ces effets. Téléphone et tablette gardent le

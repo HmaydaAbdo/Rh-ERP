@@ -1,9 +1,10 @@
-<div class="stp-menu">
+<div class="stp-menu" cdkOverlayOrigin #origin="cdkOverlayOrigin">
   <button
     stp-button
     type="button"
     ngMenuTrigger
-    [menu]="menu"
+    #declencheur="ngMenuTrigger"
+    [menu]="menu()"
     [variant]="variant()"
     [icon]="icon()"
     [iconOnly]="!label()"
@@ -15,16 +16,31 @@
       {{ label() }}
     }
   </button>
-  <div ngMenu #menu="ngMenu" class="stp-menu__panel" (itemSelected)="select($event)">
-    <ng-template ngMenuContent>
-      @for (action of items(); track action.label) {
-        <div ngMenuItem class="stp-menu__item" [value]="action" [disabled]="action.disabled ?? false" [searchTerm]="action.label">
-          @if (action.icon) {
-            <stp-icon [name]="action.icon" />
-          }
-          {{ action.label }}
-        </div>
-      }
-    </ng-template>
-  </div>
+  <ng-template
+    [cdkConnectedOverlay]="{ origin, usePopover: 'inline' }"
+    [cdkConnectedOverlayOpen]="declencheur.expanded()"
+    [cdkConnectedOverlayPositions]="positions"
+    [cdkConnectedOverlayPush]="true"
+    [cdkConnectedOverlayViewportMargin]="8"
+  >
+    <div ngMenu class="stp-menu__panel" (itemSelected)="select($event)">
+      <ng-template ngMenuContent>
+        @for (action of items(); track action.label) {
+          <div
+            ngMenuItem
+            class="stp-menu__item"
+            [class.stp-menu__item--danger]="action.danger"
+            [value]="action"
+            [disabled]="action.disabled ?? false"
+            [searchTerm]="action.label"
+          >
+            @if (action.icon) {
+              <stp-icon [name]="action.icon" />
+            }
+            {{ action.label }}
+          </div>
+        }
+      </ng-template>
+    </div>
+  </ng-template>
 </div>

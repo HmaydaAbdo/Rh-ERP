@@ -41,6 +41,20 @@ export const AUCUN_FILTRE: EmployeeFiltres = {
   ribManquant: false
 };
 
+/** Les filtres tels que la barre les saisit : un seul champ « Nom ou CIN » au lieu de deux. */
+export type SaisieFiltres = Omit<EmployeeFiltres, 'nomPrenom' | 'cin'> & { recherche: string };
+
+export function versSaisie({ nomPrenom, cin, ...reste }: EmployeeFiltres): SaisieFiltres {
+  return { ...reste, recherche: [nomPrenom, cin].filter(Boolean).join(' ') };
+}
+
+/** Un mot qui contient un chiffre est un CIN, les autres forment le nom : « alami AB12 » cherche les deux. */
+export function depuisSaisie({ recherche, ...reste }: SaisieFiltres): EmployeeFiltres {
+  const mots = recherche.split(/\s+/).filter(Boolean);
+  const estCin = (mot: string): boolean => /\d/.test(mot);
+  return { ...AUCUN_FILTRE, ...reste, nomPrenom: mots.filter((m) => !estCin(m)).join(' '), cin: mots.filter(estCin).join('') };
+}
+
 const SALAIRE_A_COMPLETER = 'a-completer';
 const CNSS_A_DECLARER = 'a-declarer';
 const RIB_MANQUANT = 'manquant';
@@ -49,7 +63,7 @@ const STATUTS: readonly EmployeeStatut[] = ['ACTIF', 'INACTIF'];
 
 /** Deux jeux de filtres de même contenu (les tableaux sont comparés par valeur, pas par référence). */
 export function memesFiltres(a: EmployeeFiltres, b: EmployeeFiltres): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+  return (Object.keys(AUCUN_FILTRE) as (keyof EmployeeFiltres)[]).every((cle) => JSON.stringify(a[cle]) === JSON.stringify(b[cle]));
 }
 
 /** Les filtres d'une URL ; une valeur invalide (identifiant non entier ou négatif, statut inconnu) est ignorée. */

@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { COPILOT_KIT_CONFIG } from '@copilotkit/angular';
 
 import { AssistantComponent } from './assistant.component';
@@ -15,7 +15,7 @@ describe('AssistantComponent', () => {
     quitter.mockClear();
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: '**', children: [] }]),
         { provide: COPILOT_KIT_CONFIG, useValue: { enableInspector: false } },
         // Fourni en production par la racine de l'assistant ; seuls l'ouverture et la sortie de l'espace servent ici.
         { provide: FilAssistant, useValue: { origine: signal<string | null>(null), ouvrirEspace, quitter } }
@@ -29,37 +29,17 @@ describe('AssistantComponent', () => {
     return fixture;
   }
 
-  it('l’icône de l’assistant ouvre l’espace dédié à l’IA', () => {
+  it('sur la carte, sans barre du haut, l’icône flottante ouvre l’espace dédié à l’IA ; ailleurs elle ne s’affiche pas', async () => {
     const fixture = creer();
+    expect((fixture.nativeElement as HTMLElement).querySelector('button.lanceur')).toBeNull();
+
+    await TestBed.inject(Router).navigateByUrl('/carte');
+    fixture.detectChanges();
     const lanceur = (fixture.nativeElement as HTMLElement).querySelector('button.lanceur') as HTMLButtonElement;
     expect(lanceur.getAttribute('aria-label')).toBe('Ouvrir Staport Intelligence');
 
     lanceur.click();
     expect(ouvrirEspace).toHaveBeenCalledTimes(1);
-  });
-
-  it('Ctrl K ouvre l’espace sans laisser la touche à la page, et le referme depuis l’espace', () => {
-    const assistant = creer().componentInstance;
-    const evenement = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, cancelable: true });
-
-    assistant.raccourci(evenement);
-    expect(ouvrirEspace).toHaveBeenCalledTimes(1);
-    expect(evenement.defaultPrevented).toBe(true);
-
-    // Dans l'espace : le même raccourci ramène à l'écran d'origine.
-    (assistant as unknown as { enEspace: () => boolean }).enEspace = () => true;
-    assistant.raccourci(new KeyboardEvent('keydown', { key: 'K', metaKey: true }));
-    expect(quitter).toHaveBeenCalledTimes(1);
-  });
-
-  it('ignore les autres touches', () => {
-    const assistant = creer().componentInstance;
-
-    assistant.raccourci(new KeyboardEvent('keydown', { key: 'k' }));
-    assistant.raccourci(new KeyboardEvent('keydown', { key: 'j', ctrlKey: true }));
-
-    expect(ouvrirEspace).not.toHaveBeenCalled();
-    expect(quitter).not.toHaveBeenCalled();
   });
 
   it('suit le thème : la classe dark de la bibliothèque est posée en thème sombre', () => {

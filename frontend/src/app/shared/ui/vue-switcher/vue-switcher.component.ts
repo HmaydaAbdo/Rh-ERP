@@ -13,7 +13,7 @@ export interface VueOnglet {
 }
 
 /**
- * Sélecteur de vue d'un module à plusieurs vues (Paie, Employés), en onglets soulignés : il ne fait que relier les routes de
+ * Sélecteur de vue d'un module à plusieurs vues (Paie, Employés), en pastilles douces : il ne fait que relier les routes de
  * chaque vue. La première vue est la route racine du module : elle n'est active que sur son URL exacte, les autres le sont
  * aussi sur leurs sous-routes. Les paramètres d'URL (les filtres) sont conservés pour garder le même périmètre d'une vue à
  * l'autre. `label` nomme le repère de navigation pour les technologies d'assistance (ex. « Vue de la paie »).
@@ -62,22 +62,22 @@ export interface VueOnglet {
       gap: var(--space-xs);
     }
 
-    // Onglets soulignés : l'onglet actif porte le trait de marque, posé sur le filet de l'en-tête
+    // La vue active a le fond doux de l'accent ; les autres restent en retrait
     .vue-switcher__lien {
       display: inline-flex;
       align-items: center;
       gap: var(--space-xs);
-      padding: var(--space-sm) var(--space-md);
-      margin-bottom: -1px;
+      min-height: var(--control-height);
+      padding: 0 var(--space-sm-md);
       border: 0;
-      border-bottom: 2px solid transparent;
+      border-radius: var(--radius-md);
       background: none;
       font: inherit;
       font-size: var(--text-base);
       color: var(--color-text-muted);
       text-decoration: none;
       cursor: pointer;
-      transition: color var(--duration-fast), border-color var(--duration-fast);
+      transition: color var(--duration-fast), background-color var(--duration-fast);
     }
 
     @media (max-width: 767px) {
@@ -96,13 +96,13 @@ export interface VueOnglet {
 
     .vue-switcher__lien:hover {
       color: var(--color-text);
-      border-bottom-color: var(--color-border-strong);
+      background: var(--color-surface-alt);
     }
 
     .vue-switcher__lien--active,
     .vue-switcher__lien--active:hover {
       color: var(--color-primary);
-      border-bottom-color: var(--color-primary);
+      background: var(--color-primary-soft);
       font-weight: 600;
     }
   `

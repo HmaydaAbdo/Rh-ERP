@@ -17,8 +17,8 @@ import { ExportPaieAssistantComponent } from './export-paie-assistant.component'
 import { OUTIL_EXPORT_PAIE } from './export-paie-assistant';
 
 /**
- * Staport Intelligence : l'icône flottante de l'assistant, présente sur tous les écrans, ouvre l'espace dédié à l'IA
- * (KAN-91, route `/assistant`, plein écran) ; `Ctrl K` (ou `⌘ K`) l'ouvre et le referme. Dans l'espace, l'écran
+ * Staport Intelligence : le bouton de la barre du haut (ou, sur la carte plein écran qui n'a pas de barre, l'icône flottante) ouvre l'espace dédié à l'IA
+ * (KAN-91, route `/assistant`, plein écran) ; `Ctrl K` (ou `⌘ K`) l'ouvre et le referme (`AppComponent`, pour répondre avant même que ce composant soit chargé). Dans l'espace, l'écran
  * d'origine (domaine et filtres) part avec chaque question comme indice de contexte.
  */
 @Component({
@@ -26,14 +26,14 @@ import { OUTIL_EXPORT_PAIE } from './export-paie-assistant';
   imports: [EspaceAssistantComponent, LucideSparkles],
   changeDetection: ChangeDetectionStrategy.OnPush,
   // `dark` : le mode sombre de la bibliothèque suit le thème de l'application (qui porte `data-theme`, pas cette classe).
-  host: { '(document:keydown)': 'raccourci($event)', '[class.dark]': "theme.theme() === 'dark'" },
+  host: { '[class.dark]': "theme.theme() === 'dark'" },
   template: `
     @if (enEspace()) {
       <app-espace-assistant />
-    } @else {
+    } @else if (surCarte()) {
       <button
         type="button"
-        class="lanceur fixed end-4 bottom-4 z-40 grid size-12 cursor-pointer place-items-center rounded-full border-0 bg-primary text-primary-contrast shadow-lg hover:opacity-90"
+        class="lanceur max-lg:hidden fixed end-4 bottom-4 z-40 grid size-12 cursor-pointer place-items-center rounded-full border-0 bg-primary text-primary-contrast shadow-lg hover:opacity-90"
         aria-label="Ouvrir Staport Intelligence"
         title="Staport Intelligence (Ctrl K)"
         (click)="ouvrir()"
@@ -53,6 +53,7 @@ export class AssistantComponent {
     { initialValue: this.router.url }
   );
   readonly enEspace = computed(() => this.url().split(/[?#]/, 1)[0] === ROUTE_ESPACE_ASSISTANT);
+  protected readonly surCarte = computed(() => this.url().split(/[?#]/, 1)[0] === '/carte');
 
   constructor() {
     // Le classeur de paie préparé par l'outil MCP s'affiche comme un bouton de téléchargement (KAN-266).
@@ -82,17 +83,5 @@ export class AssistantComponent {
   /** Ouvre l'espace en retenant l'écran d'origine, pour le « Retour ». */
   ouvrir(): void {
     this.fil.ouvrirEspace();
-  }
-
-  /** `Ctrl K` (ou `⌘ K`) ouvre l'espace depuis n'importe quel écran, et le referme. */
-  raccourci(evenement: KeyboardEvent): void {
-    if ((evenement.ctrlKey || evenement.metaKey) && evenement.key.toLowerCase() === 'k') {
-      evenement.preventDefault();
-      if (this.enEspace()) {
-        this.fil.quitter();
-      } else {
-        this.ouvrir();
-      }
-    }
   }
 }

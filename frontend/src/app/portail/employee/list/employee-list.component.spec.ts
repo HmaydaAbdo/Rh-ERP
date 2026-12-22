@@ -9,6 +9,7 @@ import { of, Subject, throwError } from 'rxjs';
 
 import { NotificationService } from '../../../shared/ui/feedback/feedback.service';
 import { fournirPermissions } from '../../../shared/testing/ecrans';
+import { MenuAction } from '../../../shared/ui/menu/menu-button.component';
 import { Employee } from '../models/employee.model';
 import { EmployeeService } from '../services/employee.service';
 import { EmployeeListComponent } from './employee-list.component';
@@ -22,13 +23,16 @@ const EMPLOYES: Employee[] = [
 
 const page = (content: Employee[]) => ({ content, page: { size: 10, number: 0, totalElements: content.length, totalPages: 1 } });
 
-const TOUTES = ['EMPLOYEE_READ', 'EMPLOYEE_UPDATE', 'EMPLOYEE_DELETE', 'EMPLOYEE_SORTIE', 'EMPLOYEE_REEMBAUCHE'];
+const TOUTES = ['EMPLOYEE_READ', 'EMPLOYEE_UPDATE', 'EMPLOYEE_DELETE', 'EMPLOYEE_SORTIE', 'EMPLOYEE_REEMBAUCHE', 'EMPLOYEE_EMPLOI_WRITE'];
 
 describe('EmployeeListComponent', () => {
   let harness: RouterTestingHarness;
   let service: { search: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn>; bilanSuppression: ReturnType<typeof vi.fn> };
   const racine = () => harness.routeNativeElement as HTMLElement;
   const bouton = (nom: string) => racine().querySelector(`button[aria-label="${nom}"]`) as HTMLButtonElement | null;
+  const actionsDe = (nom: string): MenuAction[] =>
+    (harness.routeDebugElement!.componentInstance as EmployeeListComponent)['actions'](EMPLOYES.find((e) => e.nomPrenom === nom) as Employee);
+  const lancer = (nom: string, action: string): void => actionsDe(nom).find((a) => a.label === action)!.command();
   const criteres = () => service.search.mock.lastCall![0];
 
   async function afficher(url = '/employees', permissions: string[] = TOUTES): Promise<void> {
@@ -55,10 +59,10 @@ describe('EmployeeListComponent', () => {
   it('charge la première page, triée par nom, et affiche l’identité, l’affectation, la date d’embauche et le statut', async () => {
     await afficher();
 
-    expect(service.search.mock.lastCall![1]).toEqual({ page: 0, size: 10, sort: 'nomPrenom,asc' });
+    expect(service.search.mock.lastCall![1]).toEqual({ page: 0, size: 20, sort: 'nomPrenom,asc' });
     const ligne = (i: number) => lignesGrille(racine())[i].cells.slice(0, 7).map((td) => td.textContent?.trim());
-    expect(ligne(0)).toEqual(['Ali Alaoui', 'AB123', 'MACON', 'C196', 'Opérateurs', '02/11/2020', 'En poste']);
-    expect(ligne(1)).toEqual(['Zahra Idrissi', 'CD456', 'CHAUFFEUR', 'C168', '-', '14/05/2018', 'Sorti']);
+    expect(ligne(0)).toEqual(['Ali Alaoui', 'En poste', 'AB123', 'MACON', 'C196', 'Opérateurs', '02/11/2020']);
+    expect(ligne(1)).toEqual(['Zahra Idrissi', 'Sorti', 'CD456', 'CHAUFFEUR', 'C168', '-', '14/05/2018']);
     expect(racine().querySelector('.app-table-bar__total')?.textContent?.trim()).toBe('2 employés');
     expect(racine().querySelector('app-collection-table stp-table')).not.toBeNull();
   });
@@ -152,19 +156,48 @@ describe('EmployeeListComponent', () => {
   });
 
   describe('permissions', () => {
-    it('propose modification et suppression à qui a tous les droits', async () => {
+    it('propose chaque action selon les droits et l’état de la fiche, la suppression en dernier', async () => {
       await afficher();
 
-      expect(bouton('Modifier l’employé Ali Alaoui')).not.toBeNull();
-      expect(bouton('Supprimer l’employé Ali Alaoui')).not.toBeNull();
+      expect(bouton('Actions pour Ali Alaoui')).not.toBeNull();
+      expect(actionsDe('Ali Alaoui').map((a) => a.label)).toEqual(['Voir la fiche', 'Modifier', 'Enregistrer une sortie', 'Supprimer']);
+      expect(actionsDe('Zahra Idrissi').map((a) => a.label)).toEqual(['Voir la fiche', 'Modifier', 'Réembaucher', 'Supprimer']);
+      expect(actionsDe('Ali Alaoui').at(-1)?.danger).toBe(true);
     });
 
     it('ne propose que la consultation à qui peut seulement lire', async () => {
       await afficher('/employees', ['EMPLOYEE_READ']);
 
-      expect(bouton('Modifier l’employé Ali Alaoui')).toBeNull();
-      expect(bouton('Supprimer l’employé Ali Alaoui')).toBeNull();
-      expect(bouton('Voir l’employé Ali Alaoui')).not.toBeNull();
+      expect(actionsDe('Ali Alaoui').map((a) => a.label)).toEqual(['Voir la fiche']);
+    });
+  });
+
+  describe('page et tri dans l’URL', () => {
+    it('rouvre la page, la taille et le tri de l’URL', async () => {
+      await afficher('/employees?page=3&taille=50&tri=chantier.code,desc');
+
+      expect(service.search.mock.lastCall![1]).toEqual({ page: 2, size: 50, sort: 'chantier.code,desc' });
+    });
+
+    it('écrit la page dans l’URL sans revenir à la première, et y revient quand un filtre change', async () => {
+      await afficher();
+      const liste = harness.routeDebugElement!.componentInstance as EmployeeListComponent;
+
+      liste['onLazyLoad']({ first: 40, rows: 20, sortField: 'nomPrenom', sortOrder: 1 });
+      await harness.fixture.whenStable();
+      expect(TestBed.inject(Router).url).toBe('/employees?page=3');
+      expect(service.search.mock.lastCall![1]).toMatchObject({ page: 2 });
+
+      await TestBed.inject(Router).navigateByUrl('/employees?page=3&nom=ali');
+      await harness.fixture.whenStable();
+      expect(service.search.mock.lastCall![1]).toMatchObject({ page: 0 });
+      expect(TestBed.inject(Router).url).toBe('/employees?nom=ali');
+    });
+
+    it('reprend les valeurs par défaut quand l’URL est invalide', async () => {
+      await afficher('/employees?page=-1&taille=7&tri=x;drop');
+
+      expect(service.search.mock.lastCall![1]).toEqual({ page: 0, size: 20, sort: 'nomPrenom,asc' });
     });
   });
 
@@ -173,8 +206,9 @@ describe('EmployeeListComponent', () => {
       await afficher();
       const navigation = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-      bouton('Voir l’employé Ali Alaoui')!.click();
-      bouton('Modifier l’employé Zahra Idrissi')!.click();
+      expect(racine().querySelector('.ag-cell a')?.getAttribute('href')).toBe('/employees/1');
+      lancer('Ali Alaoui', 'Voir la fiche');
+      lancer('Zahra Idrissi', 'Modifier');
 
       expect(navigation).toHaveBeenNthCalledWith(1, ['/employees', 1]);
       expect(navigation).toHaveBeenNthCalledWith(2, ['/employees', 2, 'edit']);
@@ -187,7 +221,7 @@ describe('EmployeeListComponent', () => {
       await afficher();
       service.search.mockClear();
 
-      bouton('Supprimer l’employé Ali Alaoui')!.click();
+      lancer('Ali Alaoui', 'Supprimer');
       harness.detectChanges();
       await harness.fixture.whenStable();
 
@@ -206,7 +240,7 @@ describe('EmployeeListComponent', () => {
         of({ statut: 'ACTIF', bulletins: 8, heuresSupp: 0, sorties: 1, comptes: [], supprimable: false })
       );
 
-      bouton('Supprimer l’employé Ali Alaoui')!.click();
+      lancer('Ali Alaoui', 'Supprimer');
       harness.detectChanges();
       await harness.fixture.whenStable();
 

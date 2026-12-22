@@ -4,6 +4,7 @@ import { finalize } from 'rxjs';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
 import { DialogComponent } from '../../../shared/ui/dialog/dialog.component';
 import { NotificationService } from '../../../shared/ui/feedback/feedback.service';
+import { IconComponent } from '../../../shared/ui/icon/icon.component';
 import { MonthPickerComponent } from '../../../shared/ui/month-picker/month-picker.component';
 import { SelectComponent } from '../../../shared/ui/select/select.component';
 import { moisCourant } from '../../mouvement/mouvement-filtres';
@@ -17,12 +18,30 @@ import { EmployeeService } from '../services/employee.service';
  */
 @Component({
   selector: 'app-employee-sortie',
-  imports: [DialogComponent, ButtonComponent, MonthPickerComponent, SelectComponent],
+  imports: [DialogComponent, ButtonComponent, IconComponent, MonthPickerComponent, SelectComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <stp-dialog header="Sortie de l’employé" width="460px" [(open)]="open">
       @if (employee(); as employe) {
-        <p>Sortie de <strong>{{ employe.nomPrenom }}</strong> : sa fiche passera « Sorti », sans chantier ni équipe, et son compte de connexion, s’il en a un, sera désactivé.</p>
+        <p>Sortie de <strong>{{ employe.nomPrenom }}</strong>. Voici ce qui va changer :</p>
+        <dl class="app-changements">
+          <div>
+            <dt>Statut</dt>
+            <dd>En poste <stp-icon name="arrow-right" /> <span class="app-lecteur">devient</span> <strong>Sorti</strong></dd>
+          </div>
+          <div>
+            <dt>Chantier</dt>
+            <dd>{{ employe.chantier?.code ?? 'Sans chantier' }} <stp-icon name="arrow-right" /> <span class="app-lecteur">devient</span> <strong>Sans chantier</strong></dd>
+          </div>
+          <div>
+            <dt>Équipe</dt>
+            <dd>{{ employe.equipe?.libelle ?? 'Sans équipe' }} <stp-icon name="arrow-right" /> <span class="app-lecteur">devient</span> <strong>Sans équipe</strong></dd>
+          </div>
+          <div>
+            <dt>Compte</dt>
+            <dd>Désactivé, si l’employé en a un</dd>
+          </div>
+        </dl>
         <div class="field">
           <span class="field__label">Mois de sortie</span>
           <app-month-picker [value]="periode()" (valueChange)="periode.set($event)"></app-month-picker>
@@ -34,7 +53,7 @@ import { EmployeeService } from '../services/employee.service';
           <label for="motifSortie">Motif</label>
           <stp-select ariaLabel="Motif de la sortie" inputId="motifSortie" placeholder="Choisir un motif" [options]="motifs" [value]="motif()" (valueChange)="choisirMotif($event)" />
         </div>
-        <div class="flex justify-end gap-2 mt-4">
+        <div class="app-form__actions">
           <button stp-button type="button" variant="secondary" (click)="open.set(false)">Annuler</button>
           <button stp-button type="button" variant="danger" [disabled]="!valide()" [loading]="enCours()" (click)="enregistrer(employe)">Enregistrer la sortie</button>
         </div>
