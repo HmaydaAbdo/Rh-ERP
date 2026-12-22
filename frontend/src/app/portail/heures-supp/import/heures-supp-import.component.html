@@ -11,7 +11,7 @@
 
       @if (resultat(); as bilan) {
         <stp-wizard-state etat="termine" class="app-wizard__panneau" [titre]="'Heures supplémentaires de ' + moisLibelle() + ' importées'">
-          <p class="m-0">{{ bilan.lignesHeures }} ligne(s) · {{ bilan.lignesZero }} à 0 · {{ bilan.forfaitsSeuls }} forfait(s) seul(s)</p>
+          <p class="m-0">{{ bilan.lignesHeures }} ligne(s) · {{ bilan.lignesZero }} à 0 · {{ bilan.forfaitsSeuls }} forfait(s) seul(s)@if (bilan.lignesEcartees) { · {{ bilan.lignesEcartees }} ligne(s) non importée(s) }</p>
           <p class="m-0">{{ bilan.heuresTotales | number:'1.0-0' }} h · Net à payer {{ bilan.netTotalDh | number:'1.0-0' }} DH</p>
           <div class="app-wizard__boutons-fin">
             <a stp-button routerLink="/heures-supp">Voir les heures supplémentaires</a>
@@ -81,6 +81,20 @@
                   <div><dt>Import</dt><dd>{{ a.pret ? 'prêt' : 'bloqué' }}</dd></div>
                 </dl>
                 @if (a.erreurs.length) { <stp-message severity="error"><p>Corrigez les éléments suivants avant l’import :</p><ul>@for (message of a.erreurs; track $index) { <li>{{ message }}</li> }</ul></stp-message> }
+                @if (lignesAutreChantier().length) {
+                  <stp-message severity="warn" [text]="lignesAutreChantier().length + ' employé(s) ont déjà des heures supplémentaires ce mois-là sur un autre chantier. Vérifiez les totaux, puis choisissez pour chacun.'" />
+                  <div><button stp-button variant="secondary" type="button" (click)="toutAjouter()">Tout ajouter</button></div>
+                  @for (ligne of lignesAutreChantier(); track ligne.cin) {
+                    <article class="app-wizard__correction">
+                      <div><strong>{{ ligne.nomPrenom }}</strong><span>{{ ligne.cin }}</span></div>
+                      <app-heures-supp-cumul [cumul]="ligne.cumulMois!" [label]="'Heures supplémentaires du mois de ' + ligne.nomPrenom" />
+                      <div class="app-wizard__boutons-fin" role="group" [attr.aria-label]="'Réponse pour ' + ligne.nomPrenom">
+                        <button stp-button type="button" [variant]="choix()[ligne.cin] === 'ajouter' ? 'primary' : 'secondary'" [attr.aria-pressed]="choix()[ligne.cin] === 'ajouter'" (click)="repondre(ligne.cin, 'ajouter')">Ajouter</button>
+                        <button stp-button type="button" [variant]="choix()[ligne.cin] === 'ecarter' ? 'primary' : 'secondary'" [attr.aria-pressed]="choix()[ligne.cin] === 'ecarter'" (click)="repondre(ligne.cin, 'ecarter')">Ne pas importer cette ligne</button>
+                      </div>
+                    </article>
+                  }
+                }
                 @if (lignesSansSalaire().length) {
                   <stp-message severity="warn" [text]="'Net 0 DH, salaire à compléter : ' + lignesSansSalaire().length + ' employé(s) ont des heures mais aucun salaire utilisable sur leur fiche.'" />
                   @for (ligne of lignesSansSalaire(); track ligne.cin) {
@@ -170,6 +184,7 @@
           @case (4) {
             @if (analyse(); as a) {
               <span class="app-wizard__boutons-fin">
+                @if (a.pret && sansReponse()) { <span class="app-wizard__indice">Répondez pour {{ sansReponse() }} employé(s) déjà présent(s) sur un autre chantier.</span> }
                 @if (!a.pret) { <button stp-button variant="secondary" type="button" [loading]="chargement()" (click)="corriger()">Enregistrer les corrections puis réanalyser</button> }
                 <button stp-button icon="upload" type="button" [disabled]="!importPossible()" [loading]="chargement()" (click)="importer()">Confirmer l’import</button>
               </span>

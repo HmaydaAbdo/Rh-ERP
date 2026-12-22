@@ -126,6 +126,12 @@ describe('HeuresSuppService', () => {
 
     service.importer(file, '2026-10', 4).subscribe();
     http.expectOne((req) => req.url === 'heures-supp/import').flush({ lignesHeures: 1 });
+
+    const autresChantiers = { ajouter: ['AB123'], ecarter: ['CD456'] };
+    service.importer(file, '2026-10', 4, [], false, autresChantiers).subscribe();
+    const avecReponses = http.expectOne((req) => req.url === 'heures-supp/import');
+    expect(avecReponses.request.body.get('autresChantiers')).toBe(JSON.stringify(autresChantiers));
+    avecReponses.flush({ lignesHeures: 1 });
     expect('remplacer' in service).toBe(false);
   });
 });

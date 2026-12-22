@@ -35,6 +35,12 @@ class MontantNulNonConfirme(ErreurMetier):
     statut = HTTPStatus.CONFLICT
 
 
+class AutreChantierNonConfirme(ErreurMetier):
+    """L'employé a déjà des heures sup. ce mois-là sur un autre chantier, sans confirmation explicite (HTTP 409)."""
+
+    statut = HTTPStatus.CONFLICT
+
+
 class InvalidHeuresSuppPeriode(ErreurMetier):
     def __init__(self, periode: str) -> None:
         super().__init__(f"Période invalide, format attendu aaaa-MM (ex. 2026-10) : {periode}")

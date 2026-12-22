@@ -25,5 +25,6 @@ Le récit complet, avec un employé fictif, est dans [L'histoire d'un employé](
 
 ## Autres modules
 
+- [Importer les heures supplémentaires](./importer-les-heures-supplementaires.mdx)
 - [Compléter les libellés des fonctions](./completer-libelles-fonctions.mdx)
 - [Essai de rendu des diagrammes](./essai-rendu.mdx)

@@ -64,15 +64,17 @@ interface ImportApi {
   montantsNulsConfirmes: WritableSignal<boolean>;
   saisirSalaireFiche(id: number, valeur: number | null): void;
   completerSalaires(): void;
+  repondre(cin: string, reponse: 'ajouter' | 'ecarter'): void;
+  toutAjouter(): void;
   basculerAlignement(id: number): void;
 }
 
 const ANALYSE: HeuresSuppImportAnalyse = {
-  periode: '2026-10', chantierId: 4, totalLignes: 1, lignesZero: 0, salairesACompleter: 0, pret: true, erreurs: [],
+  periode: '2026-10', chantierId: 4, totalLignes: 1, lignesZero: 0, salairesACompleter: 0, autresChantiers: 0, pret: true, erreurs: [],
   lignes: [{ numeroLigne: 2, cin: 'AB123', nomPrenom: 'Salma Alaoui', fonction: 'Chauffeur', employeId: 7,
     nomFichier: 'Salma Alaoui', fonctionFichier: 'Chauffeur', identiteEcart: false, fonctionEcart: false,
     forfaitSeul: false, heuresSupplementaires: 2, salaireHoraireDh: 10, montantDh: 20, stcOuSortie: false,
-    stcDh: 0, forfaitDh: null, netAPayerDh: 20, salaireACompleter: false, erreurs: [] }]
+    stcDh: 0, forfaitDh: null, netAPayerDh: 20, salaireACompleter: false, cumulMois: null, erreurs: [] }]
 };
 
 describe('HeuresSuppImportComponent', () => {
@@ -143,6 +145,29 @@ describe('HeuresSuppImportComponent', () => {
     api.completerSalaires();
     expect(service['corrigerImport']).toHaveBeenLastCalledWith(expect.any(File), '2026-10', 4, { aligner: [], creer: [], salaires: [{ employeId: 7, salaireDh: 2600 }] }, []);
     expect(api.importPossible()).toBe(true);
+  });
+
+  it('demande une réponse pour chaque employé déjà présent sur un autre chantier ce mois-là', () => {
+    const cumulMois = { deja: [{ chantierId: 5, codeChantier: 'C5', heures: 10, netAPayerDh: 200 }],
+      aAjouter: { chantierId: 4, codeChantier: 'C4', heures: 2, netAPayerDh: 20 }, heures: 12, netAPayerDh: 220 };
+    const ligne = { ...ANALYSE.lignes[0], cumulMois };
+    api.chantierId.set(4);
+    api.fichier.set(new File(['xlsx'], 'heures.xlsx'));
+    service['analyserImport'].mockReturnValue(of({ ...ANALYSE, autresChantiers: 2, lignes: [ligne, { ...ligne, cin: 'CD456', nomPrenom: 'Omar Test' }] }));
+    api.analyser();
+    fixture.detectChanges();
+
+    expect(document.body.textContent).toContain('2 employé(s) ont déjà des heures supplémentaires ce mois-là');
+    expect(api.importPossible()).toBe(false);
+    api.toutAjouter();
+    expect(api.importPossible()).toBe(true);
+    api.repondre('CD456', 'ecarter');
+    service['importer'].mockReturnValue(of({ lignesHeures: 1, lignesEcartees: 1 }));
+    api.importer();
+
+    expect(service['importer']).toHaveBeenCalledWith(expect.any(File), '2026-10', 4, [], false, { ajouter: ['AB123'], ecarter: ['CD456'] });
+    api.analyser(); // une nouvelle analyse remet les réponses à zéro
+    expect(api.importPossible()).toBe(false);
   });
 
   it('revient à la liste quand le dialogue se ferme', () => {

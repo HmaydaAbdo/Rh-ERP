@@ -121,3 +121,44 @@ test('sans mois dans l’URL, Cartes et Analytique prennent le dernier mois d’
   await expect(page.getByText(/130 DH/).first()).toBeVisible();
   expect(api.bodies['POST /heures-supp/analytique']?.at(-1)).toMatchObject({ periode: '2026-10' });
 });
+
+test('l’import demande une réponse pour chaque employé déjà présent sur un autre chantier', async ({ page }) => {
+  const cumulMois = { deja: [{ chantierId: 5, codeChantier: 'C5', heures: 10, netAPayerDh: 200 }],
+    aAjouter: { chantierId: 4, codeChantier: 'C4', heures: 5, netAPayerDh: 100 }, heures: 15, netAPayerDh: 300 };
+  const analysee = (numeroLigne: number, cin: string, nomPrenom: string) => ({ numeroLigne, cin, nomPrenom, fonction: 'Chauffeur', employeId: numeroLigne,
+    nomFichier: nomPrenom, fonctionFichier: null, identiteEcart: false, fonctionEcart: false, forfaitSeul: false, heuresSupplementaires: 5, salaireHoraireDh: 20,
+    montantDh: 100, stcOuSortie: false, stcDh: 0, forfaitDh: null, netAPayerDh: 100, salaireACompleter: false, cumulMois, erreurs: [] });
+  const chantier = { id: 4, code: 'C4', designation: 'Site', nom: null, actif: true };
+  const api = await mockApi(page, { username: 'rh', permissions }, {
+    'GET /paie/periodes': () => [{ periode: '2026-10' }],
+    'GET /chantiers': () => pageDe([chantier]),
+    'POST /chantiers/search': () => pageDe([chantier]),
+    'GET /chantiers/4': () => chantier,
+    'POST /employees/search': () => pageDe([]),
+    'GET /heures-supp/import/prerequis': () => ({ periode: '2026-10', chantierId: 4, bulletins: 2, pret: true, message: null }),
+    'GET /heures-supp/import/forfaits-precedents': () => [],
+    'POST /heures-supp/import/analyse': () => ({ periode: '2026-10', chantierId: 4, totalLignes: 2, lignesZero: 0, salairesACompleter: 0, autresChantiers: 2,
+      pret: true, erreurs: [], lignes: [analysee(2, 'AB123', 'Salma Alaoui'), analysee(3, 'CD456', 'Omar Test')] }),
+    'POST /heures-supp/import': () => ({ periode: '2026-10', chantierId: 4, lignesHeures: 1, lignesZero: 0, forfaitsSeuls: 0, lignesEcartees: 1,
+      heuresTotales: 5, montantTotalDh: 100, stcTotalDh: 0, forfaitTotalDh: 0, netTotalDh: 100 })
+  });
+
+  await page.goto('/heures-supp/import');
+  await page.getByRole('combobox', { name: 'Chantier à importer' }).click();
+  await page.getByRole('dialog').getByRole('option', { name: /C4/ }).or(page.locator('.stp-select__option').filter({ hasText: 'C4' })).first().click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.locator('input[type=file]').setInputFiles({ name: 'heures.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from('xlsx') });
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: 'Analyser le pointage' }).click();
+
+  const importer = page.getByRole('button', { name: 'Confirmer l’import' });
+  await expect(page.getByText('2 employé(s) ont déjà des heures supplémentaires ce mois-là')).toBeVisible();
+  await expect(page.getByText('Total du mois').first()).toBeVisible();
+  await expect(page.getByText('300 DH').first()).toBeVisible();
+  await expect(importer).toBeDisabled();
+  await page.getByRole('button', { name: 'Tout ajouter' }).click();
+  await page.getByRole('group', { name: 'Réponse pour Omar Test' }).getByRole('button', { name: 'Ne pas importer cette ligne' }).click();
+  await importer.click();
+  await expect(page.getByText('1 ligne(s) non importée(s)')).toBeVisible();
+  expect(api.calls).toContain('POST /heures-supp/import');
+});

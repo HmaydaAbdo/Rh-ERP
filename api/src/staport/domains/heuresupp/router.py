@@ -31,6 +31,7 @@ from .schemas import (
     HeuresSuppSuppressionMois,
     HeureSuppReponse,
     ImportAnalyse,
+    ImportAutresChantiers,
     ImportCorrections,
     ImportForfaits,
     ImportPrerequis,
@@ -268,6 +269,7 @@ async def importer(
     contexte: Contexte,
     forfaits: Annotated[str | None, Form()] = None,
     confirmer_montants_nuls: Annotated[bool, Query(alias="confirmerMontantsNuls")] = False,
+    autres_chantiers: Annotated[str | None, Form(alias="autresChantiers")] = None,
 ) -> ImportResultat:
     return await contexte.import_heures_supp.importer(
         session,
@@ -277,6 +279,7 @@ async def importer(
         cible.chantier_id,
         _partie(ImportForfaits, forfaits),
         confirmer_montants_nuls=confirmer_montants_nuls,
+        autres_chantiers=_partie(ImportAutresChantiers, autres_chantiers),
     )
 
 

@@ -118,19 +118,15 @@ async def par_id(s: AsyncSession, identifiant: int) -> HeureSupp | None:
     return (await s.execute(select(HeureSupp).where(HeureSupp.id == identifiant))).scalar_one_or_none()
 
 
-async def ligne_du_mois(s: AsyncSession, employee_id: int, periode: int) -> HeureSupp | None:
-    q = select(HeureSupp).where(HeureSupp.employee_id == employee_id, HeureSupp.periode == periode)
-    return (await s.execute(q)).scalars().first()
-
-
-async def existe(s: AsyncSession, employee_id: int, periode: int) -> bool:
-    """Un seul enregistrement par employé et par mois, sur un seul chantier (décision du 2026-12-09)."""
+async def lignes_du_mois(s: AsyncSession, employee_id: int, periode: int) -> list[tuple[HeureSupp, Chantier]]:
+    """Les lignes de l'employé ce mois-là : une par chantier (décision du 2026-12-22, KAN-364)."""
     q = (
-        select(func.count())
-        .select_from(HeureSupp)
+        select(HeureSupp, Chantier)
+        .join(Chantier, Chantier.id == HeureSupp.chantier_id)
         .where(HeureSupp.employee_id == employee_id, HeureSupp.periode == periode)
+        .order_by(Chantier.code.asc())
     )
-    return (await s.execute(q)).scalar_one() > 0
+    return [(ligne[0], ligne[1]) for ligne in (await s.execute(q)).all()]
 
 
 async def periodes(s: AsyncSession) -> list[int]:

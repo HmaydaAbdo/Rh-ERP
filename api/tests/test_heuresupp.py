@@ -15,7 +15,12 @@ from staport.domains.employee.exceptions import ActionNonAutorisee
 from staport.domains.employee.models import Employee, TypeSalaire
 from staport.domains.heuresupp import calcul
 from staport.domains.heuresupp.salaire import completer
-from staport.domains.heuresupp.service import MESSAGE_DOUBLON, MESSAGE_MONTANT_NUL, MESSAGE_SANS_PAIE
+from staport.domains.heuresupp.service import (
+    MESSAGE_AUTRE_CHANTIER,
+    MESSAGE_DOUBLON,
+    MESSAGE_MONTANT_NUL,
+    MESSAGE_SANS_PAIE,
+)
 
 PERIODE = 209807
 MOIS = "2098-07"
@@ -215,10 +220,6 @@ def test_creation_refuse_les_saisies_incoherentes_avec_les_messages_du_contrat(
         (
             _creer(plateforme, entetes, jeu, 0, heuresSupplementaires="1"),
             MESSAGE_DOUBLON,
-        ),
-        (
-            _creer(plateforme, entetes, jeu, 0, forfaitDh="10", chantierId=jeu.autre_chantier),
-            MESSAGE_DOUBLON,  # un seul enregistrement par employé et par mois, même sur un autre chantier
         ),
     ]
     assert premiere.status_code == 200
@@ -573,6 +574,77 @@ def test_un_employe_sorti_en_stc_ce_mois_applique_la_regle_stc_meme_sans_marqueu
     corps = _creer(plateforme, entetes, jeu, 0, heuresSupplementaires="2").json()
 
     assert (corps["stcOuSortie"], corps["montantDh"], corps["stcDh"], corps["netAPayerDh"]) == (True, 20.0, 20.0, 0.0)
+
+
+def test_une_ligne_sur_un_autre_chantier_se_confirme_avec_les_totaux_du_mois(
+    plateforme: Plateforme, entetes: dict[str, str], jeu: Jeu
+) -> None:
+    """Décision du 2026-12-22 (KAN-364) : plusieurs chantiers le même mois, jamais deux lignes sur le même."""
+    _creer(plateforme, entetes, jeu, 0, heuresSupplementaires="10", forfaitDh="50")
+    ajout = {"heuresSupplementaires": "5", "forfaitDh": "20", "chantierId": jeu.autre_chantier}
+
+    averti = _creer(plateforme, entetes, jeu, 0, **ajout)
+    confirme = _creer(plateforme, entetes, jeu, 0, **ajout, confirmerAutreChantier=True)
+    doublon = _creer(plateforme, entetes, jeu, 0, **ajout, confirmerAutreChantier=True)
+
+    assert (averti.status_code, averti.json()["message"]) == (409, MESSAGE_AUTRE_CHANTIER)
+    totaux = averti.json()["details"]
+    assert [(x["chantierId"], x["heures"], x["netAPayerDh"]) for x in totaux["deja"]] == [(jeu.chantier, 10.0, 150.0)]
+    assert (totaux["aAjouter"]["chantierId"], totaux["aAjouter"]["netAPayerDh"]) == (jeu.autre_chantier, 70.0)
+    assert (totaux["heures"], totaux["netAPayerDh"]) == (15.0, 220.0)
+    assert confirme.status_code == 200, confirme.text
+    assert (doublon.status_code, doublon.json()["message"]) == (400, MESSAGE_DOUBLON)
+    assert "details" not in doublon.json()
+    indicateurs = plateforme.client.post("/heures-supp/analytique", headers=entetes, json={"periode": MOIS}).json()
+    assert (indicateurs["indicateurs"]["employes"], indicateurs["indicateurs"]["netAPayerDh"]) == (1, 220.0)
+
+
+def test_une_ligne_a_zero_n_avertit_pas(plateforme: Plateforme, entetes: dict[str, str], jeu: Jeu) -> None:
+    zero = _creer(plateforme, entetes, jeu, 0, heuresSupplementaires="0")
+    apres_un_zero = _creer(plateforme, entetes, jeu, 0, heuresSupplementaires="3", chantierId=jeu.autre_chantier)
+
+    assert (zero.status_code, apres_un_zero.status_code) == (200, 200), apres_un_zero.text
+
+
+def test_une_sortie_applique_la_regle_stc_a_toutes_les_lignes_du_mois(
+    plateforme: Plateforme, entetes: dict[str, str], jeu: Jeu
+) -> None:
+    with plateforme.moteur.begin() as c:
+        c.execute(text("UPDATE paie SET periode = 202501 WHERE id = :i"), {"i": jeu.bulletins[0]})
+    lignes = [
+        _creer(
+            plateforme,
+            entetes,
+            jeu,
+            0,
+            periode="2025-01",
+            heuresSupplementaires="2",
+            chantierId=chantier,
+            confirmerAutreChantier=True,
+        ).json()
+        for chantier in (jeu.chantier, jeu.autre_chantier)
+    ]
+
+    def nets() -> list[tuple[bool, float]]:
+        lues = [plateforme.client.get(f"/heures-supp/{x['id']}", headers=entetes).json() for x in lignes]
+        return [(x["stcOuSortie"], x["netAPayerDh"]) for x in lues]
+
+    employe = plateforme.client.get(f"/employees/{jeu.employes[0]}", headers=entetes).json()
+    sortie = plateforme.client.post(
+        f"/employees/{jeu.employes[0]}/sortie",
+        headers=entetes,
+        json={"version": employe["version"], "periode": "2025-01", "motif": "STC"},
+    )
+    assert sortie.status_code == 200, sortie.text
+    assert nets() == [(True, 0.0), (True, 0.0)]
+
+    annulation = plateforme.client.post(
+        f"/employees/{jeu.employes[0]}/sortie/annulation",
+        headers=entetes,
+        json={"version": sortie.json()["employe"]["version"]},
+    )
+    assert annulation.status_code == 200, annulation.text
+    assert nets() == [(False, 20.0), (False, 20.0)]
 
 
 def test_sortir_un_employe_en_stc_recalcule_sa_ligne_puis_annuler_la_sortie_la_remet_comme_avant(

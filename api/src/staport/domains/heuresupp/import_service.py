@@ -22,14 +22,15 @@ from staport.domains.function.models import Fonction
 from staport.domains.paie.models import Paie
 from staport.domains.paie.periode import afficher_periode
 
-from . import calcul, import_fichier, repository
+from . import calcul, cumul, import_fichier, repository
 from . import salaire as salaires
-from .exceptions import HeuresSuppInvalide, MontantNulNonConfirme
+from .exceptions import AutreChantierNonConfirme, HeuresSuppInvalide, MontantNulNonConfirme
 from .import_fichier import Fichier, LigneFichier
 from .models import HeureSupp
 from .schemas import (
     ForfaitPrecedent,
     ImportAnalyse,
+    ImportAutresChantiers,
     ImportCorrections,
     ImportForfaits,
     ImportLigne,
@@ -55,6 +56,8 @@ class _Dossier:
     forfait: Decimal | None = None
     stc_ou_sortie: bool = False
     fonction_libelle: str | None = None
+    # Lignes d'heures sup. de l'employé ce mois-là, sur les autres chantiers.
+    existantes: list[tuple[HeureSupp, Chantier]] = field(default_factory=list[tuple[HeureSupp, Chantier]])
 
 
 def _cle(cin: str | None) -> str:
@@ -125,10 +128,11 @@ async def _charger(s: AsyncSession, d: _Dossier, periode: int, chantier_id: int)
         d.stc_ou_sortie = await repository.est_stc_du_mois(s, employe.id, periode, bulletin.observation)
     if d.heures is not None:
         d.salaire_reference, d.type_salaire, d.salaire_horaire = salaires.reference(employe)
-    if await repository.existe(s, employe.id, periode):
+    d.existantes = await repository.lignes_du_mois(s, employe.id, periode)
+    if any(x.chantier_id == chantier_id for x, _ in d.existantes):
         d.erreurs.append(
-            "une ligne existe déjà pour cet employé ce mois-là (un seul enregistrement par employé et par mois, sur un "
-            "seul chantier) ; un import ne la remplace jamais (modifiez-la depuis l'écran Heures supplémentaires)."
+            "une ligne existe déjà pour cet employé, ce mois-là, sur ce chantier ; un import ne la remplace jamais "
+            "(modifiez-la depuis l'écran Heures supplémentaires)."
         )
 
 
@@ -177,6 +181,7 @@ async def _analyser(
     total_lignes: int,
 ) -> ImportAnalyse:
     await _prerequis_ou_echec(s, periode, chantier_id)
+    chantier = await s.get_one(Chantier, chantier_id)
     dossiers = await _dossiers(s, lignes, periode, chantier_id, forfaits)
     erreurs: list[str] = []
     resultats: list[ImportLigne] = []
@@ -209,6 +214,7 @@ async def _analyser(
                 forfait_dh=d.forfait,
                 net_a_payer_dh=net,
                 salaire_a_completer=d.employe is not None and salaires.a_completer(d.salaire_horaire, d.heures),
+                cumul_mois=None if d.erreurs else cumul.du_mois(d.existantes, chantier, d.heures, d.forfait, net),
                 erreurs=list(d.erreurs),
             )
         )
@@ -219,9 +225,24 @@ async def _analyser(
         lignes_zero=lignes_zero,
         lignes=resultats,
         salaires_a_completer=sum(1 for ligne in resultats if ligne.salaire_a_completer),
+        autres_chantiers=sum(1 for ligne in resultats if ligne.cumul_mois is not None),
         erreurs=erreurs,
         pret=not erreurs,
     )
+
+
+def _ecartes(analyse: ImportAnalyse, reponse: ImportAutresChantiers | None) -> set[str]:
+    """Les CIN à ne pas importer. Chaque employé déjà présent sur un autre chantier ce mois-là a sa réponse, et une
+    ligne ne s'écarte que pour cette raison : sinon l'analyse affichée est dépassée."""
+    a_confirmer = {_cle(ligne.cin) for ligne in analyse.lignes if ligne.cumul_mois is not None}
+    ajoutes = {_cle(cin) for cin in ([] if reponse is None else reponse.ajouter)}
+    ecartes = {_cle(cin) for cin in ([] if reponse is None else reponse.ecarter)}
+    if a_confirmer - ajoutes - ecartes or ecartes - a_confirmer or ajoutes & ecartes:
+        raise AutreChantierNonConfirme(
+            f"{len(a_confirmer)} employé(s) ont déjà des heures supplémentaires ce mois-là sur un autre chantier : "
+            "relancez l'analyse, puis choisissez pour chacun d'ajouter la ligne ou de ne pas l'importer."
+        )
+    return ecartes
 
 
 def _description(nom: str | None, contenu: bytes, periode: int, chantier_id: int) -> dict[str, Any]:
@@ -369,6 +390,7 @@ class ServiceImportHeuresSupp:
         forfaits: ImportForfaits | None,
         *,
         confirmer_montants_nuls: bool = False,
+        autres_chantiers: ImportAutresChantiers | None = None,
     ) -> ImportResultat:
         action = self._auditeur.auditer(s, "HEURES_SUP_IMPORT", TypeOperation.CREATE, "HeureSupp")
         async with s.begin(), action as cible:
@@ -392,13 +414,17 @@ class ServiceImportHeuresSupp:
                     + " ".join(analyse.erreurs)
                     + " Corrigez les lignes puis relancez l'analyse."
                 )
-            if analyse.salaires_a_completer and not confirmer_montants_nuls:
+            ecartes = _ecartes(analyse, autres_chantiers)
+            sans_salaire = sum(1 for x in analyse.lignes if x.salaire_a_completer and _cle(x.cin) not in ecartes)
+            if sans_salaire and not confirmer_montants_nuls:
                 raise MontantNulNonConfirme(
-                    f"Net 0 DH, salaire à compléter pour {analyse.salaires_a_completer} employé(s) avec des heures : "
+                    f"Net 0 DH, salaire à compléter pour {sans_salaire} employé(s) avec des heures : "
                     "complétez leur salaire, ou confirmez l'import à 0 DH."
                 )
-            cible.perimetre["montantsNulsConfirmes"] = analyse.salaires_a_completer
-            resultat = await self._ecrire(s, fichier, periode, chantier_id, par_cin)
+            cible.perimetre["montantsNulsConfirmes"] = sans_salaire
+            cible.perimetre["autresChantiersAjoutes"] = analyse.autres_chantiers - len(ecartes)
+            cible.perimetre["autresChantiersEcartes"] = len(ecartes)
+            resultat = await self._ecrire(s, fichier, periode, chantier_id, par_cin, ecartes)
             cible.perimetre.update(
                 {
                     "heures": resultat.lignes_heures,
@@ -416,20 +442,17 @@ class ServiceImportHeuresSupp:
         periode: int,
         chantier_id: int,
         forfaits: dict[str, Decimal],
+        ecartes: set[str],
     ) -> ImportResultat:
         dossiers = await _dossiers(s, fichier.lignes, periode, chantier_id, forfaits)
+        retenus = [d for cle, d in dossiers.items() if cle not in ecartes]
         nouvelles: list[HeureSupp] = []
         forfaits_seuls = 0
         heures_totales = montant_total = stc_total = forfait_total = net_total = calcul.ZERO
-        for d in dossiers.values():
+        for d in retenus:
             employe = d.employe
             if employe is None or d.paie_id is None:
                 raise HeuresSuppInvalide("L'import est bloqué : une fiche ou un bulletin a disparu pendant l'import.")
-            if await repository.existe(s, employe.id, periode):
-                raise HeuresSuppInvalide(
-                    f"Une ligne existe déjà pour le CIN {employe.cin} ce mois-là (un seul enregistrement par employé "
-                    "et par mois) : un import ne la remplace jamais."
-                )
             montant = (
                 calcul.ZERO
                 if d.heures is None or d.salaire_horaire is None
@@ -468,14 +491,15 @@ class ServiceImportHeuresSupp:
             await s.flush()
         except IntegrityError as erreur:  # un import concurrent a écrit la même ligne : la contrainte d'unicité tranche
             raise HeuresSuppInvalide(
-                "Une ligne existe déjà pour un employé de ce lot ce mois-là ; relancez l'analyse."
+                "Une ligne existe déjà pour un employé de ce lot, ce mois-là, sur ce chantier ; relancez l'analyse."
             ) from erreur
         return ImportResultat(
             periode=periode,
             chantier_id=chantier_id,
-            lignes_heures=len(fichier.lignes),
+            lignes_heures=len(retenus) - forfaits_seuls,
             lignes_zero=fichier.lignes_zero,
             forfaits_seuls=forfaits_seuls,
+            lignes_ecartees=len(ecartes),
             heures_totales=heures_totales,
             montant_total_dh=montant_total,
             stc_total_dh=stc_total,

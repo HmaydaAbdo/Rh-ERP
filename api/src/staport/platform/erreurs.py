@@ -12,7 +12,7 @@ from http import HTTPStatus
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, SerializeAsAny
 from sqlalchemy.orm.exc import StaleDataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -48,6 +48,8 @@ class ReponseErreur(BaseModel):
     error: str
     message: str
     path: str
+    # Données que l'écran affiche avec le message (ex. les totaux à confirmer) ; absent du corps sinon.
+    details: SerializeAsAny[BaseModel] | None = None
 
 
 class ErreurMetier(Exception):
@@ -55,9 +57,10 @@ class ErreurMetier(Exception):
 
     statut: HTTPStatus = HTTPStatus.BAD_REQUEST
 
-    def __init__(self, message: str) -> None:
+    def __init__(self, message: str, details: BaseModel | None = None) -> None:
         super().__init__(message)
         self.message = message
+        self.details = details
 
 
 class ConflitModification(ErreurMetier):
@@ -86,11 +89,17 @@ class NonAuthentifie(Exception):
         self.jeton_invalide = jeton_invalide
 
 
-def reponse(requete: Request, statut: HTTPStatus, message: str) -> JSONResponse:
+def reponse(requete: Request, statut: HTTPStatus, message: str, details: BaseModel | None = None) -> JSONResponse:
     corps = ReponseErreur(
-        timestamp=datetime.now(UTC), status=statut.value, error=statut.phrase, message=message, path=requete.url.path
+        timestamp=datetime.now(UTC),
+        status=statut.value,
+        error=statut.phrase,
+        message=message,
+        path=requete.url.path,
+        details=details,
     )
-    return JSONResponse(status_code=statut.value, content=corps.model_dump(mode="json"))
+    exclus = {"details"} if details is None else None
+    return JSONResponse(status_code=statut.value, content=corps.model_dump(mode="json", by_alias=True, exclude=exclus))
 
 
 def _periode_corps_illisible(requete: Request) -> bool:
@@ -120,7 +129,7 @@ def _message_validation(erreur: RequestValidationError) -> str:
 def enregistrer_gestionnaires(app: FastAPI) -> None:
     @app.exception_handler(ErreurMetier)
     async def _metier(requete: Request, exc: ErreurMetier) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
-        return reponse(requete, exc.statut, exc.message)
+        return reponse(requete, exc.statut, exc.message, exc.details)
 
     @app.exception_handler(NonAuthentifie)
     async def _non_authentifie(  # pyright: ignore[reportUnusedFunction]

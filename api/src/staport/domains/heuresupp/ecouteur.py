@@ -31,13 +31,16 @@ async def paie_modifiee(s: AsyncSession, paie_id: int, observation: str | None, 
 
 
 async def sortie_modifiee(s: AsyncSession, employee_id: int, periode: int) -> None:
-    """Une sortie vient d'être enregistrée ou annulée à ce mois : la ligne d'heures sup du mois reprend la règle STC."""
-    ligne = await repository.ligne_du_mois(s, employee_id, periode)
-    if ligne is None:
+    """Une sortie vient d'être enregistrée ou annulée à ce mois : ses lignes d'heures sup, une par chantier, reprennent
+    la règle STC."""
+    lignes = await repository.lignes_du_mois(s, employee_id, periode)
+    if not lignes:
         return
     bulletin = await repository.paie_du_mois(s, employee_id, periode)
     observation = None if bulletin is None else bulletin.observation
-    _aligner(ligne, await repository.est_stc_du_mois(s, employee_id, periode, observation))
+    stc = await repository.est_stc_du_mois(s, employee_id, periode, observation)
+    for ligne, _ in lignes:
+        _aligner(ligne, stc)
     await s.flush()
 
 

@@ -15,7 +15,8 @@ import { arrondirDemiBas } from '../../../shared/utils/arrondi-nombre';
 import { ChantierReferenceService } from '../../../shared/reference-data/chantier-reference.service';
 import { EmployeeReferenceService } from '../../../shared/reference-data/employee-reference.service';
 import { EmployeeDroits } from '../../employee/models/employee-droits';
-import { HeuresSupp, HeuresSuppReponseMontantNul } from '../models/heures-supp.model';
+import { HeuresSuppCumulComponent } from '../cumul/heures-supp-cumul.component';
+import { HeuresSupp, HeuresSuppConfirmations, HeuresSuppCumulMois } from '../models/heures-supp.model';
 import { HeuresSuppService } from '../services/heures-supp.service';
 
 interface SaisieHeuresSupp {
@@ -37,7 +38,7 @@ function periodeTexte(periode: Date | null): string | null {
 
 @Component({
   selector: 'app-heures-supp-form',
-  imports: [DecimalPipe, FormField, FormRoot, RouterLink, LazySelectComponent, MessageComponent, MonthInputComponent, ButtonComponent, FieldErrorComponent, IconComponent, NumberInputComponent],
+  imports: [DecimalPipe, FormField, FormRoot, RouterLink, LazySelectComponent, MessageComponent, MonthInputComponent, ButtonComponent, FieldErrorComponent, IconComponent, NumberInputComponent, HeuresSuppCumulComponent],
   templateUrl: './heures-supp-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -53,6 +54,13 @@ export class HeuresSuppFormComponent {
   protected readonly peutCompleterSalaire = computed(() => this.droits.peutModifier() && this.droits.ecrit('REMUNERATION'));
   protected readonly salaire = signal<number | null>(null);
   private readonly avertissement = signal<{ message: string; saisie: SaisieHeuresSupp } | null>(null);
+  /** Les confirmations déjà données pour cette saisie : le serveur peut demander la seconde après la première. */
+  private confirmations: { reponses: HeuresSuppConfirmations; saisie: SaisieHeuresSupp } | null = null;
+  private readonly cumul = signal<{ mois: HeuresSuppCumulMois; saisie: SaisieHeuresSupp } | null>(null);
+  protected readonly autreChantier = computed(() => {
+    const cumul = this.cumul();
+    return cumul && cumul.saisie === this.modele() ? cumul.mois : null;
+  });
   /** L'avertissement ne vaut que pour la saisie qui l'a provoqué : changer d'employé ou d'heures le retire. */
   protected readonly montantNul = computed(() => {
     const avertissement = this.avertissement();
@@ -105,7 +113,7 @@ export class HeuresSuppFormComponent {
     this.enregistrer({ salaireDh: salaire });
   }
 
-  protected enregistrer(reponse: HeuresSuppReponseMontantNul = {}): void {
+  protected enregistrer(reponse: HeuresSuppConfirmations = {}): void {
     if (this.modele().heuresSupplementaires === null && this.modele().forfaitDh === null) {
       this.erreur.set('Saisissez des heures supplémentaires ou un forfait.');
       return;
@@ -117,20 +125,27 @@ export class HeuresSuppFormComponent {
     const saisie = this.modele();
     const periode = periodeTexte(saisie.periode);
     if (!periode || saisie.employeeId === null || saisie.chantierId === null) return;
+    const reponses = { ...(this.confirmations?.saisie === saisie ? this.confirmations.reponses : {}), ...reponse };
+    this.confirmations = { reponses, saisie };
     this.erreur.set(null);
     this.saving.set(true);
     const heuresSupplementaires = saisie.heuresSupplementaires === null ? null : arrondirDemiBas(saisie.heuresSupplementaires);
     const forfaitDh = saisie.forfaitDh === null ? null : arrondirDemiBas(saisie.forfaitDh);
     const requete = this.ligne()
-      ? this.service.modifier(this.ligne()!.id, { version: this.ligne()!.version, heuresSupplementaires, forfaitDh, ...reponse })
-      : this.service.creer({ employeeId: saisie.employeeId, periode, chantierId: saisie.chantierId, heuresSupplementaires, forfaitDh, ...reponse });
+      ? this.service.modifier(this.ligne()!.id, { version: this.ligne()!.version, heuresSupplementaires, forfaitDh, ...reponses })
+      : this.service.creer({ employeeId: saisie.employeeId, periode, chantierId: saisie.chantierId, heuresSupplementaires, forfaitDh, ...reponses });
     requete.pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => {
         this.form().reset();
         void this.router.navigate(['/heures-supp'], { queryParams: { periode } });
       },
-      error: (e: { status?: number; error?: { message?: string } }) => {
+      error: (e: { status?: number; error?: { message?: string; details?: HeuresSuppCumulMois } }) => {
         const message = e.error?.message;
+        if (e.status === 409 && e.error?.details?.deja) {
+          this.avertissement.set(null);
+          this.cumul.set({ mois: e.error.details, saisie });
+          return;
+        }
         if (e.status === 409 && message?.includes('salaire à compléter')) {
           this.salaire.set(null);
           this.avertissement.set({ message, saisie });

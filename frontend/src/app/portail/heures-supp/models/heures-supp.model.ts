@@ -72,6 +72,22 @@ export interface HeuresSuppImportPrerequis {
   message: string | null;
 }
 
+export interface HeuresSuppChantierDuMois {
+  chantierId: number;
+  codeChantier: string;
+  heures: number;
+  netAPayerDh: number;
+}
+/** L'employé a déjà des heures sup. ce mois-là sur un autre chantier : chaque chantier, puis le total du mois (KAN-364). */
+export interface HeuresSuppCumulMois {
+  deja: HeuresSuppChantierDuMois[];
+  aAjouter: HeuresSuppChantierDuMois;
+  heures: number;
+  netAPayerDh: number;
+}
+/** Réponse par CIN à cet avertissement, à l'import : ajouter la ligne, ou ne pas l'importer. */
+export interface HeuresSuppImportAutresChantiers { ajouter: string[]; ecarter: string[]; }
+
 export interface HeuresSuppImportLigne {
   numeroLigne: number;
   cin: string;
@@ -92,6 +108,7 @@ export interface HeuresSuppImportLigne {
   netAPayerDh: number;
   /** Des heures sans taux, donc à 0 DH : salaire à compléter, ou import à 0 DH à confirmer. */
   salaireACompleter: boolean;
+  cumulMois: HeuresSuppCumulMois | null;
   erreurs: string[];
 }
 
@@ -102,6 +119,7 @@ export interface HeuresSuppImportAnalyse {
   lignesZero: number;
   lignes: HeuresSuppImportLigne[];
   salairesACompleter: number;
+  autresChantiers: number;
   erreurs: string[];
   pret: boolean;
 }
@@ -112,6 +130,7 @@ export interface HeuresSuppImportResult {
   lignesHeures: number;
   lignesZero: number;
   forfaitsSeuls: number;
+  lignesEcartees: number;
   heuresTotales: number;
   montantTotalDh: number;
   stcTotalDh: number;
@@ -141,8 +160,12 @@ export interface HeuresSuppImportCorrections {
   /** Salaires manquants de fiches existantes, complétés depuis l'étape de contrôle. */
   salaires?: { employeId: number; salaireDh: number }[];
 }
-/** Réponse de l'utilisateur à l'avertissement « net 0 DH, salaire à compléter » : le salaire, ou la confirmation. */
-export interface HeuresSuppReponseMontantNul {
+/**
+ * Réponses de l'utilisateur aux avertissements d'une saisie : « net 0 DH, salaire à compléter » (le salaire, ou la
+ * confirmation), puis « déjà des heures sup. sur un autre chantier » (la confirmation).
+ */
+export interface HeuresSuppConfirmations {
   salaireDh?: number;
   confirmerMontantNul?: boolean;
+  confirmerAutreChantier?: boolean;
 }

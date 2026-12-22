@@ -102,6 +102,23 @@ describe('HeuresSuppFormComponent', () => {
     expect(service['creer']).toHaveBeenLastCalledWith(expect.objectContaining({ confirmerMontantNul: true }));
   });
 
+  it('montre les totaux par chantier et du mois, puis ajoute sur confirmation en gardant les réponses déjà données', async () => {
+    await saisirDesHeuresSansSalaire();
+    const details = { deja: [{ chantierId: 5, codeChantier: 'C5', heures: 10, netAPayerDh: 200 }],
+      aAjouter: { chantierId: 4, codeChantier: 'C4', heures: 2, netAPayerDh: 0 }, heures: 12, netAPayerDh: 200 };
+    service['creer'].mockReturnValueOnce(throwError(() => ({ status: 409, error: { message: 'Déjà des heures.', details } })));
+    bouton('Enregistrer à 0 DH')?.click();
+    await stabiliser();
+
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('déjà des heures supplémentaires ce mois-là sur un autre chantier');
+    expect(fixture.nativeElement.querySelector('app-heures-supp-cumul')).not.toBeNull();
+
+    bouton('Ajouter quand même')?.click();
+    expect(service['creer']).toHaveBeenLastCalledWith(expect.objectContaining({ confirmerMontantNul: true, confirmerAutreChantier: true }));
+    expect(router.navigate).toHaveBeenCalled();
+  });
+
   it('retire l’avertissement dès que la saisie change', async () => {
     await saisirDesHeuresSansSalaire();
     formulaire().employeeId().value.set(8);

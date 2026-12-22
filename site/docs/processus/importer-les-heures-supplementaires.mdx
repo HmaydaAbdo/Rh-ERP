@@ -1,0 +1,59 @@
+---
+title: Importer les heures supplémentaires
+---
+
+import BpmnViewer from "@site/src/components/BpmnViewer";
+
+# Importer les heures supplémentaires
+
+**Acteur** : le compte qui a `HEURES_SUP_IMPORT` et `PAIE_READ`. **Quand** : la paie du mois est importée et le pointage
+des heures supplémentaires d'un chantier est prêt. Un import porte sur un seul chantier.
+
+<BpmnViewer src="bpmn/importer-les-heures-supplementaires.bpmn" />
+
+## Étapes
+
+1. **Chantier** : choisir le chantier. Le mois est celui de la dernière paie.
+2. **Pointage** et **Forfaits** : déposer le classeur (nom, CIN, heures), puis vérifier les forfaits, repris du dernier
+   mois du chantier.
+3. **Contrôle** : l'application calcule chaque ligne sans rien écrire. Elle bloque sur une erreur (pas de bulletin, ligne
+   déjà présente sur ce chantier) et demande une réponse dans deux cas : un salaire manquant, ou un employé qui a déjà des
+   heures ce mois-là sur un autre chantier.
+4. **Import** : toutes les lignes retenues s'enregistrent ensemble, avec leur trace d'audit.
+
+## Un employé sur deux chantiers
+
+Exemple fictif : Omar a déjà 10 h sur le chantier A (200 DH) et le fichier du chantier B lui donne 5 h (100 DH).
+
+| Chantier | Heures | Net à payer |
+|---|---|---|
+| A (déjà enregistré) | 10 h | 200 DH |
+| B (à ajouter) | 5 h | 100 DH |
+| **Total du mois** | **15 h** | **300 DH** |
+
+« Ajouter » garde les deux lignes ; « Ne pas importer cette ligne » laisse le chantier A seul. « Tout ajouter » répond pour
+tous les employés dans ce cas. L'ajout d'une ligne à la main montre les mêmes totaux.
+
+## Règles
+
+- Une ligne par employé, mois et chantier : la même combinaison est refusée, jamais remplacée.
+- Un forfait est possible sur chaque chantier et compte dans les totaux.
+- Un employé sorti en STC ou Abandon ce mois-là garde ses heures, mais leur montant passe en STC, sur **toutes** ses lignes
+  du mois.
+
+**Effets sortants** (même transaction) :
+
+| Module touché | Effet |
+|---|---|
+| Heures supplémentaires | Une ligne par employé retenu, avec le salaire horaire du moment ; totaux des vues et du PDF |
+| Employé | Seulement si l'utilisateur corrige : fiche créée, nom aligné ou salaire complété |
+| Paie | Aucun : le bulletin ne contient pas les heures supplémentaires |
+| IA (MCP) | Les indicateurs et la recherche des heures supplémentaires rendent les nouvelles lignes |
+
+**Effets entrants** :
+
+| Module source | Effet sur les heures supplémentaires |
+|---|---|
+| Paie | Le bulletin du mois est exigé ; son observation STC ou Abandon change le net des lignes du mois |
+| Employé | Une sortie enregistrée ou annulée recalcule toutes les lignes du mois ; le salaire de la fiche donne le taux horaire |
+| Chantier | Le chantier choisi doit exister |

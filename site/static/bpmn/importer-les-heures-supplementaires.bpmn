@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="defs" targetNamespace="http://staport/bpmn">
+  <bpmn:process id="importer_heures_sup" isExecutable="false">
+    <bpmn:startEvent id="debut" name="Pointage du chantier prêt"><bpmn:outgoing>f1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:userTask id="choisir" name="Choisir le chantier, le pointage et les forfaits"><bpmn:incoming>f1</bpmn:incoming><bpmn:outgoing>f2</bpmn:outgoing></bpmn:userTask>
+    <bpmn:serviceTask id="analyser" name="Calculer chaque ligne, sans rien écrire"><bpmn:incoming>f2</bpmn:incoming><bpmn:incoming>f5</bpmn:incoming><bpmn:outgoing>f3</bpmn:outgoing></bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="erreurs" name="Des erreurs ?"><bpmn:incoming>f3</bpmn:incoming><bpmn:outgoing>f4</bpmn:outgoing><bpmn:outgoing>f6</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:userTask id="corriger" name="Corriger le fichier ou compléter les fiches"><bpmn:incoming>f4</bpmn:incoming><bpmn:outgoing>f5</bpmn:outgoing></bpmn:userTask>
+    <bpmn:exclusiveGateway id="deja" name="Déjà des heures sur un autre chantier ?"><bpmn:incoming>f6</bpmn:incoming><bpmn:outgoing>f7</bpmn:outgoing><bpmn:outgoing>f10</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="totaux" name="Montrer le total de chaque chantier et du mois"><bpmn:incoming>f7</bpmn:incoming><bpmn:outgoing>f8</bpmn:outgoing></bpmn:serviceTask>
+    <bpmn:userTask id="repondre" name="Par employé : ajouter, ou ne pas importer"><bpmn:incoming>f8</bpmn:incoming><bpmn:outgoing>f9</bpmn:outgoing></bpmn:userTask>
+    <bpmn:exclusiveGateway id="joindre"><bpmn:incoming>f9</bpmn:incoming><bpmn:incoming>f10</bpmn:incoming><bpmn:outgoing>f11</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="importer" name="Enregistrer les lignes retenues, ensemble"><bpmn:incoming>f11</bpmn:incoming><bpmn:outgoing>f12</bpmn:outgoing></bpmn:serviceTask>
+    <bpmn:endEvent id="fin" name="Heures enregistrées, audit écrit"><bpmn:incoming>f12</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="debut" targetRef="choisir"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="choisir" targetRef="analyser"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="analyser" targetRef="erreurs"/>
+    <bpmn:sequenceFlow id="f4" name="oui" sourceRef="erreurs" targetRef="corriger"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="corriger" targetRef="analyser"/>
+    <bpmn:sequenceFlow id="f6" name="non" sourceRef="erreurs" targetRef="deja"/>
+    <bpmn:sequenceFlow id="f7" name="oui" sourceRef="deja" targetRef="totaux"/>
+    <bpmn:sequenceFlow id="f8" sourceRef="totaux" targetRef="repondre"/>
+    <bpmn:sequenceFlow id="f9" sourceRef="repondre" targetRef="joindre"/>
+    <bpmn:sequenceFlow id="f10" name="non" sourceRef="deja" targetRef="joindre"/>
+    <bpmn:sequenceFlow id="f11" sourceRef="joindre" targetRef="importer"/>
+    <bpmn:sequenceFlow id="f12" sourceRef="importer" targetRef="fin"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="d"><bpmndi:BPMNPlane id="p" bpmnElement="importer_heures_sup">
+    <bpmndi:BPMNShape id="s_debut" bpmnElement="debut"><dc:Bounds x="60" y="102" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="33" y="145" width="90" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_choisir" bpmnElement="choisir"><dc:Bounds x="141" y="80" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_analyser" bpmnElement="analyser"><dc:Bounds x="326" y="80" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_erreurs" bpmnElement="erreurs" isMarkerVisible="true"><dc:Bounds x="511" y="95" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="491" y="62" width="90" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_corriger" bpmnElement="corriger"><dc:Bounds x="466" y="220" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_deja" bpmnElement="deja" isMarkerVisible="true"><dc:Bounds x="666" y="95" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="631" y="56" width="120" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_totaux" bpmnElement="totaux"><dc:Bounds x="621" y="220" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_repondre" bpmnElement="repondre"><dc:Bounds x="806" y="220" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_joindre" bpmnElement="joindre" isMarkerVisible="true"><dc:Bounds x="851" y="95" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_importer" bpmnElement="importer"><dc:Bounds x="956" y="80" width="140" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_fin" bpmnElement="fin"><dc:Bounds x="1141" y="102" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1114" y="145" width="90" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="e1" bpmnElement="f1"><di:waypoint x="96" y="120"/><di:waypoint x="141" y="120"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e2" bpmnElement="f2"><di:waypoint x="281" y="120"/><di:waypoint x="326" y="120"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e3" bpmnElement="f3"><di:waypoint x="466" y="120"/><di:waypoint x="511" y="120"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e4" bpmnElement="f4"><di:waypoint x="536" y="145"/><di:waypoint x="536" y="220"/><bpmndi:BPMNLabel><dc:Bounds x="542" y="170" width="20" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e5" bpmnElement="f5"><di:waypoint x="466" y="260"/><di:waypoint x="396" y="260"/><di:waypoint x="396" y="160"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e6" bpmnElement="f6"><di:waypoint x="561" y="120"/><di:waypoint x="666" y="120"/><bpmndi:BPMNLabel><dc:Bounds x="600" y="102" width="20" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e7" bpmnElement="f7"><di:waypoint x="691" y="145"/><di:waypoint x="691" y="220"/><bpmndi:BPMNLabel><dc:Bounds x="697" y="170" width="20" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e8" bpmnElement="f8"><di:waypoint x="761" y="260"/><di:waypoint x="806" y="260"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e9" bpmnElement="f9"><di:waypoint x="876" y="220"/><di:waypoint x="876" y="145"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e10" bpmnElement="f10"><di:waypoint x="716" y="120"/><di:waypoint x="851" y="120"/><bpmndi:BPMNLabel><dc:Bounds x="770" y="102" width="20" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e11" bpmnElement="f11"><di:waypoint x="901" y="120"/><di:waypoint x="956" y="120"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="e12" bpmnElement="f12"><di:waypoint x="1096" y="120"/><di:waypoint x="1141" y="120"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>

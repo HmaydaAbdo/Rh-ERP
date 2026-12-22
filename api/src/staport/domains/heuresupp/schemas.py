@@ -27,6 +27,8 @@ class HeuresSuppCreationRequete(ModeleApi):
     # Salaire manquant de la fiche, complété sur place ; sinon le montant nul des heures est à confirmer (KAN-355).
     salaire_dh: Salaire | None = None
     confirmer_montant_nul: bool = False
+    # L'employé a déjà des heures sup. ce mois-là sur un autre chantier : l'ajout se confirme (KAN-364).
+    confirmer_autre_chantier: bool = False
 
 
 class HeuresSuppModificationRequete(ModeleApi):
@@ -148,6 +150,22 @@ class ForfaitPrecedent(ModeleApi):
     periode: PeriodePaie
 
 
+class HeuresChantier(ModeleApi):
+    chantier_id: int
+    code_chantier: str
+    heures: Nombre
+    net_a_payer_dh: Nombre
+
+
+class CumulMois(ModeleApi):
+    """Heures sup. d'un employé sur plusieurs chantiers le même mois : chaque chantier, puis le total du mois."""
+
+    deja: list[HeuresChantier]
+    a_ajouter: HeuresChantier
+    heures: Nombre
+    net_a_payer_dh: Nombre
+
+
 class ImportLigne(ModeleApi):
     numero_ligne: int
     cin: str
@@ -168,6 +186,8 @@ class ImportLigne(ModeleApi):
     net_a_payer_dh: Nombre
     # Des heures sans taux, donc à 0 DH : avertissement, à compléter ou à confirmer avant l'import.
     salaire_a_completer: bool
+    # Déjà des heures sup. ce mois-là sur un autre chantier : ajouter ou écarter la ligne avant l'import.
+    cumul_mois: CumulMois | None
     erreurs: list[str]
 
 
@@ -178,6 +198,7 @@ class ImportAnalyse(ModeleApi):
     lignes_zero: int
     lignes: list[ImportLigne]
     salaires_a_completer: int
+    autres_chantiers: int
     erreurs: list[str]
     pret: bool
 
@@ -188,6 +209,7 @@ class ImportResultat(ModeleApi):
     lignes_heures: int
     lignes_zero: int
     forfaits_seuls: int
+    lignes_ecartees: int
     heures_totales: Nombre
     montant_total_dh: Nombre
     stc_total_dh: Nombre
@@ -204,6 +226,13 @@ class ImportForfaits(ModeleApi):
     """Forfaits saisis séparément des lignes P/H, identifiés par le CIN."""
 
     forfaits: Annotated[list[ImportForfait], Field(max_length=500)] = Field(default_factory=list[ImportForfait])
+
+
+class ImportAutresChantiers(ModeleApi):
+    """Réponse, par CIN, à « déjà des heures sup. sur un autre chantier » : ajouter la ligne, ou ne pas l'importer."""
+
+    ajouter: Annotated[list[Cin], Field(max_length=5000)] = Field(default_factory=list[Cin])
+    ecarter: Annotated[list[Cin], Field(max_length=5000)] = Field(default_factory=list[Cin])
 
 
 class ImportAlignement(ModeleApi):

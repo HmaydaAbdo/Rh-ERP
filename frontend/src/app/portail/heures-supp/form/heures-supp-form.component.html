@@ -44,6 +44,13 @@
           <button stp-button variant="secondary" type="button" [loading]="saving()" (click)="enregistrer({ confirmerMontantNul: true })">Enregistrer à 0 DH</button>
           @if (peutCompleterSalaire()) { <button stp-button variant="primary" type="button" [loading]="saving()" [disabled]="!salaire()" (click)="completerEtEnregistrer()">Compléter le salaire et enregistrer</button> }
         </div>
+      } @else if (autreChantier(); as cumul) {
+        <stp-message class="app-form__wide" severity="warn" text="Cet employé a déjà des heures supplémentaires ce mois-là sur un autre chantier. Ajouter quand même ?" />
+        <app-heures-supp-cumul class="app-form__wide" [cumul]="cumul" />
+        <div class="app-form__actions app-form__wide">
+          <a stp-button variant="secondary" routerLink="/heures-supp">Ne pas ajouter</a>
+          <button stp-button variant="primary" type="button" [loading]="saving()" (click)="enregistrer({ confirmerAutreChantier: true })">Ajouter quand même</button>
+        </div>
       } @else {
       <div class="app-form__actions app-form__wide"><a stp-button variant="secondary" routerLink="/heures-supp">Annuler</a><button stp-button variant="primary" type="button" [loading]="saving()" (click)="enregistrer()">{{ edition() ? 'Enregistrer' : 'Ajouter' }}</button></div>
       }

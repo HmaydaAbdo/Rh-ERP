@@ -169,6 +169,7 @@ def test_import_ecrit_atomiquement_audite_puis_refuse_de_remplacer_une_ligne_exi
         "lignesHeures": 3,
         "lignesZero": 0,
         "forfaitsSeuls": 0,
+        "lignesEcartees": 0,
         "heuresTotales": 6.0,
         "montantTotalDh": 144.0,
         "stcTotalDh": 114.0,
@@ -183,9 +184,44 @@ def test_import_ecrit_atomiquement_audite_puis_refuse_de_remplacer_une_ligne_exi
     assert len(journal["perimetre"]["fichierSha256"]) == 64
     assert doublon.status_code == 400
     assert doublon.json()["message"].startswith(BLOQUE)
-    assert "une ligne existe déjà pour cet employé ce mois-là" in doublon.json()["message"]
+    assert "une ligne existe déjà pour cet employé, ce mois-là, sur ce chantier" in doublon.json()["message"]
     assert remplace.status_code in (404, 405)
     assert _lignes_en_base(plateforme, jeu) == 3
+
+
+def test_les_employes_deja_sur_un_autre_chantier_se_confirment_ou_s_ecartent_un_par_un(
+    plateforme: Plateforme, entetes: dict[str, str], jeu: Jeu
+) -> None:
+    """Décision du 2026-12-22 (KAN-364) : totaux par chantier et du mois, puis une réponse par employé."""
+    cins = _cins(plateforme, jeu)
+    contenu = _fichier_standard(plateforme, jeu)
+    premier = _classeur([["Heures 0", cins[0], 4], ["Heures 1", cins[1], 5], ["Heures 2", cins[2], 0]])
+    assert _appel(plateforme, entetes, "", premier, jeu, chantier=jeu.autre_chantier).status_code == 200
+
+    analyse = _appel(plateforme, entetes, "/analyse", contenu, jeu).json()
+    sans_reponse = _appel(plateforme, entetes, "", contenu, jeu)
+    partielle = _appel(plateforme, entetes, "", contenu, jeu, autresChantiers={"ajouter": [cins[0]]})
+    depassee = _appel(
+        plateforme, entetes, "", contenu, jeu, autresChantiers={"ajouter": [cins[0], cins[1]], "ecarter": [cins[2]]}
+    )
+
+    assert (analyse["pret"], analyse["autresChantiers"]) == (True, 2)
+    cumuls = {ligne["cin"]: ligne["cumulMois"] for ligne in analyse["lignes"]}
+    assert (cumuls[cins[0]]["heures"], cumuls[cins[0]]["netAPayerDh"]) == (6.0, 60.0)
+    assert cumuls[cins[0]]["deja"][0]["chantierId"] == jeu.autre_chantier
+    assert cumuls[cins[2]] is None  # sa ligne de l'autre chantier est à zéro
+    assert [x.status_code for x in (sans_reponse, partielle, depassee)] == [409, 409, 409]
+    assert _lignes_en_base(plateforme, jeu) == 3
+
+    importe = _appel(
+        plateforme, entetes, "", contenu, jeu, autresChantiers={"ajouter": [cins[0]], "ecarter": [cins[1].lower()]}
+    )
+
+    assert importe.status_code == 200, importe.text
+    assert (importe.json()["lignesHeures"], importe.json()["lignesEcartees"]) == (2, 1)
+    assert _lignes_en_base(plateforme, jeu) == 5
+    perimetre = _journal(plateforme, "HEURES_SUP_IMPORT")["perimetre"]
+    assert (perimetre["autresChantiersAjoutes"], perimetre["autresChantiersEcartes"]) == (1, 1)
 
 
 def test_un_forfait_seul_est_importe_et_une_analyse_bloquee_n_ecrit_rien(

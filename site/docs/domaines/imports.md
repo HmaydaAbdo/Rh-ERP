@@ -47,7 +47,7 @@ conserver 0 ». Un bulletin déjà présent reste refusé. Les départs et STC n
 automatiquement. Voir [Paie](./paie/index.md).
 
 **Heures supplémentaires** (décision du 2026-11-21) : un doublon employé + mois + chantier bloque l'import, sans aucune
-action de remplacement. Une ligne existante se modifie ou se supprime depuis l'écran Heures supplémentaires.
+action de remplacement. Un employé déjà présent ce mois-là sur un **autre** chantier se confirme ou s'écarte, un par un. Une ligne existante se modifie ou se supprime depuis l'écran Heures supplémentaires.
 
 **Paie — mois déjà importé** (décision du 2026-11-21) : si un employé du fichier a déjà un bulletin sur la période, l'analyse
 bloque le mois (`MOIS_DEJA_IMPORTE`) et rien n'est écrit : ni bulletin, ni fiche, ni heures supplémentaires liées. Pour

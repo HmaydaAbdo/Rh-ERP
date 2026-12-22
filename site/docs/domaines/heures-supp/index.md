@@ -18,7 +18,7 @@ Le bouton fractionné « Importer un chantier » de la collection donne aussi ac
 ## Modèle et instantanés
 
 La table `heures_supp` contient une ligne par employé, mois et chantier. La contrainte unique
-`(employee_id, periode, chantier_id)` empêche les doublons au niveau de la base ; le serveur applique la règle plus stricte du 2026-12-09, un seul enregistrement par employé et par mois, sur un seul chantier (la base ne l'impose pas encore : deux employés ont des lignes sur deux chantiers dans le même mois, à corriger d'abord, KAN-344) ; `version` protège les modifications concurrentes.
+`(employee_id, periode, chantier_id)` empêche les doublons au niveau de la base : un employé peut avoir des heures le même mois sur plusieurs chantiers, jamais deux lignes sur le même chantier (décision du 2026-12-22, KAN-364, qui remplace celle du 2026-12-09) ; `version` protège les modifications concurrentes.
 Chaque ligne référence l'employé, le bulletin du mois, la fonction constatée et le chantier. Elle conserve le
 salaire et le type de salaire utilisés, S/H, P/H, Montant, l'indicateur STC ou Abandon, STC (DH), Forfait et Net à payer.
 Le statut paie (STC ou Abandon) et le type de salaire restent stockés pour le calcul mais ne sont affichés dans aucun écran du module (tableau, fiche d'une ligne) ; le chantier, son filtre et son choix à l'import restent affichés.
@@ -37,7 +37,7 @@ relation entre Montant, STC et Net à payer) sont imposées par les contraintes 
 | `GET /heures-supp/{id}` | Renvoie une ligne pour son écran de modification. |
 | `POST /heures-supp/analytique` | Indicateurs et répartitions par mois, chantier, fonction et équipe selon les critères. `parPeriode` fournit les totaux par mois ; `nombreLignes` compte toutes les lignes, tandis que `lignesHeures` compte celles qui portent des heures. |
 | `PUT /heures-supp/{id}` | Modifie les heures et/ou le forfait d'une ligne, avec contrôle de version et recalcul des montants ; 409 si les heures valent 0 DH faute de salaire. |
-| `POST /heures-supp` | Ajoute une ligne manuellement à partir d'un employé, d'une paie mensuelle et d'un chantier. |
+| `POST /heures-supp` | Ajoute une ligne manuellement à partir d'un employé, d'une paie mensuelle et d'un chantier ; 409 avec les totaux dans `details` si l'employé a déjà des heures ce mois-là sur un autre chantier, sauf `confirmerAutreChantier`. |
 | `DELETE /heures-supp/{id}` | Supprime une ligne avec audit. |
 | `POST /heures-supp/suppression-mois` | Supprime toutes les lignes d'un mois, tous chantiers confondus, si le nombre correspond à celui confirmé. |
 | `POST /heures-supp/suppression-groupe` | Supprime les lignes d'un mois selon les filtres de chantier, équipe, fonction, CIN et nom ; le nombre confirmé doit correspondre au résultat verrouillé côté serveur. Permission `HEURES_SUP_PURGE`, action d'audit `HEURES_SUP_SUPPRESSION_GROUPE`. |
@@ -50,7 +50,7 @@ relation entre Montant, STC et Net à payer) sont imposées par les contraintes 
 | `GET /heures-supp/import/modele` | Télécharge le modèle Excel `.xlsx`. |
 | `POST /heures-supp/import/analyse` | Lit le fichier et les forfaits sans écrire ; retourne lignes, erreurs, calculs et indicateur `pret`. |
 | `POST /heures-supp/import/corrections` | Crée les fiches manquantes et complète les salaires demandés, puis renvoie l'analyse actualisée. |
-| `POST /heures-supp/import` | Enregistre atomiquement un lot validé. |
+| `POST /heures-supp/import` | Enregistre atomiquement un lot validé. La partie `autresChantiers` (`ajouter`, `ecarter` : des CIN) répond pour chaque employé qui a un `cumulMois` ; 409 s'il en manque un. |
 
 Les routes de lecture exposent les réponses `HeureSuppResponseDto` (identité/CIN, fonction, chantier, période,
 salaire de référence, type, S/H, P/H, Montant, marqueur STC ou Abandon, STC, Forfait, Net à payer) et
@@ -77,7 +77,7 @@ Dans la vue Analytique, le tableau des heures supplémentaires s'intitule d'apr�
 | P/H | Nombre d'heures supplémentaires entier ; les saisies et imports sont arrondis selon `HALF_DOWN` (7,5 → 7 ; 7,51 → 8). Les valeurs négatives sont refusées. |
 | Ligne HS à zéro | Conservée comme ligne d'heures avec P/H = 0, S/H figé et Montant = 0. Son nombre apparaît dans le bilan. Une valeur HS vide reste une erreur, jamais un zéro implicite. |
 | S/H | Calculé à chaque nouvel import depuis le salaire et le type de salaire courants de l'employé : salaire journalier ÷ 10 ; salaire mensuel ÷ 26 ÷ 10, **arrondi à l'entier** (pas de virgule : fraction > 0,5 on monte, < 0,5 on descend, exactement 0,5 on descend, soit `HALF_DOWN`). La valeur arrondie est celle qui est conservée avec l'import. |
-| Marqueur STC ou Abandon | Observation du bulletin de Paie de l'employé pour le même mois, **ou** sortie de l'employé enregistrée ce mois (motif « STC » ou « Abandon »), qu'elle vienne de l'import de paie ou d'un passage manuel à « Sorti » (`POST /employees/{id}/sortie`). Le domaine réutilise la règle Paie `est_sortie`. Poser ou annuler la sortie recalcule la ligne du mois (STC et Net ; le forfait est conservé). |
+| Marqueur STC ou Abandon | Observation du bulletin de Paie de l'employé pour le même mois, **ou** sortie de l'employé enregistrée ce mois (motif « STC » ou « Abandon »), qu'elle vienne de l'import de paie ou d'un passage manuel à « Sorti » (`POST /employees/{id}/sortie`). Le domaine réutilise la règle Paie `est_sortie`. Poser ou annuler la sortie recalcule toutes les lignes du mois, une par chantier (STC et Net ; le forfait est conservé). |
 | Employé STC/sorti | « STC » et « Abandon » sont traités de la même façon. Leurs heures supplémentaires sont **acceptées** (import, ajout, modification) : le Montant passe intégralement en STC (DH) et le Net à payer des heures est nul. Le **forfait** reste permis (décision du 2026-12-09 : la paie se fait d'abord, les heures supplémentaires ensuite) ; le Net à payer vaut alors le forfait. Le bulletin du mois doit exister, sinon la ligne est refusée. |
 | Forfait | Montant en DH saisi séparément des heures supplémentaires. Il peut concerner un employé absent du fichier d'heures, et reste permis pour un employé marqué STC ou Abandon ce mois-là. |
 
@@ -113,6 +113,24 @@ domaine l'annonce avant d'enregistrer, dans la saisie comme dans l'import (KAN-3
   par « Salaire à compléter » sous son S/H. Un S/H d'au moins 1 DH reste figé.
 - Une ligne à 0 heure et un forfait seul ne déclenchent pas l'avertissement.
 
+### Déjà des heures sur un autre chantier
+
+Quand l'employé a déjà des heures ou un forfait ce mois-là sur un autre chantier, le domaine montre, avant d'ajouter,
+les heures et le net à payer de **chaque chantier**, ceux de la ligne à ajouter, puis le **total du mois** (KAN-364) :
+
+| Moment | Ce que voit l'utilisateur | Ses réponses |
+|---|---|---|
+| Ajout d'une ligne | Les totaux ; rien n'est enregistré (HTTP 409) | « Ajouter quand même » (`confirmerAutreChantier`) ou « Ne pas ajouter » |
+| Contrôle de l'import | Les totaux de chaque employé concerné (`cumulMois`, `autresChantiers`) ; l'import attend (HTTP 409) | Par employé, « Ajouter » ou « Ne pas importer cette ligne » ; « Tout ajouter » répond pour tous |
+
+- Le reste du fichier s'importe normalement ; une ligne écartée n'est ni écrite ni comptée dans les totaux du bilan.
+- Chaque chantier peut avoir son forfait : il entre dans le net à payer du chantier et du mois.
+- Une ligne à 0 heure sans forfait ne change aucun total et n'avertit pas.
+- L'audit de l'import compte les lignes ajoutées et écartées à ce titre.
+- Le bulletin de paie ne contient pas les heures supplémentaires : il ne change pas.
+
+Le parcours complet est dans [Importer les heures supplémentaires](../../processus/importer-les-heures-supplementaires.mdx).
+
 ## Assistant d'import
 
 Depuis l'écran dédié, les utilisateurs autorisés peuvent ajouter une ligne manuellement en sélectionnant un employé, un mois, un chantier et au moins une valeur (heures ou forfait). La modification a aussi son écran dédié ; elle affiche les informations historiques conservées et permet de modifier les heures et/ou le forfait. Le serveur exige le bulletin de paie de cet employé pour le mois, reprend la fonction et l'observation STC ou Abandon de ce bulletin et refuse tout doublon employé/mois/chantier.
@@ -126,7 +144,7 @@ Depuis l'écran dédié, les utilisateurs autorisés peuvent ajouter une ligne m
 
 Les trois vues utilisent `app-collection-shell` pour leur titre, leurs onglets, leurs actions et leurs filtres, et `app-collection-table` pour la liste. La barre de filtres reprend la classe partagée `app-toolbar` déjà employée par Paie et Employés; le nom et le CIN se synchronisent après une courte pause de saisie. La vue Cartes suit les niveaux mois → chantier → équipe → fonction ; chaque carte affiche une action de suppression groupée lorsque l'utilisateur possède `HEURES_SUP_PURGE`. La confirmation décrit le périmètre et exige la saisie du nombre exact de lignes. Les vues Cartes et Analytique réutilisent les composants communs de `portail/perimetre/`; leur configuration de domaine transporte aussi les filtres CIN et nom vers la liste du cockpit de recherche. Les contrôles disponibles dans le catalogue Staport (sélecteurs, nombres, dates, mois, dialogues, boutons, tableau et export PDF) sont réutilisés; seul le récapitulatif statique de l'étape de contrôle utilise le style partagé prévu pour les petits tableaux non interactifs.
 
-Un doublon pour le même employé et le même mois, quel que soit le chantier, est refusé : un import n'écrase jamais une ligne existante (décision du 2026-11-21), il n'existe aucune route de remplacement. Une ligne peut être modifiée sous contrôle de version ou supprimée à l'unité. Les suppressions groupées depuis Cartes utilisent `HEURES_SUP_PURGE`, présentent le nombre et le périmètre, et demandent la saisie du nombre exact. Le serveur verrouille les lignes ciblées, compare le nombre dans la transaction et audite l'opération avant de supprimer ; filtres de recherche et périmètre de carte s'appliquent tous deux. La purge d'un mois reste disponible depuis le Tabulaire et couvre tous les chantiers du mois. « Supprimer tout le mois » n'apparaît que si le mois est le seul filtre posé : la purge ignore les autres filtres, et le bouton à côté d'une recherche par CIN laissait croire qu'elle ne visait que cet employé (KAN-355).
+Un doublon pour le même employé, le même mois et le même chantier est refusé : un import n'écrase jamais une ligne existante (décision du 2026-11-21), il n'existe aucune route de remplacement. Une ligne peut être modifiée sous contrôle de version ou supprimée à l'unité. Les suppressions groupées depuis Cartes utilisent `HEURES_SUP_PURGE`, présentent le nombre et le périmètre, et demandent la saisie du nombre exact. Le serveur verrouille les lignes ciblées, compare le nombre dans la transaction et audite l'opération avant de supprimer ; filtres de recherche et périmètre de carte s'appliquent tous deux. La purge d'un mois reste disponible depuis le Tabulaire et couvre tous les chantiers du mois. « Supprimer tout le mois » n'apparaît que si le mois est le seul filtre posé : la purge ignore les autres filtres, et le bouton à côté d'une recherche par CIN laissait croire qu'elle ne visait que cet employé (KAN-355).
 
 ### Classeur reçu
 
@@ -149,9 +167,9 @@ une écriture. Le détail des cas d'usage et de la gouvernance est dans [docs/ia
 
 - `test_heuresupp.py` : S/H journalier et mensuel arrondi à l'entier (frontières x,49 / x,50 / x,51, 0,5 exact vers le bas), Montant calculé sur le S/H arrondi et arrondi à l'entier (`HALF_DOWN`), STC et Net, tous entiers.
 - `test_heuresupp_import.py` : format du classeur, ligne zéro conservée, cellule HS vide, doublon CIN, valeurs négatives/précision et fichier invalide.
-- `test_heuresupp_import.py` : prérequis mois/chantier, analyse sans écriture, paie exigée par employé, snapshot, arrondi du S/H aux frontières, employé STC/sorti (heures acceptées, Montant en STC, Net à payer nul), forfait d'un employé STC accepté et une ligne par employé et par mois.
+- `test_heuresupp_import.py` : prérequis mois/chantier, analyse sans écriture, paie exigée par employé, snapshot, arrondi du S/H aux frontières, employé STC/sorti (heures acceptées, Montant en STC, Net à payer nul), forfait d'un employé STC accepté, employé déjà présent sur un autre chantier (ajouté ou écarté un par un, réponse manquante refusée).
 - `test_heuresupp.py` : recalcul STC/forfait/net à la modification d'une paie et refus de suppression d'un bulletin lié.
-- `test_heuresupp.py` : ajout et modification unitaires (bulletin absent, doublon, S/H arrondi, heures et forfait acceptés pour un bulletin STC/sorti, une ligne par employé et par mois, même sur un autre chantier).
+- `test_heuresupp.py` : ajout et modification unitaires (bulletin absent, doublon, S/H arrondi, heures et forfait acceptés pour un bulletin STC/sorti, confirmation et totaux quand l'employé a déjà des heures sur un autre chantier, sortie en STC appliquée à toutes les lignes du mois).
 - `test_heuresupp.py` et `test_heuresupp_import.py` : heures à 0 DH annoncées, salaire complété sur place, confirmation, droit exigé, aucun salaire utilisable remplacé.
 - `test_heuresupp.py` : agrégats, groupes et périodes.
 - `test_auth_acces.py`, `test_journalisation_et_documentation.py` et `test_mcp_outils_metier.py` : permissions, contrats HTTP/OpenAPI et outils MCP.
@@ -185,4 +203,4 @@ Le domaine identifie les employés par CIN, exige une paie du même mois, import
 à l'import, et distingue Montant, STC (DH), Forfait et Net à payer. S/H est un entier de dirhams (arrondi HALF_DOWN, valeur stockée). Un employé dont le bulletin du mois est STC ou Abandon (même traitement) garde ses heures, dont le Montant passe en STC (DH) ; son forfait reste permis : réutiliser la règle STC ou Abandon de `paie/observation.py`. Ses capacités IA passent par MCP, avec définitions
 et unités explicites ; l'API reste la source de tous les calculs.
 
-Une ligne par employé et par mois, sur un seul chantier (décision du 2026-12-09, pour tous les employés) : toute création ou import qui la dupliquerait est refusé avec le message « Une ligne d'heures supplémentaires existe déjà pour cet employé ce mois-là : un seul enregistrement par employé et par mois, sur un seul chantier ». Sans bulletin de paie du mois, la saisie est refusée : « Aucun bulletin de paie pour cet employé ce mois-là : importez d'abord sa paie du mois, puis saisissez ses heures supplémentaires ». La recherche employé (champ unique) cherche chaque mot dans le nom, le prénom et le CIN, dans n'importe quel ordre.
+Une ligne par employé, mois et chantier (décision du 2026-12-22) : toute création ou import qui la dupliquerait est refusé, et des heures sur un autre chantier le même mois se confirment avec les totaux. Sans bulletin de paie du mois, la saisie est refusée : « Aucun bulletin de paie pour cet employé ce mois-là : importez d'abord sa paie du mois, puis saisissez ses heures supplémentaires ». La recherche employé (champ unique) cherche chaque mot dans le nom, le prénom et le CIN, dans n'importe quel ordre.

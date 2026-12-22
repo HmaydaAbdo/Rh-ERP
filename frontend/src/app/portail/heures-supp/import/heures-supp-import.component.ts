@@ -18,6 +18,7 @@ import { ChantierReferenceService } from '../../../shared/reference-data/chantie
 import { ChantierReference } from '../../../shared/reference-data/chantier-reference.model';
 import { EmployeeReferenceOption, EmployeeReferenceService } from '../../../shared/reference-data/employee-reference.service';
 import { FunctionReferenceService } from '../../../shared/reference-data/function-reference.service';
+import { HeuresSuppCumulComponent } from '../cumul/heures-supp-cumul.component';
 import { HeuresSuppCreationEmploye, HeuresSuppImportAnalyse, HeuresSuppImportForfait, HeuresSuppImportResult } from '../models/heures-supp.model';
 import { libellePeriode } from '../../paie/paie-format';
 import { PaieService } from '../../paie/services/paie.service';
@@ -32,7 +33,7 @@ const VIDE: BrouillonCreation = { dateNaissance: '', dateEmbauche: '', fonctionI
 
 @Component({
   selector: 'app-heures-supp-import',
-  imports: [TableComponent, TableCellDirective, StepperComponent, WizardStateComponent, DecimalPipe, ButtonComponent, MessageComponent, DateInputComponent, NumberInputComponent, LazySelectComponent, RouterLink, DialogComponent, IconComponent],
+  imports: [TableComponent, TableCellDirective, StepperComponent, WizardStateComponent, DecimalPipe, ButtonComponent, MessageComponent, DateInputComponent, NumberInputComponent, LazySelectComponent, RouterLink, DialogComponent, IconComponent, HeuresSuppCumulComponent],
   templateUrl: './heures-supp-import.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -41,11 +42,15 @@ export class HeuresSuppImportComponent {
   protected readonly peutCreer = inject(AuthService).hasPermission('EMPLOYEE_CREATE');
   private readonly droits = inject(EmployeeDroits);
   protected readonly peutCompleterSalaire = computed(() => this.droits.peutModifier() && this.droits.ecrit('REMUNERATION'));
+  /** Employés qui ont déjà des heures sup. ce mois-là sur un autre chantier : une réponse pour chacun avant l'import. */
+  protected readonly lignesAutreChantier = computed(() => this.analyse()?.lignes.filter((ligne) => ligne.cumulMois !== null) ?? []);
+  protected readonly choix = signal<Record<string, 'ajouter' | 'ecarter'>>({});
+  protected readonly sansReponse = computed(() => this.lignesAutreChantier().filter(({ cin }) => !this.choix()[cin]).length);
   /** Employés avec des heures mais sans salaire utilisable : elles vaudraient 0 DH. */
-  protected readonly lignesSansSalaire = computed(() => this.analyse()?.lignes.filter((ligne) => ligne.salaireACompleter) ?? []);
+  protected readonly lignesSansSalaire = computed(() => this.analyse()?.lignes.filter((ligne) => ligne.salaireACompleter && this.choix()[ligne.cin] !== 'ecarter') ?? []);
   protected readonly salaires = signal<Record<number, number | null>>({});
   protected readonly montantsNulsConfirmes = signal(false);
-  protected readonly importPossible = computed(() => !!this.analyse()?.pret && (this.lignesSansSalaire().length === 0 || this.montantsNulsConfirmes()));
+  protected readonly importPossible = computed(() => !!this.analyse()?.pret && this.sansReponse() === 0 && (this.lignesSansSalaire().length === 0 || this.montantsNulsConfirmes()));
   protected readonly colonnesRecap: TableColumn[] = [
     { field: 'cin', header: 'CIN' },
     { field: 'nomPrenom', header: 'Employé' },
@@ -218,10 +223,14 @@ export class HeuresSuppImportComponent {
     const corrections = { aligner: this.alignements().map((employeId) => ({ employeId })), creer };
     this.lancer(this.service.corrigerImport(file, this.periode(), id, corrections, forfaits), (nouvelleAnalyse) => this.recevoirAnalyse(nouvelleAnalyse));
   }
+  protected repondre(cin: string, reponse: 'ajouter' | 'ecarter'): void { this.choix.update((actuel) => ({ ...actuel, [cin]: reponse })); }
+  protected toutAjouter(): void { this.choix.set(Object.fromEntries(this.lignesAutreChantier().map(({ cin }) => [cin, 'ajouter' as const]))); }
   protected importer(): void {
     const file = this.fichier(); const id = this.chantierId(); const analyse = this.analyse(); if (!file || !id || !analyse || !this.importPossible()) return;
     const forfaits = this.lireForfaits();
-    this.lancer(this.service.importer(file, this.periode(), id, forfaits, this.montantsNulsConfirmes()), (resultat) => this.resultat.set(resultat));
+    const cins = (reponse: 'ajouter' | 'ecarter') => this.lignesAutreChantier().map(({ cin }) => cin).filter((cin) => this.choix()[cin] === reponse);
+    const autresChantiers = { ajouter: cins('ajouter'), ecarter: cins('ecarter') };
+    this.lancer(this.service.importer(file, this.periode(), id, forfaits, this.montantsNulsConfirmes(), autresChantiers), (resultat) => this.resultat.set(resultat));
   }
 
   /** Reprend les forfaits du dernier mois du chantier, une seule fois par chantier ; l'échec n'empêche pas l'import. */
@@ -238,8 +247,8 @@ export class HeuresSuppImportComponent {
   }
   private forfaitsPourChantier: number | null = null;
 
-  /** Une nouvelle analyse remet la confirmation à zéro : elle ne vaut que pour les montants affichés. */
-  private recevoirAnalyse(analyse: HeuresSuppImportAnalyse): void { this.analyse.set(analyse); this.montantsNulsConfirmes.set(false); this.salaires.set({}); }
+  /** Une nouvelle analyse remet les confirmations à zéro : elles ne valent que pour les montants affichés. */
+  private recevoirAnalyse(analyse: HeuresSuppImportAnalyse): void { this.analyse.set(analyse); this.montantsNulsConfirmes.set(false); this.choix.set({}); this.salaires.set({}); }
   private lireForfaits(): HeuresSuppImportForfait[] { return this.forfaits().map(({ cin, montantDh }) => ({ cin, montantDh })); }
   private lancer<T>(source: import('rxjs').Observable<T>, succes: (valeur: T) => void): void {
     this.erreur.set(null); this.chargement.set(true);

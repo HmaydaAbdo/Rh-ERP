@@ -14,9 +14,15 @@ from staport.domains.employee.exceptions import EmployeeIntrouvable
 from staport.domains.employee.models import Employee, TypeSalaire
 from staport.domains.paie.periode import afficher_periode
 
-from . import calcul, repository
+from . import calcul, cumul, repository
 from . import salaire as salaires
-from .exceptions import HeuresSuppGroupeModifie, HeuresSuppInvalide, LigneIntrouvable, MontantNulNonConfirme
+from .exceptions import (
+    AutreChantierNonConfirme,
+    HeuresSuppGroupeModifie,
+    HeuresSuppInvalide,
+    LigneIntrouvable,
+    MontantNulNonConfirme,
+)
 from .models import HeureSupp
 from .repository import Fiche, FicheEquipe
 from .schemas import (
@@ -33,12 +39,16 @@ from .schemas import (
 
 ENTITE = "HeureSupp"
 MESSAGE_DOUBLON = (
-    "Une ligne d'heures supplémentaires existe déjà pour cet employé ce mois-là : "
-    "un seul enregistrement par employé et par mois, sur un seul chantier."
+    "Une ligne d'heures supplémentaires existe déjà pour cet employé, ce mois-là, sur ce chantier : "
+    "modifiez-la au lieu d'en ajouter une."
 )
 MESSAGE_SANS_PAIE = (
     "Aucun bulletin de paie pour cet employé ce mois-là : importez d'abord sa paie du mois, "
     "puis saisissez ses heures supplémentaires."
+)
+MESSAGE_AUTRE_CHANTIER = (
+    "Cet employé a déjà des heures supplémentaires ce mois-là sur un autre chantier. "
+    "Vérifiez les totaux, puis confirmez l'ajout."
 )
 MESSAGE_MONTANT_NUL = (
     "Net 0 DH, salaire à compléter : sans salaire utilisable sur la fiche, ces heures supplémentaires valent 0 DH. "
@@ -196,15 +206,22 @@ class ServiceHeuresSupp:
             bulletin = await repository.paie_du_mois(s, r.employee_id, r.periode)
             if bulletin is None:
                 raise HeuresSuppInvalide(MESSAGE_SANS_PAIE)
-            if await s.get(Chantier, r.chantier_id) is None:
+            chantier = await s.get(Chantier, r.chantier_id)
+            if chantier is None:
                 raise HeuresSuppInvalide("Le chantier sélectionné n'existe plus.")
-            if await repository.existe(s, r.employee_id, r.periode):
+            existantes = await repository.lignes_du_mois(s, r.employee_id, r.periode)
+            if any(x.chantier_id == chantier.id for x, _ in existantes):
                 raise HeuresSuppInvalide(MESSAGE_DOUBLON)
             stc = await repository.est_stc_du_mois(s, r.employee_id, r.periode, bulletin.observation)
             reference = None if r.heures_supplementaires is None else self._reference(employe, r, droits)
             taux = None if reference is None else reference[2]
             montant = calcul.montant(taux, r.heures_supplementaires)
             stc_dh = calcul.stc_dh(montant, stc)
+            net = calcul.net_a_payer(montant, stc_dh, r.forfait_dh)
+            totaux = cumul.du_mois(existantes, chantier, r.heures_supplementaires, r.forfait_dh, net)
+            if totaux is not None and not r.confirmer_autre_chantier:
+                raise AutreChantierNonConfirme(MESSAGE_AUTRE_CHANTIER, totaux)
+            cible.perimetre["autreChantierConfirme"] = totaux is not None
             ligne = HeureSupp(
                 employee_id=employe.id,
                 paie_id=bulletin.id,
@@ -219,7 +236,7 @@ class ServiceHeuresSupp:
                 est_stc_ou_sortie=stc,
                 stc_dh=stc_dh,
                 forfait=r.forfait_dh,
-                net_a_payer=calcul.net_a_payer(montant, stc_dh, r.forfait_dh),
+                net_a_payer=net,
             )
             s.add(ligne)
             try:
