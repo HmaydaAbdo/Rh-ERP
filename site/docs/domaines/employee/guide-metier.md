@@ -92,8 +92,8 @@ Une fiche naît de trois façons :
 
 1. **À la main**, par le bouton « Nouvel employé ».
 2. **Par l'import des employés**, à partir d'un fichier Excel (plusieurs fiches à la fois).
-3. **Par l'import de la paie** : une personne présente dans le fichier de paie et inconnue du système est créée ; son
-   premier mois de paie est son mois d'embauche.
+3. **Par l'import de la paie ou des heures supplémentaires** : une personne présente dans le fichier et inconnue du système
+   est proposée ; on complète ses dates de naissance et d'embauche, puis on confirme sa création.
 
 Dans les trois cas, la fiche porte la **période d'emploi en cours** : sa date d'embauche, sa fonction, son chantier.
 
@@ -118,7 +118,8 @@ Un départ s'enregistre avec son **mois** et son **motif**. Il n'existe que deux
 accès à l'application sont coupés. Son historique reste entier. Une sortie enregistrée par erreur peut être **annulée** :
 l'employé retrouve son poste, son chantier et son équipe.
 
-Une sortie peut aussi venir de la paie (voir la section 8) ou d'un fichier de statuts (section 6).
+Une sortie peut aussi venir de la paie (voir la section 8) ou d'un fichier de statuts (section 6). Les effets sont les mêmes.
+Si la sortie est enregistrée avant la paie du mois, le dernier bulletin reprend son motif et ne la défait pas.
 
 ### 4.4 Le retour (réembauche)
 
@@ -265,12 +266,13 @@ Chaque processus a sa page et son schéma : voir [Processus](../../processus/ind
 
 | Module | Son effet sur les fiches |
 |---|---|
-| **Paie (import du mois)** | C'est la source principale de mise à jour. La fiche suit le **dernier mois de paie importé** : fonction, chantier et équipe. Une personne inconnue est créée. Un employé sorti présent dans le fichier **revient en poste**. Un employé en poste absent du fichier est **proposé en départ** (Abandon), à confirmer. Un bulletin marqué STC ou Abandon **enregistre la sortie** |
-| **Paie (suppression d'un mois)** | Les départs que ce mois avait enregistrés sont retirés ; ils reviennent si le mois est rétabli |
+| **Paie (import du mois)** | C'est la source principale de mise à jour. La fiche suit le **dernier mois de paie importé** : nom, fonction, chantier et équipe ; le salaire, après confirmation. Une personne inconnue est proposée à la création. Un employé sorti présent dans le fichier **revient en poste**, avec une nouvelle date d'embauche à donner. Un employé en poste absent du fichier est **proposé en départ** (Abandon), à confirmer. Un bulletin marqué STC ou Abandon **enregistre la sortie** |
+| **Paie (bulletin saisi ou corrigé à la main)** | Le dernier bulletin donne aussi sa fonction, son chantier et son équipe à la fiche. Marqué STC ou Abandon, il enregistre le départ et coupe les accès ; la marque retirée, la personne revient en poste et retrouve ses accès |
+| **Paie (suppression d'un mois)** | Les départs que ce mois avait enregistrés sont retirés, et les accès rendus ; tout revient si le mois est rétabli |
 | **Chantiers** | Clôturer ou renommer un chantier se voit aussitôt sur les fiches qui y sont affectées |
 | **Équipes et Fonctions** | Renommer une équipe ou une fonction se voit aussitôt sur les fiches |
 | **Banques** | Renommer une banque se voit aussitôt ; le destinataire de la lettre de domiciliation (directeur ou directrice) est tenu sur la banque |
-| **Heures supplémentaires** | Un salaire vide ou à 0 peut être complété depuis la saisie ou l'import des heures, par qui a le droit de modifier le salaire. Un salaire déjà utilisable n'est jamais remplacé |
+| **Heures supplémentaires** | L'import peut créer une personne inconnue ou aligner un nom, sur confirmation. Un salaire vide ou à 0 peut être complété depuis la saisie ou l'import des heures, par qui a le droit de modifier le salaire. Un salaire déjà utilisable n'est jamais remplacé |
 | **Documents** | La civilité choisie pour un document est retenue sur la fiche ; les dates CNSS complétées pour un certificat sont gardées sur la période quittée |
 | **Comptes d'accès** | Un compte peut être rattaché à une fiche ; supprimer la fiche le détache sans le supprimer |
 | **Administration (rôles et utilisateurs)** | Les permissions décident des champs visibles, des actions possibles et des documents délivrés, sans toucher aux données |

@@ -37,6 +37,7 @@ import BpmnViewer from "@site/src/components/BpmnViewer";
 
 ## Ce que les autres modules changent ici
 
-Un bulletin marqué « STC » ou « Abandon » enregistre la sortie à son mois. L'import de paie propose les départs, et le
+Un bulletin marqué « STC » ou « Abandon » enregistre la sortie à son mois, avec les mêmes effets, accès compris. À l'inverse, un
+bulletin saisi ou importé après la sortie en reprend le motif : il ne la défait pas. L'import de paie propose les départs, et le
 gestionnaire de paie les confirme. Supprimer un mois de paie retire les départs que ce mois avait enregistrés, avec leur fin de déclaration
 CNSS : après un nouvel import du mois, elle est à saisir de nouveau.

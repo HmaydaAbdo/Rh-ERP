@@ -351,3 +351,9 @@ Deux runs de `main` (KAN-349, KAN-360) étaient rouges en 7 secondes, tous les j
 refusait de les démarrer (paiement ou limite de dépenses du compte). **Règle** : quand un job n'a aucune étape, lire
 l'annotation du contrôle (`gh api repos/{depot}/check-runs/{job}/annotations`) avant de chercher dans le code, puis rejouer
 les contrôles en local, car un avis de sécurité publié entre-temps peut encore bloquer la CI une fois le compte rétabli.
+
+## 2026-12-23 : un même événement métier avait deux chemins, et un seul portait tous les effets
+
+Une sortie saisie sur la fiche coupait les accès ; la même sortie constatée par un bulletin saisi à la main ne le faisait
+pas. Et saisir le dernier bulletin après la sortie l'effaçait (KAN-369). **Règle** : pour chaque événement (sortie, retour),
+lister tous les chemins qui l'écrivent (`grep` sur la table et sur le champ), et tester que chacun produit les mêmes effets.

@@ -104,12 +104,12 @@ def creer_contexte(
     service_banque = ServiceBanque(publication)
     service_equipe = ServiceEquipe(publication)
     service_chantier = ServiceChantier(publication)
-    service_paie = ServicePaie(publication)
     params = parametres or service_parametre
     courriel = ServiceCourriel(configuration)
     service_auth = ServiceAuth(hacheur, emetteur, params, publication, courriel)
     service_utilisateur = ServiceUtilisateur(hacheur, params, publication, service_auth)
     service_employee = ServiceEmployee(publication, service_utilisateur)
+    service_paie = ServicePaie(publication, service_utilisateur)
     service_accueil = ServiceAccueil(publication, service_utilisateur.charger)
     service_heures_supp = ServiceHeuresSupp(publication)
     return ContexteAuth(

@@ -279,6 +279,34 @@ def test_l_import_desactive_les_comptes_des_employes_sortis_et_laisse_les_autres
         c.execute(text("UPDATE utilisateur SET employee_id = NULL WHERE id = ANY(:u)"), {"u": list(comptes.values())})
 
 
+def test_l_import_reprend_le_motif_d_une_sortie_deja_enregistree_au_mois(
+    plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
+) -> None:
+    """Sorti avant l'import, présent sans observation : son dernier bulletin porte le motif et la sortie reste."""
+    with plateforme.moteur.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO employe_sortie (employee_id, periode, motif, date_embauche) "
+                "SELECT id, :p, 'Abandon', date_embauche FROM employe WHERE id = :e"
+            ),
+            {"e": jeu.present, "p": jeu.periode_numerique},
+        )
+        c.execute(text("UPDATE employe SET statut = 'INACTIF', chantier_id = NULL WHERE id = :e"), {"e": jeu.present})
+
+    reponse = _importer(plateforme, _entetes(connecter), jeu, _classeur(jeu, avec_retour=False), [], retour=False)
+
+    assert reponse.status_code == 200, reponse.text
+    with plateforme.moteur.connect() as c:
+        observation, statut = c.execute(
+            text(
+                "SELECT p.observation, e.statut FROM paie p JOIN employe e ON e.id = p.employee_id "
+                "WHERE e.id = :e AND p.periode = :p"
+            ),
+            {"e": jeu.present, "p": jeu.periode_numerique},
+        ).one()
+    assert (observation, statut) == ("Abandon", "INACTIF")
+
+
 def test_import_sans_depart_confirme_laisse_les_employes_actifs(
     plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
 ) -> None:
@@ -690,17 +718,28 @@ def test_un_salaire_a_zero_dans_le_fichier_ne_remplace_jamais_celui_de_la_fiche(
 
 
 def test_supprimer_le_mois_importe_efface_ses_departs_et_remet_les_fiches_en_poste(
-    plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
+    plateforme: Plateforme,
+    connecter: Callable[[str, str], dict[str, Any]],
+    creer_utilisateur: Callable[..., tuple[int, str]],
+    jeu: Jeu,
 ) -> None:
     """KAN-340 : supprimer tout le mois retire aussi les départs que son import avait enregistrés (STC et absents)."""
     entetes = _entetes(connecter)
+    compte = creer_utilisateur(prefixe="mois")[0]
+
+    def compte_actif() -> bool:
+        with plateforme.moteur.connect() as c:
+            return bool(c.execute(text("SELECT actif FROM utilisateur WHERE id = :u"), {"u": compte}).scalar_one())
+
     with plateforme.moteur.begin() as c:
+        c.execute(text("UPDATE utilisateur SET employee_id = :e WHERE id = :u"), {"e": jeu.absent, "u": compte})
         c.execute(
             text("INSERT INTO employe_sortie (employee_id, periode, motif) VALUES (:e, :p, 'Abandon')"),
             {"e": jeu.present, "p": jeu.periode_numerique - 1},
         )
     departs = [{"employeId": jeu.stc, "motif": "STC"}, {"employeId": jeu.absent, "motif": "Abandon"}]
     assert _importer(plateforme, entetes, jeu, _classeur(jeu), departs).status_code == 200
+    assert not compte_actif()
 
     suppression = plateforme.client.post(
         "/paie/suppression",
@@ -711,6 +750,7 @@ def test_supprimer_le_mois_importe_efface_ses_departs_et_remet_les_fiches_en_pos
     assert suppression.status_code == 200, suppression.text
     assert _statut(plateforme, jeu.stc) == ("ACTIF", jeu.chantier)
     assert _statut(plateforme, jeu.absent) == ("ACTIF", jeu.chantier)
+    assert compte_actif(), "le départ n'existe plus : les accès reviennent"
     with plateforme.moteur.connect() as c:
         restants = c.execute(
             text("SELECT employee_id, motif FROM employe_sortie WHERE employee_id = ANY(:e)"), {"e": jeu.employes}
@@ -726,6 +766,9 @@ def test_supprimer_le_mois_importe_efface_ses_departs_et_remet_les_fiches_en_pos
     assert restauration.status_code == 201, restauration.text
     assert _statut(plateforme, jeu.stc) == ("INACTIF", None)
     assert _statut(plateforme, jeu.absent) == ("INACTIF", None), "le départ de l'absent revient avec le mois"
+    assert not compte_actif()
+    with plateforme.moteur.begin() as c:  # la fixture supprime l'employé
+        c.execute(text("UPDATE utilisateur SET employee_id = NULL WHERE id = :u"), {"u": compte})
 
 
 @pytest.mark.parametrize(("refusee", "avec_retour"), [("EMPLOYEE_SORTIE", False), ("EMPLOYEE_REEMBAUCHE", True)])

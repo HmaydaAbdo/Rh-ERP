@@ -5,6 +5,7 @@ heures sup suivent ; modifier ensuite le bulletin ne défait pas la sortie."""
 
 # ruff: noqa: F811  (les fixtures `jeu` et `entetes` importées de test_heuresupp sont reprises par nom)
 
+from collections.abc import Callable
 from typing import Any
 
 from conftest import Plateforme
@@ -93,3 +94,63 @@ def test_le_mot_sortie_n_existe_plus_il_est_range_sous_abandon(
     assert reponse.status_code == 200, reponse.text
     assert reponse.json()["observation"] == "Abandon"
     assert _statut_et_sortie(plateforme, jeu.employes[0]) == ("INACTIF", "Abandon")
+
+
+def _compte_lie(p: Plateforme, creer_utilisateur: Callable[..., tuple[int, str]], employe: int) -> int:
+    compte = creer_utilisateur(prefixe="coh")[0]
+    with p.moteur.begin() as c:
+        c.execute(text("UPDATE utilisateur SET employee_id = :e WHERE id = :u"), {"e": employe, "u": compte})
+    return compte
+
+
+def _actif(p: Plateforme, compte: int) -> bool:
+    with p.moteur.connect() as c:
+        return bool(c.execute(text("SELECT actif FROM utilisateur WHERE id = :u"), {"u": compte}).scalar_one())
+
+
+def test_un_depart_constate_par_un_bulletin_coupe_les_acces_et_sa_correction_les_rend(
+    plateforme: Plateforme, jeu: Jeu, entetes: dict[str, str], creer_utilisateur: Callable[..., tuple[int, str]]
+) -> None:
+    employe = jeu.employes[0]
+    compte = _compte_lie(plateforme, creer_utilisateur, employe)
+    try:
+        etats: list[tuple[str, bool]] = []
+        for observation in ("STC", None):
+            bulletin = _bulletin(plateforme, entetes, jeu)
+            reponse = plateforme.client.put(
+                f"/paie/{jeu.bulletins[0]}", headers=entetes, json=_corps_bulletin(jeu, bulletin, observation)
+            )
+            assert reponse.status_code == 200, reponse.text
+            etats.append((_statut_et_sortie(plateforme, employe)[0], _actif(plateforme, compte)))
+        assert etats == [("INACTIF", False), ("ACTIF", True)]
+    finally:
+        with plateforme.moteur.begin() as c:  # la fixture supprime l'employé
+            c.execute(text("UPDATE utilisateur SET employee_id = NULL WHERE id = :u"), {"u": compte})
+
+
+def test_un_bulletin_saisi_apres_la_sortie_porte_son_motif_et_ne_la_defait_pas(
+    plateforme: Plateforme, jeu: Jeu, entetes: dict[str, str]
+) -> None:
+    """La RH enregistre la sortie avant la paie du mois : le dernier bulletin la reprend au lieu de l'effacer."""
+    employe = jeu.employes[0]
+    assert plateforme.client.delete(f"/paie/{jeu.bulletins[0]}", headers=entetes).status_code == 204
+    with plateforme.moteur.begin() as c:  # le mois d'essai est futur : l'écran refuserait d'y poser la sortie
+        c.execute(
+            text(
+                "INSERT INTO employe_sortie (employee_id, periode, motif, date_embauche) "
+                "SELECT id, :p, 'STC', date_embauche FROM employe WHERE id = :e"
+            ),
+            {"e": employe, "p": PERIODE},
+        )
+        c.execute(
+            text("UPDATE employe SET statut = 'INACTIF', chantier_id = NULL, equipe_id = NULL WHERE id = :e"),
+            {"e": employe},
+        )
+    corps = _corps_bulletin(jeu, {"version": 0}, None) | {"employeeId": employe, "periode": MOIS}
+    del corps["version"]
+
+    reponse = plateforme.client.post("/paie", headers=entetes, json=corps)
+
+    assert reponse.status_code == 201, reponse.text
+    assert _statut_et_sortie(plateforme, employe) == ("INACTIF", "STC")
+    assert reponse.json()["observation"] == "STC"

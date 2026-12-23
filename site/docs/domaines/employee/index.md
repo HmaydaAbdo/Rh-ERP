@@ -405,6 +405,7 @@ production du 18/12/2026 : aucune incohérence entre fiche, sorties, bulletins e
 |---|---|---|---|
 | Employé → | Paie | la sortie (création, correction, annulation) pose ou retire le motif du bulletin du mois | `employee/propagation.py` |
 | Employé → | Heures sup. | la sortie applique la règle STC à la ligne du mois ; le salaire de référence est figé à l'import | `heuresupp/ecouteur.py` |
+| Heures sup. → | Employé | l'import crée une fiche ou aligne un nom sur confirmation, avec les droits d'Employés | `heuresupp/import_service.py` |
 | Heures sup. → | Employé | un salaire vide ou inutilisable se complète depuis la saisie ou l'import des heures sup., avec les droits d'Employés ; un salaire utilisable n'est jamais remplacé (KAN-355) | `heuresupp/salaire.py` |
 | Employé → | Chantier, Équipe, Fonction, Banque | effectifs lus en direct ; une référence utilisée ne se supprime pas ; un chantier clôturé se réactive à l'affectation, sur confirmation | services des domaines propriétaires |
 | Employé → | STC / Sortie, Entrants, Cycles | départs et périodes lus en direct | `employee/periodes.py` |
@@ -412,6 +413,8 @@ production du 18/12/2026 : aucune incohérence entre fiche, sorties, bulletins e
 | Employé → | Documents | attestation et domiciliation (en poste), certificat de travail (sorti) | `employee/attestation.py`, `employee/domiciliation.py`, `employee/certificat.py` |
 | Employé → | IA | outils MCP de lecture, mêmes masques que l'API | `mcp/outils_employe.py` |
 | → Employé | Paie (import) | la fiche suit le dernier mois importé (fonction, chantier, équipe), création, retour en poste, départ proposé ou constaté | `paie/fiche_employe.py`, `paie/import_service.py` |
+| → Employé | Paie (bulletin à la main) | le dernier bulletin aligne fonction, chantier et équipe ; STC ou Abandon constate le départ ; un bulletin saisi après une sortie en reprend le motif (KAN-369) | `paie/fiche_employe.py` |
+| → Employé | Paie (tous ces cas) | les comptes de connexion suivent chaque changement de statut (KAN-369) | `paie/fiche_employe.py`, `employee/comptes.py` |
 | → Employé | Paie (suppression d'un mois) | retire les départs du mois importé, les rétablit à la restauration | `paie/fiche_employe.py` |
 | → Employé | Chantier, Équipe, Fonction, Banque | libellés lus en direct, aucune copie | façades |
 | → Employé | Documents | civilité retenue sur la fiche (droit Identité) ; dates CNSS de la période quittée (droit CNSS) | `employee/router.py` |
@@ -428,7 +431,7 @@ statuts) :
 |---|---|---|
 | Paie | `observation` du bulletin du mois de sortie | prend exactement le motif (« STC » ou « Abandon »), en **écrasant** l'ancienne observation ; « Rétablir en poste » retire le marqueur |
 | Heures supplémentaires | indicateur STC/Abandon, STC (DH) et Net à payer de la ligne du mois | recalculés par `heuresupp/ecouteur.py` ; le forfait est conservé |
-| Comptes de connexion | accès de l'employé | désactivés à la sortie (aussi par l'import de paie), réactivés au rétablissement en poste |
+| Comptes de connexion | accès de l'employé | désactivés à la sortie, qu'elle vienne de la fiche, d'un import ou d'un bulletin ; réactivés au rétablissement en poste et quand la paie retire le départ |
 
 Les autres lectures (effectifs de chantier, CNSS à déclarer, Cycles d'emploi, Sorties du mois, IA et MCP) partent de
 `employe_sortie` et du statut en direct : rien à synchroniser. Dans l'autre sens, un bulletin marqué « STC » ou

@@ -20,16 +20,17 @@ import BpmnViewer from "@site/src/components/BpmnViewer";
 - Un ancien employé présent dans le fichier est un **retour** : on lui donne une nouvelle date d'embauche.
 - Un employé payé le mois précédent et absent du fichier est proposé en **Abandon**. Une ligne marquée STC est proposée en **STC**. Chaque départ se confirme.
 - Un bulletin ne peut pas être antérieur à l'embauche.
+- Un bulletin saisi ou corrigé à la main suit la même règle : le plus récent met la fiche à jour, un bulletin plus ancien ne la change pas.
 
 ## Ce que ce processus change ailleurs
 
 | Module touché | Effet |
 |---|---|
 | Employé | fonction, chantier et équipe suivent la paie ; salaire corrigé après confirmation ; fiches créées, retours et départs enregistrés |
-| Comptes d'accès | les comptes des employés sortis sont désactivés |
+| Comptes d'accès | les comptes des employés sortis sont désactivés ; ils sont rendus si le départ est retiré avec son bulletin ou son mois |
 | Entrants, STC / Sortie | les mouvements du mois se calculent depuis les bulletins et les départs |
 
 ## Ce que les autres modules changent ici
 
-Une sortie enregistrée sur la fiche marque le bulletin du même mois. Supprimer un mois de paie retire les départs qu'il
+Une sortie enregistrée sur la fiche marque le bulletin du même mois, qu'il existe déjà ou qu'il arrive ensuite. Supprimer un mois de paie retire les départs qu'il
 avait enregistrés ; le rétablir les remet.

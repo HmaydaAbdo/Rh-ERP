@@ -15,6 +15,7 @@ from staport.domains.common.optimiste import verifier_version
 from staport.domains.common.pagination import Pagination
 from staport.domains.common.schemas import Page, creer_page
 from staport.domains.employee.assistants import autoriser_depart_par_bulletin
+from staport.domains.employee.comptes import ComptesEmploye
 from staport.domains.employee.droits import DroitsEmploye
 from staport.domains.employee.exceptions import EmployeeIntrouvable
 from staport.domains.employee.models import Employee, EmployeeSortie, EmployeeStatut
@@ -40,8 +41,14 @@ from .exceptions import (
     ReembaucheRequise,
     ReferenceInvalide,
 )
-from .fiche_employe import aligner_fiche, retablir_departs_importes, retirer_departs_du_mois_importe
+from .fiche_employe import (
+    aligner_fiche,
+    motif_du_depart,
+    retablir_departs_importes,
+    retirer_departs_du_mois_importe,
+)
 from .models import Paie
+from .observation import est_sortie
 from .periode import afficher_periode, mois_precedent
 from .schemas import (
     DimensionPaie,
@@ -321,8 +328,9 @@ def _total(actuel: PaieKpi, ancien: PaieKpi) -> PaieComparaisonTotal:
 
 
 class ServicePaie:
-    def __init__(self, auditeur: Auditeur):
+    def __init__(self, auditeur: Auditeur, comptes: ComptesEmploye | None = None):
         self._auditeur = auditeur
+        self._comptes = comptes
 
     async def rechercher(self, s: AsyncSession, c: PaieRecherche | None, p: Pagination) -> Page[PaieReponse]:
         async with s.begin():
@@ -348,9 +356,11 @@ class ServicePaie:
             await self._verifier_embauche(s, employe, r.periode)
             await self._verifier_references(s, r.equipe_id, r.fonction_id, r.chantier_id)
             x = Paie(**r.model_dump())
+            if not est_sortie(x.observation) and (motif := await motif_du_depart(s, x.employee_id, x.periode)):
+                x.observation = motif  # sortie enregistrée avant la paie du mois : le dernier bulletin la reprend
             s.add(x)
             await s.flush()
-            if await aligner_fiche(s, r.employee_id, {x.periode}):
+            if await aligner_fiche(s, r.employee_id, {x.periode}, self._comptes):
                 autoriser_depart_par_bulletin(droits)
             cible.identifiant = x.id
             return rep((await repository.fiches(s, [x]))[0])
@@ -366,7 +376,7 @@ class ServicePaie:
             for k, v in r.model_dump(exclude={"version", "employee_id", "periode"}).items():
                 setattr(x, k, v)
             await s.flush()
-            if await aligner_fiche(s, x.employee_id, {x.periode}):
+            if await aligner_fiche(s, x.employee_id, {x.periode}, self._comptes):
                 autoriser_depart_par_bulletin(droits)
             await ecouteur_heures_supp.paie_modifiee(s, x.id, x.observation)
             return rep((await repository.fiches(s, [x]))[0])
@@ -427,7 +437,7 @@ class ServicePaie:
                 await s.flush()
             except IntegrityError as e:
                 raise PaieLiee("Une contrainte d'intégrité empêche cette opération.") from e
-            if await aligner_fiche(s, x.employee_id, {x.periode}):
+            if await aligner_fiche(s, x.employee_id, {x.periode}, self._comptes):
                 autoriser_depart_par_bulletin(droits)
 
     async def supprimer_groupe(
@@ -447,8 +457,10 @@ class ServicePaie:
             for bulletin in groupe:
                 await s.delete(bulletin)
             await s.flush()
-            changes = [await retirer_departs_du_mois_importe(s, periode) for periode in sorted(periodes)]
-            changes += [await aligner_fiche(s, employee_id, periodes) for employee_id in sorted(employes)]
+            changes = [await retirer_departs_du_mois_importe(s, periode, self._comptes) for periode in sorted(periodes)]
+            changes += [
+                await aligner_fiche(s, employee_id, periodes, self._comptes) for employee_id in sorted(employes)
+            ]
             if any(changes):
                 autoriser_depart_par_bulletin(droits)
             cible.nombre_elements = len(groupe)
@@ -470,9 +482,9 @@ class ServicePaie:
                 raise PaieGroupeRestaurationConflit(1) from e
             periodes_restaurees = {bulletin.periode for bulletin in bulletins}
             sorties = await suppressions_liees(s, identifiant_entree, "EmployeeSortie")
-            changes = [await retablir_departs_importes(s, sorties)]
+            changes = [await retablir_departs_importes(s, sorties, self._comptes)]
             changes += [
-                await aligner_fiche(s, employee_id, periodes_restaurees)
+                await aligner_fiche(s, employee_id, periodes_restaurees, self._comptes)
                 for employee_id in sorted({bulletin.employee_id for bulletin in bulletins})
             ]
             if any(changes):

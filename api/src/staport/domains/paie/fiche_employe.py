@@ -11,6 +11,9 @@ modification, suppression, restauration) :
   dont plus aucun départ ne reste (bulletin STC corrigé ou supprimé) redevient ACTIF ;
 - un bulletin d'un mois plus ancien que le dernier ne change jamais la fiche ; pour un employé réembauché, les
   bulletins et les départs d'avant sa date d'embauche (période close) ne la changent pas non plus.
+
+Quand la fiche passe à « Sorti », les comptes de connexion de la personne sont désactivés ; quand le départ disparaît,
+ils sont réactivés, comme par « Sortie » et « Rétablir en poste » (KAN-369).
 """
 
 from collections.abc import Collection, Mapping
@@ -20,6 +23,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from staport.domains.chantier.models import Chantier
+from staport.domains.employee.comptes import ComptesEmploye
 from staport.domains.employee.models import Employee, EmployeeSortie, EmployeeStatut
 from staport.domains.employee.periodes import mois
 from staport.domains.equipe.models import Equipe
@@ -34,7 +38,32 @@ def _motif(observation: str | None) -> str:
     return motif_de_observation(observation) or MOTIF_ABANDON
 
 
-async def aligner_fiche(s: AsyncSession, employee_id: int, periodes_touchees: Collection[int]) -> bool:
+async def motif_du_depart(s: AsyncSession, employee_id: int, periode: int) -> str | None:
+    """Le motif de la sortie déjà enregistrée à ce mois : le bulletin saisi ensuite le porte, il ne la défait pas."""
+    return (
+        await s.execute(
+            select(EmployeeSortie.motif).where(
+                EmployeeSortie.employee_id == employee_id, EmployeeSortie.periode == periode
+            )
+        )
+    ).scalar_one_or_none()
+
+
+async def _suivre_comptes(
+    s: AsyncSession, comptes: ComptesEmploye | None, employe: Employee, avant: EmployeeStatut
+) -> None:
+    """Le statut vient de changer : les comptes de connexion suivent, comme pour une sortie saisie sur la fiche."""
+    if comptes is None or employe.statut == avant:
+        return
+    if employe.statut == EmployeeStatut.INACTIF:
+        await comptes.desactiver_comptes_employe(s, employe.id)
+    else:
+        await comptes.reactiver_comptes_employe(s, employe.id)
+
+
+async def aligner_fiche(
+    s: AsyncSession, employee_id: int, periodes_touchees: Collection[int], comptes: ComptesEmploye | None = None
+) -> bool:
     """Remet la fiche en accord avec ses bulletins (idempotent), et les départs des mois touchés avec leurs bulletins.
 
     Seuls les départs des mois écrits, modifiés ou supprimés suivent leur bulletin : un départ d'un autre mois (import,
@@ -86,6 +115,7 @@ async def aligner_fiche(s: AsyncSession, employee_id: int, periodes_touchees: Co
             await s.flush()
             return depart_change
         pertinents = {periode for periode in periodes_depart if periode >= debut}
+    avant = employe.statut
     employe.fonction_id = dernier.fonction_id
     reste_sorti = employe.statut == EmployeeStatut.INACTIF and bool(pertinents)
     if reste_sorti or any(periode >= dernier.periode for periode in pertinents):
@@ -97,10 +127,11 @@ async def aligner_fiche(s: AsyncSession, employee_id: int, periodes_touchees: Co
         employe.chantier_id = dernier.chantier_id
         employe.equipe_id = dernier.equipe_id
     await s.flush()
+    await _suivre_comptes(s, comptes, employe, avant)
     return depart_change
 
 
-async def retirer_departs_du_mois_importe(s: AsyncSession, periode: int) -> bool:
+async def retirer_departs_du_mois_importe(s: AsyncSession, periode: int, comptes: ComptesEmploye | None = None) -> bool:
     """Le mois n'a plus aucun bulletin : les départs que son import avait enregistrés disparaissent avec lui (KAN-340).
 
     L'employé d'un tel départ redevient « En poste » avec la date d'embauche, le chantier et l'équipe que le départ
@@ -148,11 +179,15 @@ async def retirer_departs_du_mois_importe(s: AsyncSession, periode: int) -> bool
         employe.statut = EmployeeStatut.ACTIF
         employe.chantier_id = chantier
         employe.equipe_id = equipe
+        await s.flush()
+        await _suivre_comptes(s, comptes, employe, EmployeeStatut.INACTIF)
     await s.flush()
     return bool(departs)
 
 
-async def retablir_departs_importes(s: AsyncSession, instantanes: Collection[Mapping[str, Any]]) -> bool:
+async def retablir_departs_importes(
+    s: AsyncSession, instantanes: Collection[Mapping[str, Any]], comptes: ComptesEmploye | None = None
+) -> bool:
     """Mois restauré : les départs d'import retirés avec lui reviennent, et leurs employés ressortent (KAN-340).
 
     Rien n'est rétabli pour une personne dont la situation a changé depuis : réembauchée, déjà sortie ou avec un départ
@@ -187,6 +222,8 @@ async def retablir_departs_importes(s: AsyncSession, instantanes: Collection[Map
         employe.statut = EmployeeStatut.INACTIF
         employe.chantier_id = None
         employe.equipe_id = None
+        await s.flush()
+        await _suivre_comptes(s, comptes, employe, EmployeeStatut.ACTIF)
         retablis = True
     await s.flush()
     return retablis

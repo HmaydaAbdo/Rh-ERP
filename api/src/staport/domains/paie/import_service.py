@@ -28,6 +28,7 @@ from staport.domains.equipe.models import Equipe
 from staport.domains.function.models import Fonction
 
 from .exceptions import ErreurImportPaie, raison_avant_embauche
+from .fiche_employe import motif_du_depart
 from .models import Paie
 from .observation import MOTIF_ABANDON, MOTIFS_SORTIE, est_sortie, motif_de_observation, normaliser_observation
 from .periode import afficher_periode, mois_precedent, mois_suivant
@@ -903,10 +904,15 @@ class ServiceImportPaie:
                     employe.fonction_id = fonction_id
                     changement = True
                 if employe.statut == EmployeeStatut.INACTIF and cin not in retours_cins:
-                    # Sorti au mois importé : son dernier salaire s'enregistre, la fiche reste sans affectation.
+                    # Sorti au mois importé : son dernier salaire s'enregistre, la fiche reste sans affectation. Le
+                    # bulletin porte le motif de la sortie, sinon le modifier ensuite la déferait (KAN-369).
                     if changement:
                         employes_mis_a_jour += 1
-                    session.add(self._bulletin(employe.id, periode, fonction_id, chantier_id, equipe, ligne))
+                    bulletin = self._bulletin(employe.id, periode, fonction_id, chantier_id, equipe, ligne)
+                    if not est_sortie(bulletin.observation):
+                        motif = await motif_du_depart(session, employe.id, periode)
+                        bulletin.observation = motif or bulletin.observation
+                    session.add(bulletin)
                     continue
                 if employe.chantier_id != chantier_id:
                     employe.chantier_id = chantier_id
