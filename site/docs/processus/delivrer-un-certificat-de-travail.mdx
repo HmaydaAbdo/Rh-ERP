@@ -8,7 +8,7 @@ import BpmnViewer from "@site/src/components/BpmnViewer";
 
 # Délivrer un certificat de travail
 
-**Acteur** : le chargé RH ou l'administrateur (`DOCUMENT_ADMIN_EDITER`, `EMPLOYEE_READ` et la lecture CNSS). **Quand** : une personne qui a quitté l'entreprise, en STC ou en abandon, demande son certificat.
+**Acteur** : le chargé RH, le gestionnaire de paie ou l'administrateur (`DOCUMENT_ADMIN_EDITER`, `EMPLOYEE_READ` et `DOCUMENT_TRAVAIL_EDITER`). **Quand** : une personne qui a quitté l'entreprise, en STC ou en abandon, demande son certificat.
 
 <BpmnViewer src="bpmn/delivrer-un-certificat-de-travail.bpmn" />
 
@@ -19,6 +19,8 @@ import BpmnViewer from "@site/src/components/BpmnViewer";
 - « Depuis le … jusqu'au … » reprend le **début et la fin de la déclaration CNSS** de la période quittée.
 - Une personne partie plusieurs fois a un certificat par période. La dernière est proposée.
 - Tant qu'une des deux dates ou le matricule manque, le certificat est bloqué et la page dit ce qui manque.
+- Le gestionnaire de paie délivre le certificat sans voir la CNSS dans le tableau ni sur la fiche ; si une date manque, le
+  chargé RH la complète.
 - Les dates se saisissent sur place avec le droit de modifier la CNSS, ou arrivent par
   l'[import des déclarations](./importer-les-declarations-cnss.mdx).
 - Le document est un Word : on le relit, on le retouche au besoin, puis on l'imprime.

@@ -19,7 +19,7 @@ const ANCIENNE: PeriodeEmploi = {
   dateDeclarationCnss: '2024-02-05', dateFinDeclarationCnss: '2024-06-30'
 };
 const DERNIERE: PeriodeEmploi = { ...ANCIENNE, numero: 2, dateEmbauche: '2024-09-02', sortie: '2025-03', dateDeclarationCnss: '2024-09-10', dateFinDeclarationCnss: null };
-const CNSS = ['EMPLOYEE_CNSS_READ', 'EMPLOYEE_CNSS_WRITE', 'EMPLOYEE_UPDATE'];
+const CNSS = ['DOCUMENT_TRAVAIL_EDITER', 'EMPLOYEE_CNSS_READ', 'EMPLOYEE_CNSS_WRITE', 'EMPLOYEE_UPDATE'];
 
 describe('raisonsCertificatImpossible', () => {
   it('accepte une période terminée et complète, et nomme chaque manque', () => {
@@ -38,16 +38,19 @@ describe('raisonsCertificatImpossible', () => {
 });
 
 describe('CertificatTravailComponent', () => {
-  const service = { getById: vi.fn(), periodes: vi.fn(), search: vi.fn(), certificatTravail: vi.fn(), declarerPeriode: vi.fn() };
+  const service = { dossierTravail: vi.fn(), search: vi.fn(), certificatTravail: vi.fn(), declarerPeriode: vi.fn() };
 
   afterEach(() => vi.restoreAllMocks());
 
   async function afficher(periodes: PeriodeEmploi[], permissions: string[] = CNSS) {
-    service.getById.mockReset().mockReturnValue(of(SORTI));
-    service.periodes.mockReset().mockReturnValue(of(periodes));
+    service.dossierTravail.mockReset().mockReturnValue(of({ employe: SORTI, periodes }));
     service.search.mockReset().mockReturnValue(of({ content: [SORTI], page: { totalElements: 1, number: 0, size: 20, totalPages: 1 } }));
     service.certificatTravail.mockReset().mockReturnValue(of(new Blob(['PK'])));
-    service.declarerPeriode.mockReset().mockReturnValue(of(periodes.map((p) => ({ ...p, dateFinDeclarationCnss: '2025-03-31' }))));
+    // La réponse suit les droits de la fiche (mois de sortie masqué) : la page relit son dossier.
+    service.declarerPeriode.mockReset().mockImplementation(() => {
+      service.dossierTravail.mockReturnValue(of({ employe: SORTI, periodes: periodes.map((p) => ({ ...p, dateFinDeclarationCnss: '2025-03-31' })) }));
+      return of(periodes.map((p) => ({ ...p, sortie: null })));
+    });
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -64,9 +67,9 @@ describe('CertificatTravailComponent', () => {
     };
     await stabiliser();
     const composant = fixture.componentInstance as unknown as {
-      form: { employeeId: () => { value: { set(v: number): void } }; sortie: () => { value: { (): string | null; set(v: string): void } } };
+      form: { employeeId: () => { value: { set(v: number): void } }; sortie: () => { value: { (): string | null; set(v: string): void } }; civilite: () => { value: { (): string | null; set(v: string): void } } };
     };
-    if (permissions.includes('EMPLOYEE_CNSS_READ')) {
+    if (permissions.includes('DOCUMENT_TRAVAIL_EDITER')) {
       composant.form.employeeId().value.set(9);
       await stabiliser();
     }
@@ -96,7 +99,8 @@ describe('CertificatTravailComponent', () => {
   });
 
   it('se débloque sur place quand la fin est saisie', async () => {
-    const { page, stabiliser, envoyer } = await afficher([DERNIERE]);
+    const { page, composant, stabiliser, envoyer } = await afficher([DERNIERE]);
+    composant.form.civilite().value.set('MONSIEUR');
     const bouton = (texte: string) => Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === texte)!;
 
     page.querySelector<HTMLButtonElement>('app-employee-declaration-periode button')!.click();
@@ -109,18 +113,22 @@ describe('CertificatTravailComponent', () => {
     bouton('Enregistrer').click();
     await stabiliser();
 
-    expect(service.declarerPeriode).toHaveBeenCalledWith(9, { sortie: '2025-03', dateDeclarationCnss: '2024-09-10', dateFinDeclarationCnss: '2025-04-02' });
+    expect(service.declarerPeriode).toHaveBeenCalledWith(9, { numero: 2, dateDeclarationCnss: '2024-09-10', dateFinDeclarationCnss: '2025-04-02' });
+    expect(composant.form.civilite().value()).toBe('MONSIEUR');
     expect(envoyer().disabled).toBe(false);
   });
 
-  it('sans la lecture CNSS dit quel droit demander, sans l’écriture ne propose pas la saisie', async () => {
+  it('sans le droit des documents dit lequel demander ; avec lui seul, sans la CNSS, délivre mais ne propose pas la saisie', async () => {
     const { page } = await afficher([DERNIERE], []);
-    expect(page.textContent).toContain('Demandez la lecture CNSS à l’administrateur');
+    expect(page.textContent).toContain('Demandez le droit « Éditer l’attestation et le certificat de travail »');
     expect(page.querySelector('form')).toBeNull();
 
     TestBed.resetTestingModule();
-    const lecture = await afficher([DERNIERE], ['EMPLOYEE_CNSS_READ']);
+    const lecture = await afficher([ANCIENNE, DERNIERE], ['DOCUMENT_TRAVAIL_EDITER']);
     expect(lecture.page.textContent).toContain('Demandez au chargé RH de compléter les dates CNSS.');
     expect(lecture.page.querySelector('app-employee-declaration-periode button')).toBeNull();
+    lecture.composant.form.sortie().value.set('2024-06');
+    await lecture.stabiliser();
+    expect(lecture.envoyer().disabled).toBe(false);
   });
 });

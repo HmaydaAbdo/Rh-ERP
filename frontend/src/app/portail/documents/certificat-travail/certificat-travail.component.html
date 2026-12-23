@@ -2,8 +2,8 @@
   <div class="app-page__header"><h1>Documents administratifs</h1></div>
   <app-documents-nav />
 
-  @if (!voitCnss()) {
-    <stp-message severity="warn" text="Le certificat imprime le matricule et les dates de déclaration CNSS, que vos droits ne permettent pas de lire. Demandez la lecture CNSS à l’administrateur." />
+  @if (!autorise()) {
+    <stp-message severity="warn" text="Vos droits ne permettent pas de délivrer le certificat de travail. Demandez le droit « Éditer l’attestation et le certificat de travail » à l’administrateur." />
   } @else {
     <form [formRoot]="form" class="app-form__grid">
       <div class="app-form__section">
@@ -19,9 +19,9 @@
 
       @if (chargement()) {
         <stp-message class="app-form__wide" text="Chargement de la fiche…" />
-      } @else if (fiche.error() || periodes.error()) {
+      } @else if (dossier.error()) {
         <stp-message class="app-form__wide" severity="error" text="La fiche de l’employé n’a pas pu être chargée." />
-      } @else if (fiche.value(); as employe) {
+      } @else if (employe(); as employe) {
         @if (choixPeriodes().length > 1) {
           <div class="field app-form__wide">
             <label for="certificat-periode">Période d’emploi</label>
@@ -42,7 +42,7 @@
           <stp-message class="app-form__wide" severity="warn" [text]="'Certificat impossible : ' + raisons().join(' ; ') + '. ' + conseil()" />
         }
         @if (employe.statut !== 'ACTIF' && periode(); as p) {
-          <app-employee-declaration-periode class="app-form__wide" [employeId]="employe.id" [periode]="p" (modifiee)="periodes.set($event)" />
+          <app-employee-declaration-periode class="app-form__wide" [employeId]="employe.id" [periode]="p" (modifiee)="dossier.reload()" />
         }
       }
 

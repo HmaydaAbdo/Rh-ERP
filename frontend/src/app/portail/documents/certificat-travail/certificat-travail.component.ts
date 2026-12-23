@@ -59,8 +59,13 @@ export class CertificatTravailComponent {
   private readonly employeeService = inject(EmployeeService);
   private readonly notifications = inject(NotificationService);
   private readonly droits = inject(EmployeeDroits);
-  protected readonly voitCnss = this.droits.voitCnss;
-  protected readonly employes = employesPourDocument(this.employeeService, raisonsFiche, 'INACTIF');
+  protected readonly autorise = this.droits.delivreDocumentsTravail;
+  // La liste suit les droits de la fiche : sans la CNSS, seul « encore en poste » s'y lit.
+  protected readonly employes = employesPourDocument(
+    this.employeeService,
+    (employe) => raisonsFiche(employe).filter((raison) => this.droits.voitCnss() || raison === EMPLOYE_EN_POSTE),
+    'INACTIF'
+  );
   protected readonly civiliteOptions = CIVILITE_OPTIONS;
   protected readonly generation = signal(false);
 
@@ -75,30 +80,30 @@ export class CertificatTravailComponent {
   );
   private readonly employeeId = computed(() => this.modele().employeeId);
 
-  protected readonly fiche = rxResource({
+  /** La fiche et ses périodes, avec ce que le certificat imprime ; relues après la saisie des dates. */
+  protected readonly dossier = rxResource({
     params: () => this.employeeId() ?? undefined,
-    stream: ({ params }) => this.employeeService.getById(params)
+    stream: ({ params }) => this.employeeService.dossierTravail(params)
   });
-  protected readonly periodes = rxResource({
-    params: () => this.employeeId() ?? undefined,
-    stream: ({ params }) => this.employeeService.periodes(params)
-  });
+  protected readonly employe = computed(() => (this.dossier.hasValue() ? this.dossier.value().employe : undefined));
+  private readonly employeCharge = computed(() => this.employe()?.id);
   /** Les périodes terminées, de la plus récente à la plus ancienne. */
   private readonly terminees = computed(() =>
-    this.periodes.hasValue() ? this.periodes.value().filter((p) => !p.enCours && p.sortie !== null).reverse() : []
+    this.dossier.hasValue() ? this.dossier.value().periodes.filter((p) => !p.enCours && p.sortie !== null).reverse() : []
   );
   protected readonly choixPeriodes = computed(() =>
     this.terminees().map((p) => ({ value: p.sortie, label: `Sortie en ${libellePeriode(p.sortie)}` }))
   );
   protected readonly periode = computed(() => this.terminees().find((p) => p.sortie === this.modele().sortie) ?? null);
-  protected readonly chargement = computed(() => this.fiche.isLoading() || this.periodes.isLoading());
+  protected readonly chargement = computed(() => this.dossier.status() === 'loading');
   protected readonly raisons = computed(() => {
-    const employe = this.fiche.hasValue() ? this.fiche.value() : undefined;
-    return employe && !this.chargement() ? raisonsCertificatImpossible(employe, this.periode()) : [];
+    const employe = this.employe();
+    return employe ? raisonsCertificatImpossible(employe, this.periode()) : [];
   });
   protected readonly conseil = computed(() => {
-    const employe = this.fiche.hasValue() ? this.fiche.value() : undefined;
+    const employe = this.employe();
     if (!employe || employe.statut === 'ACTIF') return '';
+    if (!employe.matriculeCnss && !this.droits.ecrit('CNSS')) return 'Demandez au chargé RH de compléter la CNSS.';
     if (!employe.matriculeCnss || this.periode() === null) return 'Complétez la fiche depuis l’écran Employés.';
     return this.droits.peutModifier() && this.droits.ecrit('CNSS')
       ? 'Complétez les dates ci-dessous, ou importez-les depuis l’écran Employés.'
@@ -107,10 +112,10 @@ export class CertificatTravailComponent {
   protected readonly libellePeriode = libellePeriode;
 
   constructor() {
+    // La civilité de la fiche est proposée au choix de l'employé, pas quand le dossier est relu.
     effect(() => {
-      const employe = this.fiche.hasValue() ? this.fiche.value() : undefined;
-      if (employe) {
-        untracked(() => this.form.civilite().value.set(employe.civilite));
+      if (this.employeCharge() !== undefined) {
+        untracked(() => this.form.civilite().value.set(this.employe()?.civilite ?? null));
       }
     });
     // La dernière période est proposée ; un choix encore valable reste après la saisie de ses dates.
@@ -126,7 +131,7 @@ export class CertificatTravailComponent {
 
   private telecharger(): void {
     const { employeeId, sortie, civilite } = this.modele();
-    const employe = this.fiche.hasValue() ? this.fiche.value() : undefined;
+    const employe = this.employe();
     if (employeeId === null || sortie === null || civilite === null || !employe || this.raisons().length > 0) {
       return;
     }

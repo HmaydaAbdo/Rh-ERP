@@ -23,7 +23,7 @@ const EMPLOYES: Employee[] = [
 
 const page = (content: Employee[]) => ({ content, page: { size: 10, number: 0, totalElements: content.length, totalPages: 1 } });
 
-const TOUTES = ['EMPLOYEE_READ', 'EMPLOYEE_UPDATE', 'EMPLOYEE_DELETE', 'EMPLOYEE_SORTIE', 'EMPLOYEE_REEMBAUCHE', 'EMPLOYEE_EMPLOI_WRITE'];
+const TOUTES = ['EMPLOYEE_READ', 'EMPLOYEE_SORTIE_READ', 'EMPLOYEE_UPDATE', 'EMPLOYEE_DELETE', 'EMPLOYEE_SORTIE', 'EMPLOYEE_REEMBAUCHE', 'EMPLOYEE_EMPLOI_WRITE'];
 
 describe('EmployeeListComponent', () => {
   let harness: RouterTestingHarness;
@@ -35,7 +35,7 @@ describe('EmployeeListComponent', () => {
   const lancer = (nom: string, action: string): void => actionsDe(nom).find((a) => a.label === action)!.command();
   const criteres = () => service.search.mock.lastCall![0];
 
-  async function afficher(url = '/employees', permissions: string[] = TOUTES, roles: string[] = []): Promise<void> {
+  async function afficher(url = '/employees', permissions: string[] = TOUTES): Promise<void> {
     service = {
       search: vi.fn().mockReturnValue(of(page(EMPLOYES))),
       delete: vi.fn().mockReturnValue(of(undefined)),
@@ -45,7 +45,7 @@ describe('EmployeeListComponent', () => {
       providers: [
         provideRouter([{ path: 'employees', component: EmployeeListComponent }]),
         { provide: LOCALE_ID, useValue: 'fr-FR' },
-        fournirPermissions(permissions, roles).providers,
+        fournirPermissions(permissions).providers,
         { provide: EmployeeService, useValue: service }
       ]
     });
@@ -79,29 +79,30 @@ describe('EmployeeListComponent', () => {
     expect(Array.from(racine().querySelectorAll('.ag-header-cell')).map((th) => th.textContent?.trim())).not.toContain('Salaire');
   });
 
-  describe('colonnes selon le rôle (KAN-368)', () => {
+  describe('colonnes selon les permissions (KAN-368)', () => {
     const LECTURES = ['EMPLOYEE_PERSONNEL_READ', 'EMPLOYEE_CNSS_READ', 'EMPLOYEE_BANQUE_READ'];
     const COMMUNES = ['nomPrenom', 'statut', 'cin', 'fonction', 'chantier', 'equipe', 'dateEmbauche', 'banque', 'rib', 'civilite', 'dateNaissance', 'anciennete', 'periodeSortie', 'motifSortie'];
+    const SANS_SORTIE = TOUTES.filter((droit) => droit !== 'EMPLOYEE_SORTIE_READ');
     const CNSS = ['matriculeCnss', 'dateDeclarationCnss', 'dateFinDeclarationCnss'];
     const colonnes = () => (harness.routeDebugElement!.componentInstance as EmployeeListComponent)['columns'];
     const proposees = () => colonnes().all.map((c) => c.field).sort();
 
     afterEach(() => localStorage.clear());
 
-    it('donne toutes les colonnes à l’administrateur, même s’il est aussi gestionnaire de paie', async () => {
-      await afficher('/employees', [...TOUTES, ...LECTURES, 'EMPLOYEE_REMUNERATION_READ'], ['SYSTEM_ADMIN', 'PAIE_MANAGER']);
+    it('donne toutes les colonnes à qui a toutes les lectures', async () => {
+      await afficher('/employees', [...TOUTES, ...LECTURES, 'EMPLOYEE_REMUNERATION_READ']);
 
       expect(proposees()).toEqual([...COMMUNES, ...CNSS, 'salaire'].sort());
     });
 
-    it('donne au gestionnaire de paie le salaire, sans la banque ni la CNSS qu’il a pourtant le droit de lire', async () => {
-      await afficher('/employees', [...TOUTES, 'EMPLOYEE_PERSONNEL_READ', 'EMPLOYEE_CNSS_READ', 'EMPLOYEE_REMUNERATION_READ'], ['PAIE_MANAGER']);
+    it('donne au gestionnaire de paie le salaire et la sortie, sans la banque ni la CNSS', async () => {
+      await afficher('/employees', [...TOUTES, 'EMPLOYEE_PERSONNEL_READ', 'EMPLOYEE_REMUNERATION_READ']);
 
       expect(proposees()).toEqual([...COMMUNES.filter((c) => !['banque', 'rib'].includes(c)), 'salaire'].sort());
     });
 
     it('donne au Chargé RH la CNSS, sans le salaire ni la sortie', async () => {
-      await afficher('/employees', [...TOUTES, ...LECTURES], ['CHARGE_RH']);
+      await afficher('/employees', [...SANS_SORTIE, ...LECTURES]);
 
       expect(proposees()).toEqual([...COMMUNES.filter((c) => !c.endsWith('Sortie')), ...CNSS].sort());
     });
@@ -112,9 +113,9 @@ describe('EmployeeListComponent', () => {
       expect(proposees()).toEqual(COMMUNES.filter((c) => !['banque', 'rib', 'dateNaissance'].includes(c)).sort());
     });
 
-    it('réunit les colonnes par thème, dans l’ordre choisi, sans les thèmes que le rôle ne voit pas', async () => {
+    it('réunit les colonnes par thème, dans l’ordre choisi, sans les thèmes que l’utilisateur ne voit pas', async () => {
       const themes = () => [...new Set(Array.from(racine().querySelectorAll('.ag-header-group-cell')).map((e) => e.textContent?.trim()).filter(Boolean))];
-      await afficher('/employees', [...TOUTES, ...LECTURES, 'EMPLOYEE_REMUNERATION_READ'], ['SYSTEM_ADMIN']);
+      await afficher('/employees', [...TOUTES, ...LECTURES, 'EMPLOYEE_REMUNERATION_READ']);
       expect(themes()).toEqual(['Identité', 'Emploi', 'CNSS', 'Paiement', 'Sortie']);
       expect(colonnes().all.map((c) => c.field)).toEqual([
         'cin', 'nomPrenom', 'civilite', 'dateNaissance', 'chantier', 'fonction', 'equipe', 'statut', 'dateEmbauche', 'anciennete',
@@ -122,7 +123,7 @@ describe('EmployeeListComponent', () => {
       ]);
 
       TestBed.resetTestingModule();
-      await afficher('/employees', [...TOUTES, ...LECTURES], ['CHARGE_RH']);
+      await afficher('/employees', [...SANS_SORTIE, ...LECTURES]);
       expect(themes()).toEqual(['Identité', 'Emploi', 'CNSS', 'Paiement']);
     });
 
@@ -139,7 +140,7 @@ describe('EmployeeListComponent', () => {
     it('affiche la sortie, la déclaration et l’ancienneté arrêtée au mois de sortie', async () => {
       const sorti: Employee = {
         ...EMPLOYES[1], civilite: 'MADAME', matriculeCnss: '123456789', dateDeclarationCnss: '2018-05-20', dateFinDeclarationCnss: '2020-07-31',
-        periodeSortie: '2020-07', motifSortie: 'STC'
+        periodeSortie: '2020-07', motifSortie: 'STC', ancienneteMois: 26
       };
       localStorage.setItem('staport-colonnes-employes-1', JSON.stringify({ ordre: [], masquees: ['statut', 'cin', 'fonction', 'chantier', 'equipe', 'dateEmbauche', 'banque', 'rib'] }));
       TestBed.configureTestingModule({

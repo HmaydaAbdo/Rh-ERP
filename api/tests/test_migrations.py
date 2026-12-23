@@ -22,7 +22,7 @@ RACINE = Path(__file__).resolve().parent.parent
 SCRIPTS_V44 = list((RACINE / "src" / "staport" / "migrations" / "base_v44").glob("V*.sql"))
 
 COMPTE_APP = "staport_app"
-TETE = "0031_fin_declaration_cnss"
+TETE = "0032_droits_sortie_documents"
 MOT_DE_PASSE_APP = "mdp-app-essai"
 
 
@@ -498,6 +498,80 @@ def test_la_revision_0030_retire_la_paie_et_les_heures_sup_au_seul_charge_rh(cre
             ).scalar_one()
             == 1
         )
+    moteur.dispose()
+
+
+def test_la_revision_0032_met_les_regles_d_affichage_en_permissions(creer_base: Callable[[str], str]) -> None:
+    url = creer_base("droits_sortie_documents")
+    command.upgrade(_config(url), "0031_fin_declaration_cnss")
+    moteur = create_engine(url)
+
+    def droits() -> dict[str, set[str]]:
+        par_role: dict[str, set[str]] = {}
+        with moteur.connect() as c:
+            lignes = c.execute(
+                text(
+                    "SELECT r.nom, p.code FROM role r JOIN role_permission rp ON rp.role_id = r.id "
+                    "JOIN permission p ON p.id = rp.permission_id"
+                )
+            ).all()
+        for nom, code in lignes:
+            par_role.setdefault(nom, set()).add(code)
+        return par_role
+
+    with moteur.begin() as c:
+        # Un rôle créé par l'administrateur, qui consulte sans CNSS ni documents, et un compte privé de la CNSS.
+        role = c.execute(text("INSERT INTO role (nom, description) VALUES ('LECTEUR', '') RETURNING id")).scalar_one()
+        c.execute(
+            text("INSERT INTO role_permission SELECT :r, id FROM permission WHERE code = 'EMPLOYEE_READ'"), {"r": role}
+        )
+        compte = c.execute(
+            text(
+                "INSERT INTO utilisateur (username, email, mot_de_passe_hash) "
+                "VALUES ('essai', 'essai@example.test', 'x') RETURNING id"
+            )
+        ).scalar_one()
+        c.execute(
+            text(
+                "INSERT INTO utilisateur_permission_refusee (utilisateur_id, permission_id) "
+                "SELECT :u, id FROM permission WHERE code = 'EMPLOYEE_CNSS_READ'"
+            ),
+            {"u": compte},
+        )
+    avant = droits()
+
+    command.upgrade(_config(url), "0032_droits_sortie_documents")
+
+    sortie, documents = {"EMPLOYEE_SORTIE_READ"}, {"DOCUMENT_TRAVAIL_EDITER"}
+    cnss = {"EMPLOYEE_CNSS_READ", "EMPLOYEE_CNSS_WRITE", "EMPLOYEE_CNSS_IMPORT"}
+    attendus = {
+        **avant,
+        "SYSTEM_ADMIN": avant["SYSTEM_ADMIN"] | sortie | documents,
+        "PAIE_MANAGER": (avant["PAIE_MANAGER"] - cnss) | sortie | documents,
+        "CHARGE_RH": avant["CHARGE_RH"] | documents,
+        "LECTEUR": avant["LECTEUR"] | sortie,
+    }
+    assert droits() == attendus
+    with moteur.connect() as c:
+        refus = c.execute(
+            text(
+                "SELECT p.code FROM utilisateur_permission_refusee u JOIN permission p ON p.id = u.permission_id "
+                "WHERE u.utilisateur_id = :u ORDER BY p.code"
+            ),
+            {"u": compte},
+        ).scalars()
+        assert list(refus) == ["DOCUMENT_TRAVAIL_EDITER", "EMPLOYEE_CNSS_READ"]
+        action, nombre, retirees, rev = c.execute(
+            text(
+                "SELECT action, nombre_elements, perimetre -> 'retirees', revision_id FROM audit_journal "
+                "WHERE perimetre ->> 'migration' = '0032_droits_sortie_documents'"
+            )
+        ).one()
+        assert (action, nombre, retirees) == ("ROLE_MODIFICATION", 9, 3)
+        historique = c.execute(
+            text("SELECT revtype, count(*) FROM role_permission_aud WHERE rev = :rev GROUP BY revtype"), {"rev": rev}
+        ).all()
+        assert dict(historique) == {0: 6, 2: 3}
     moteur.dispose()
 
 

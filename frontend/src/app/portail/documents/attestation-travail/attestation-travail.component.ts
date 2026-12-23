@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { DatePipe } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form, FormField, FormRoot, required } from '@angular/forms/signals';
-import { finalize } from 'rxjs';
+import { finalize, map } from 'rxjs';
 
 import { focaliserPremiereErreur } from '../../../shared/forms/focus-first-error';
 import { ButtonComponent } from '../../../shared/ui/button/button.directive';
@@ -37,8 +37,8 @@ export function raisonsAttestationImpossible(employe: Employee): string[] {
 /**
  * Attestation de travail (KAN-320) : l'employé se cherche par nom ou CIN, sa fiche montre ce qui sera imprimé, la civilité
  * se choisit (proposée depuis la fiche, puis conservée par le serveur). L'attestation se télécharge en Word, à retoucher
- * puis imprimer (le PDF a été retiré, décision du propriétaire du 2026-11-27). Sans la lecture de la CNSS, qu'elle imprime,
- * elle n'est pas délivrée (KAN-358).
+ * puis imprimer (le PDF a été retiré, décision du propriétaire du 2026-11-27). Elle a son propre droit : on la
+ * délivre sans lire la CNSS dans le reste de l'application (KAN-368).
  */
 @Component({
   selector: 'app-attestation-travail',
@@ -50,8 +50,11 @@ export class AttestationTravailComponent {
   private readonly employeeService = inject(EmployeeService);
   private readonly notifications = inject(NotificationService);
   private readonly droits = inject(EmployeeDroits);
-  protected readonly voitCnss = this.droits.voitCnss;
-  protected readonly employes = employesPourDocument(this.employeeService, raisonsAttestationImpossible);
+  protected readonly autorise = this.droits.delivreDocumentsTravail;
+  // La liste suit les droits de la fiche : sans la CNSS, seul le départ s'y lit ; le reste se voit une fois l'employé choisi.
+  protected readonly employes = employesPourDocument(this.employeeService, (employe) =>
+    raisonsAttestationImpossible(employe).filter((raison) => this.droits.voitCnss() || raison === EMPLOYE_SORTI)
+  );
 
   protected readonly civiliteOptions = CIVILITE_OPTIONS;
   protected readonly generation = signal(false);
@@ -75,7 +78,7 @@ export class AttestationTravailComponent {
   /** La fiche complète de l'employé choisi : ce que l'attestation imprimera. */
   protected readonly fiche = rxResource({
     params: () => this.employeeId() ?? undefined,
-    stream: ({ params }) => this.employeeService.getById(params)
+    stream: ({ params }) => this.employeeService.dossierTravail(params).pipe(map(({ employe }) => employe))
   });
   protected readonly raisons = computed(() => {
     const employe = this.fiche.value();
@@ -84,7 +87,8 @@ export class AttestationTravailComponent {
   /** Quand seule la redéclaration manque et qu'on a le droit de la saisir, elle se fait ici, pas dans Employés. */
   protected readonly conseil = computed(() => {
     if (this.fiche.value()?.statut !== 'ACTIF') return '';
-    return this.fiche.value()?.cnssARedeclarer && this.raisons().length === 1 && this.droits.ecrit('CNSS')
+    if (!this.droits.ecrit('CNSS')) return 'Demandez au chargé RH de compléter la déclaration CNSS.';
+    return this.fiche.value()?.cnssARedeclarer && this.raisons().length === 1
       ? 'Saisissez la nouvelle date ci-dessous.'
       : 'Complétez la fiche depuis l’écran Employés.';
   });

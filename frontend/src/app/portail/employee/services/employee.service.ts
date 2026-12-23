@@ -5,7 +5,7 @@ import { Observable } from 'rxjs';
 import { MouvementRequete } from '../../mouvement/mouvement-filtres';
 
 import { Page } from '../../../shared/models/page.model';
-import { PeriodeEmploi } from '../../cycle/cycle.model';
+import { DossierTravail, PeriodeEmploi } from '../../cycle/cycle.model';
 import { GenreDirecteur } from '../../banque/models/banque.model';
 import {
   CnssImportResult,
@@ -72,6 +72,11 @@ export class EmployeeService {
   /** Les périodes d'emploi calculées d'un employé (KAN-339). */
   periodes(id: number): Observable<PeriodeEmploi[]> {
     return this.http.get<PeriodeEmploi[]>(`${this.baseUrl}/${id}/periodes`);
+  }
+
+  /** Ce que l'attestation ou le certificat de travail imprimera (`DOCUMENT_TRAVAIL_EDITER`) : CNSS et sortie comprises. */
+  dossierTravail(id: number): Observable<DossierTravail> {
+    return this.http.get<DossierTravail>(`${this.baseUrl}/${id}/dossier-travail`);
   }
 
   /** Début et fin de déclaration CNSS d'une période terminée ; `null` efface la date. Rend toutes les périodes. */

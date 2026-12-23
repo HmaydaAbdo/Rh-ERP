@@ -150,10 +150,11 @@ class EmployeeSortieRequete(ModeleApi):
 
 
 class DeclarationPeriodeRequete(ModeleApi):
-    """Déclaration CNSS d'une période close, désignée par son mois de sortie. Une date absente reste inchangée ; `null`
-    l'efface (KAN-366)."""
+    """Déclaration CNSS d'une période close, désignée par son mois de sortie, ou par son numéro pour qui ne lit pas la
+    sortie. Une date absente reste inchangée ; `null` l'efface (KAN-366)."""
 
-    sortie: PeriodePaie
+    sortie: PeriodePaie | None = None
+    numero: int | None = Field(default=None, gt=0)
     date_declaration_cnss: date | None = None
     date_fin_declaration_cnss: date | None = None
 
@@ -306,6 +307,8 @@ class EmployeeReponse(ModeleApi):
     # Vides quand l'appelant ne lit pas le groupe du champ (`droits.py`).
     date_naissance: date | None
     date_embauche: date
+    # Mois entiers depuis l'embauche, jusqu'au mois de sortie pour un employé sorti : lisible sans ce mois (KAN-368).
+    anciennete_mois: int = 0
     fonction: FonctionResume
     chantier: ChantierResume | None
     equipe: EquipeResume | None
@@ -322,7 +325,8 @@ class EmployeeReponse(ModeleApi):
     # Vides quand l'appelant ne lit pas le groupe « banque et RIB » (`droits.py`).
     banque: BanqueResume | None = None
     rib: str | None = None
-    # Dernière sortie d'un employé sorti (KAN-368) ; vides pour qui est en poste, même s'il est revenu.
+    # Dernière sortie d'un employé sorti (KAN-368) ; vides pour qui est en poste, même s'il est revenu, et pour
+    # l'appelant qui ne lit pas la Sortie (mois, motif) ou la CNSS (fin de déclaration).
     periode_sortie: PeriodePaie | None = None
     motif_sortie: str | None = None
     date_fin_declaration_cnss: date | None = None
@@ -476,6 +480,13 @@ class EmployeePeriodeReponse(ModeleApi):
     date_declaration_cnss: date | None = None
     # Fin de déclaration (KAN-366) : seulement pour une période close.
     date_fin_declaration_cnss: date | None = None
+
+
+class DossierTravailReponse(ModeleApi):
+    """Ce que les pages Attestation et Certificat de travail montrent avant d'imprimer."""
+
+    employe: EmployeeReponse
+    periodes: list[EmployeePeriodeReponse]
 
 
 class EmployeeCycleReponse(EmployeePeriodeReponse):

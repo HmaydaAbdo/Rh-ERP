@@ -20,6 +20,7 @@ Dans les schémas, une **silhouette** marque ce que fait une personne, des **eng
 | Partir | [Enregistrer une sortie](./enregistrer-une-sortie.mdx) · [Importer les statuts de sortie](./importer-les-statuts-de-sortie.mdx) · [Délivrer un certificat de travail](./delivrer-un-certificat-de-travail.mdx) · [Rétablir en poste](./retablir-en-poste.mdx) |
 | Revenir | [Réembaucher](./reembaucher.mdx) |
 | Corriger une erreur | [Supprimer une fiche](./supprimer-une-fiche.mdx) |
+| Régler qui voit quoi | [Administrer les droits](./administrer-les-droits.mdx) |
 
 Le récit complet, avec un employé fictif, est dans [L'histoire d'un employé](../guide/histoire-d-un-employe.md).
 

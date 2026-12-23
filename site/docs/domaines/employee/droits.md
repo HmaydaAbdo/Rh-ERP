@@ -29,6 +29,7 @@ Décision du 2026-12-04 (KAN-338). La déclaration unique est `api/src/staport/d
 | Écran Entrants : consulter, exporter en PDF | `ENTRANT_READ`, `ENTRANT_EXPORT` |
 | Écran STC / Sortie : consulter, exporter en PDF | `SORTIE_READ`, `SORTIE_EXPORT` |
 | Écran Cycles d'emploi : consulter, exporter en Excel (KAN-339) | `CYCLE_READ`, `CYCLE_EXPORT` |
+| Éditer l'attestation et le certificat de travail (KAN-368) | `DOCUMENT_TRAVAIL_EDITER`, avec `DOCUMENT_ADMIN_EDITER` et `EMPLOYEE_READ` |
 
 ### Groupes de champs
 
@@ -40,6 +41,7 @@ Décision du 2026-12-04 (KAN-338). La déclaration unique est `api/src/staport/d
 | Rémunération | salaire, type de salaire | `EMPLOYEE_REMUNERATION_READ` | `EMPLOYEE_REMUNERATION_WRITE` |
 | CNSS | matricule, début de déclaration, fin de déclaration de chaque période terminée | `EMPLOYEE_CNSS_READ` | `EMPLOYEE_CNSS_WRITE` |
 | Banque et RIB | banque, RIB | `EMPLOYEE_BANQUE_READ` | `EMPLOYEE_BANQUE_WRITE` |
+| Sortie | mois et motif de la dernière sortie, et de chaque période terminée | `EMPLOYEE_SORTIE_READ` | l'action `EMPLOYEE_SORTIE` |
 
 Règles :
 
@@ -79,7 +81,7 @@ Règles :
   sans chantier ni équipe ; la sortie garde la date d'embauche, le chantier et l'équipe de la période ; les comptes de
   connexion liés sont désactivés et leurs sessions coupées (jamais le dernier administrateur actif) ;
 - la paie pose les mêmes deux motifs : « STC » (observation `stc`) ou « Abandon » (observation `sortie`, ou employé
-  payé le mois précédent et absent du fichier), confirmés par le responsable paie un par un ou en lot) ; elle n'est jamais bloquée : une sortie déjà
+  payé le mois précédent et absent du fichier), confirmés par le gestionnaire de paie un par un ou en lot) ; elle n'est jamais bloquée : une sortie déjà
   enregistrée au mois importé reste acquise, la ligne du mois est son dernier salaire (ni retour, ni second départ) ;
 - Rétablir en poste (ex-« Annuler la sortie », décision du 2026-12-14) : sans réembauche, la dernière sortie disparaît
   (STC ou Abandon, posée à la main, par l'import des statuts ou par l'import de paie), la fiche redevient « En poste »
@@ -113,10 +115,11 @@ Règles :
 | `POST /employees/{id}/reembauche` | `EMPLOYEE_REEMBAUCHE` et l'écriture de l'Emploi ; salaire changé : `EMPLOYEE_REMUNERATION_WRITE` ; chantier clôturé : `CHANTIER_WRITE` ; comptes : `USER_MANAGE` |
 | `GET /employees/{id}` | `EMPLOYEE_READ` (groupes filtrés par leur lecture) |
 | `POST /employees/search` | `EMPLOYEE_READ` |
-| `POST /employees/export` | `EMPLOYEE_EXPORT` et `EMPLOYEE_READ` (une colonne par champ lisible : naissance, rémunération, CNSS et banque demandent la lecture de leur groupe) |
+| `POST /employees/export` | `EMPLOYEE_EXPORT` et `EMPLOYEE_READ` (une colonne par champ lisible : naissance, rémunération, CNSS, banque et sortie demandent la lecture de leur groupe ; colonnes dans l'ordre des thèmes du tableau) |
 | `POST /employees/regroupements` | `EMPLOYEE_READ` |
 | `POST /employees/analytique` | `EMPLOYEE_READ` (âges : `EMPLOYEE_PERSONNEL_READ`) |
-| `GET /employees/{id}/periodes` | `EMPLOYEE_READ` |
+| `GET /employees/{id}/periodes` | `EMPLOYEE_READ` (dates CNSS : `EMPLOYEE_CNSS_READ` ; mois et motif de sortie : `EMPLOYEE_SORTIE_READ`) |
+| `GET /employees/{id}/dossier-travail` | `DOCUMENT_ADMIN_EDITER`, `EMPLOYEE_READ` et `DOCUMENT_TRAVAIL_EDITER` : la fiche et les périodes, CNSS et sortie comprises, pour les pages Attestation et Certificat |
 | `POST /employees/cycles` | `CYCLE_READ` |
 | `POST /employees/cycles/export` | `CYCLE_EXPORT` |
 | `GET /employees/mouvements-mois/dernier` | `SORTIE_READ`, `ENTRANT_READ` ou `EMPLOYEE_EXPORT` |
@@ -132,16 +135,19 @@ Règles :
 | `POST /employees/import` | `EMPLOYEE_IMPORT` et les écritures de la création ; colonne Salaire seulement avec `EMPLOYEE_REMUNERATION_WRITE` ; créer une fonction ou un chantier inconnu, après confirmation : `FUNCTION_WRITE`, `CHANTIER_WRITE` ; réactiver un chantier clôturé : `CHANTIER_WRITE` |
 | `GET /employees/import/modele` | `EMPLOYEE_IMPORT` (6 colonnes sans `EMPLOYEE_REMUNERATION_WRITE`, 7 avec) |
 | `POST /employees/import/cnss/analyse`, `POST /employees/import/cnss`, `GET /employees/import/cnss/modele/prerempli` | `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` ; `GET /employees/import/cnss/modele` (modèle vide) : `EMPLOYEE_CNSS_IMPORT` |
-| `PUT /employees/{id}/periodes/declaration-cnss` | `EMPLOYEE_UPDATE` et `EMPLOYEE_CNSS_WRITE` (KAN-366) |
+| `PUT /employees/{id}/periodes/declaration-cnss` | `EMPLOYEE_UPDATE` et `EMPLOYEE_CNSS_WRITE` (KAN-366) ; la période se désigne par son mois de sortie ou par son `numero` |
 | `POST /employees/import/domiciliation` et `/analyse` | `EMPLOYEE_BANQUE_IMPORT` et `EMPLOYEE_BANQUE_WRITE` (détail dans [Banque](../banque/droits.md)) |
 | `POST /employees/{id}/domiciliation-salaire` | `DOCUMENT_ADMIN_EDITER`, `EMPLOYEE_READ` et `EMPLOYEE_BANQUE_READ` ; la civilité choisie ne reste sur la fiche qu'avec `EMPLOYEE_UPDATE` et `EMPLOYEE_IDENTITE_WRITE`, le destinataire sur la banque qu'avec `BANQUE_WRITE` (KAN-358) |
 | `GET /employees/import/statuts/modele`, `POST /employees/import/statuts/analyse`, `POST /employees/import/statuts` | `EMPLOYEE_SORTIE` |
-| `POST /employees/{id}/attestation-travail`, `POST /employees/{id}/certificat-travail` | `DOCUMENT_ADMIN_EDITER`, `EMPLOYEE_READ` et `EMPLOYEE_CNSS_READ` ; même règle pour la civilité (KAN-356) |
+| `POST /employees/{id}/attestation-travail`, `POST /employees/{id}/certificat-travail` | `DOCUMENT_ADMIN_EDITER`, `EMPLOYEE_READ` et `DOCUMENT_TRAVAIL_EDITER` ; même règle pour la civilité (KAN-356) |
 
-**Un document ne révèle rien que l'utilisateur ne puisse lire sur la fiche** (décision du 2026-12-22, KAN-358) :
-l'attestation et le certificat impriment la CNSS et demandent sa lecture, la lettre imprime la banque et le RIB et demande la leur. Un rôle qui
-délivre ces documents sans la lecture correspondante **perd l'accès au document** tant qu'on ne lui ajoute pas ce droit
-dans `/admin/roles`. Avec les rôles livrés, `PAIE_MANAGER` garde l'attestation et le certificat, et perd la lettre.
+**Chaque document a le droit qui convient à ce qu'il imprime** (décisions du 2026-12-22, KAN-358 puis KAN-368) :
+
+- la lettre de domiciliation imprime la banque et le RIB et demande leur lecture ;
+- l'attestation et le certificat de travail impriment le matricule et les dates CNSS, avec leur propre droit
+  (`DOCUMENT_TRAVAIL_EDITER`) : on peut les délivrer sans voir la CNSS dans le tableau, la fiche ni l'export. C'est le cas du
+  gestionnaire de paie. Leurs deux pages montrent donc, avant l'impression, ce que le document portera ; compléter une date
+  qui manque demande toujours `EMPLOYEE_CNSS_WRITE`.
 
 Les assistants Paie et Heures supplémentaires, et la paie quand elle crée ou efface un départ, suivent ces mêmes droits
 ([domaine Paie](../paie/index.md), KAN-335).
@@ -158,8 +164,8 @@ Les assistants Paie et Heures supplémentaires, et la paie quand elle crée ou e
 | Colonne Salaire, badge et filtre « À compléter », ligne Salaire de la fiche | `EMPLOYEE_REMUNERATION_READ` |
 | Colonnes Banque et RIB du tableau | `EMPLOYEE_BANQUE_READ` |
 | Colonne Date de naissance (et âge) du tableau | `EMPLOYEE_PERSONNEL_READ` |
-| Colonnes CNSS du tableau (matricule, début et fin de déclaration) | `EMPLOYEE_CNSS_READ`, sauf pour le rôle `PAIE_MANAGER` (KAN-368, ci-dessous) |
-| Colonnes Mois et Motif de sortie du tableau | `EMPLOYEE_READ`, sauf pour le rôle `CHARGE_RH` (KAN-368) |
+| Colonnes CNSS du tableau (matricule, début et fin de déclaration) | `EMPLOYEE_CNSS_READ` ; dossier « CNSS à déclarer » au-dessus des trois vues : idem |
+| Colonnes Mois et Motif de sortie du tableau, ligne « Sortie en … » des périodes de la fiche | `EMPLOYEE_SORTIE_READ` |
 | Âge de la fiche | `EMPLOYEE_PERSONNEL_READ` ; CNSS de la fiche : `EMPLOYEE_CNSS_READ` |
 | Parcours de paie dans la fiche | `EMPLOYEE_REMUNERATION_READ` et `PAIE_READ` |
 | Liens sidebar et routes « Entrants » (`/entrants`…) et « STC / Sortie » (`/sorties`…) | `ENTRANT_READ`, `SORTIE_READ` ; boutons « Exporter en PDF » : `ENTRANT_EXPORT`, `SORTIE_EXPORT` |
@@ -172,44 +178,65 @@ Les assistants Paie et Heures supplémentaires, et la paie quand elle crée ou e
 | Type « Statuts de sortie » de l'assistant « Importer » | `EMPLOYEE_SORTIE` |
 | Bouton « Sortie » (liste, fiche d'un employé en poste) et « Rétablir en poste » (fiche d'un employé sorti) | `EMPLOYEE_SORTIE` |
 | Bouton « Supprimer » (liste) | `EMPLOYEE_DELETE` |
-| Lien sidebar « Documents » et route `/documents` (attestation, certificat de travail, domiciliation) | `DOCUMENT_ADMIN_EDITER` + `EMPLOYEE_READ` ; sans `EMPLOYEE_CNSS_READ` (attestation, certificat) ou `EMPLOYEE_BANQUE_READ` (lettre), la page dit quel droit demander et n'affiche pas le formulaire |
+| Lien sidebar « Documents » et route `/documents` (attestation, certificat de travail, domiciliation) | `DOCUMENT_ADMIN_EDITER` + `EMPLOYEE_READ` ; sans `DOCUMENT_TRAVAIL_EDITER` (attestation, certificat) ou `EMPLOYEE_BANQUE_READ` (lettre), la page dit quel droit demander et n'affiche pas le formulaire |
 
-## Rôles (révision `0016_droits_employes`)
+## Administrer les droits : par rôle, par personne
 
-La révision crée les 17 nouvelles permissions, convertit les rôles et les refus individuels, puis retire
-`EMPLOYEE_WRITE` (journal : `PERMISSION_CREATION`, `ROLE_MODIFICATION`, `PERMISSION_SUPPRESSION`) :
+Aucune règle ne vise un rôle dans le code : ce que chacun voit et fait vient de ses permissions, que l'administrateur change
+sans développement ni livraison.
+
+| Besoin | Où | Effet |
+|---|---|---|
+| Ajouter ou retirer un droit à **un rôle** | Administration, Rôles (`/admin/roles`, `ROLE_MANAGE`) | Pour toutes les personnes qui ont ce rôle |
+| Retirer un droit à **une personne** | Administration, Utilisateurs (`/admin/users`, `USER_MANAGE`) : refus individuel | Pour elle seule, même si un de ses rôles le donne |
+| Ajouter un droit à **une personne** | Utilisateurs : lui donner un rôle qui le porte (au besoin un rôle créé pour cela) | Il n'existe pas d'ajout individuel sans rôle |
+
+Qui a plusieurs rôles cumule leurs droits, moins ses refus. Un changement s'applique au renouvellement de la session (quinze
+minutes au plus par défaut) et se lit dans le journal d'audit.
+
+### Ce que chaque rôle livré voit d'un employé
+
+Choix du propriétaire du 2026-12-22 (KAN-368), posé par la révision `0032_droits_sortie_documents`. Il vaut partout où la fiche
+est lue : les trois vues (Tableau, Cartes, Analytique), la fiche, l'export Excel et l'assistant IA.
+
+| Thème | Champs | Permission de lecture | Administrateur | Gestionnaire de paie | Chargé RH |
+|---|---|---|---|---|---|
+| Identité | CIN, nom et prénom, civilité | `EMPLOYEE_READ` | oui | oui | oui |
+| Identité | date de naissance, âge | `EMPLOYEE_PERSONNEL_READ` | oui | oui | oui |
+| Emploi | chantier, fonction, équipe, statut, date d'embauche, ancienneté | `EMPLOYEE_READ` | oui | oui | oui |
+| CNSS | matricule, début et fin de déclaration | `EMPLOYEE_CNSS_READ` | oui | **non** | oui |
+| Paiement | salaire et son type | `EMPLOYEE_REMUNERATION_READ` | oui | oui | **non** |
+| Paiement | banque, RIB | `EMPLOYEE_BANQUE_READ` | oui | **non** | oui |
+| Sortie | motif, mois | `EMPLOYEE_SORTIE_READ` | oui | oui | **non** |
+
+- La Direction n'ouvre pas l'écran Employés.
+- Les Cartes ne montrent d'une personne que son nom, son chantier, sa fonction, son équipe et son statut ; l'Analytique ne
+  montre que des nombres.
+- L'ancienneté d'un employé sorti s'arrête à son mois de sortie. Le serveur la calcule : elle reste juste pour qui ne voit
+  pas ce mois.
+- **Écrans qui ont leur propre permission** : STC / Sortie (`SORTIE_READ`), Cycles d'emploi (`CYCLE_READ`), le PDF
+  « Mouvements du mois » (`EMPLOYEE_EXPORT`), « Réembaucher » (`EMPLOYEE_REEMBAUCHE`) et le certificat de travail montrent les
+  départs, puisque c'est leur objet. Avec les rôles livrés, le Chargé RH les ouvre encore ; retirer la permission de l'écran
+  suffit à le lui fermer.
+
+### Ce que chaque rôle livré peut faire
 
 | Rôle | Droits Employés |
 |---|---|
 | `SYSTEM_ADMIN` | tout |
-| `PAIE_MANAGER` | tout sauf `EMPLOYEE_DELETE` |
-| `CHARGE_RH` | toute la gestion des fiches (actions et groupes, imports compris) sans `EMPLOYEE_DELETE` ni la Rémunération ; ni la Paie ni les Heures sup. depuis `0030_charge_rh_sans_paie` (KAN-358) : il ne connaît les salaires par aucun écran |
-| les trois rôles | Entrants et STC / Sortie (lecture et export), la Carte (`CARTE_READ`) et les documents administratifs (`DOCUMENT_ADMIN_EDITER`) |
-| autres rôles | équivalents de leurs anciens droits : lectures Personnel et CNSS avec `EMPLOYEE_READ`, lecture Rémunération avec `EMPLOYEE_READ` et `PAIE_READ`, gestion avec `EMPLOYEE_WRITE`, écriture Rémunération avec `EMPLOYEE_WRITE` et `PAIE_WRITE`, import CNSS avec `EMPLOYEE_IMPORT`, lecture d'Entrants et STC / Sortie avec `EMPLOYEE_READ`, leur export avec `EMPLOYEE_EXPORT` |
+| `PAIE_MANAGER` | tout sauf `EMPLOYEE_DELETE`, la CNSS (lire, écrire, importer) et la banque ; il délivre l'attestation et le certificat de travail, pas la lettre de domiciliation |
+| `CHARGE_RH` | toute la gestion des fiches (actions, groupes, imports) sans `EMPLOYEE_DELETE`, la Rémunération ni la lecture de la sortie ; ni la Paie ni les Heures sup. (`0030_charge_rh_sans_paie`, KAN-358) ; il délivre les trois documents |
+| les trois rôles | Entrants et STC / Sortie (lecture et export), la Carte (`CARTE_READ`) et la rubrique Documents (`DOCUMENT_ADMIN_EDITER`) |
+| rôles créés dans l'administration | inchangés ; `0032` leur donne la lecture de la sortie s'ils consultent les employés, et l'édition de l'attestation et du certificat s'ils les délivraient déjà |
 
-Les droits restent administrables ensuite via `/admin/roles`.
+### Révisions qui ont posé ces droits
 
-## Colonnes du tableau, par rôle
-
-Choix du propriétaire du 2026-12-22 (KAN-368) :
-
-| Champs | Administrateur | Gestionnaire de paie | Chargé RH |
-|---|---|---|---|
-| Nom et prénom, civilité, CIN, date de naissance et âge, date d'embauche, ancienneté, fonction, chantier, équipe, statut | oui | oui | oui |
-| Mois et motif de sortie | oui | oui | non |
-| Salaire et son type (par jour ou par mois) | oui | oui | non |
-| Banque, RIB | oui | non | oui |
-| Matricule CNSS, début et fin de déclaration CNSS | oui | non | oui |
-
-Les mêmes règles valent dans les trois vues : les Cartes ne montrent d'une personne que son nom, son chantier, sa fonction, son
-équipe et son statut, l'Analytique ne montre que des nombres, et le dossier « CNSS à déclarer », au-dessus des trois vues, n'est
-pas proposé au gestionnaire de paie.
-
-Ces colonnes suivent les droits de lecture des groupes, avec deux exceptions
-(`COLONNES_MASQUEES`, `employee-droits.ts`) : `PAIE_MANAGER` détient `EMPLOYEE_CNSS_READ`, nécessaire à l'attestation et au
-certificat de travail, mais le tableau ne lui montre pas la CNSS ; `CHARGE_RH` enregistre les sorties, mais le tableau ne lui
-en montre ni le mois ni le motif. C'est un choix d'affichage des vues, pas un retrait de droit : la fiche montre toujours
-ces données. Qui a plusieurs rôles voit les colonnes de chacun. La Direction n'ouvre pas l'écran Employés.
+| Révision | Effet |
+|---|---|
+| `0016_droits_employes` | Crée les permissions par action et par groupe, convertit rôles et refus individuels, retire `EMPLOYEE_WRITE` |
+| `0027_banques_et_rib` | Banque et RIB : administrateur et Chargé RH |
+| `0030_charge_rh_sans_paie` | Retire la Paie et les Heures sup. au Chargé RH |
+| `0032_droits_sortie_documents` | Crée `EMPLOYEE_SORTIE_READ` et `DOCUMENT_TRAVAIL_EDITER` ; retire la CNSS au gestionnaire de paie ; un compte à qui la CNSS ou les documents étaient refusés ne gagne pas le nouveau droit |
 
 ## Note — sélecteurs du formulaire
 

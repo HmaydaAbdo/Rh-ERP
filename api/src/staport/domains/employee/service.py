@@ -73,6 +73,7 @@ from .schemas import (
     CodeLigneImport,
     DeclarationPeriodeRequete,
     DimensionEmployes,
+    DossierTravailReponse,
     EmployeeAnalytiqueReponse,
     EmployeeCreationRequete,
     EmployeeCycleReponse,
@@ -189,6 +190,7 @@ async def reponses(s: AsyncSession, employes: list[Employee]) -> list[EmployeeRe
             cin=x.cin,
             date_naissance=x.date_naissance,
             date_embauche=x.date_embauche,
+            anciennete_mois=anciennete(x.date_embauche, periode),
             fonction=fonctions[x.fonction_id],
             chantier=chantiers.get(x.chantier_id) if x.chantier_id is not None else None,
             equipe=equipes.get(x.equipe_id) if x.equipe_id is not None else None,
@@ -211,6 +213,14 @@ async def reponses(s: AsyncSession, employes: list[Employee]) -> list[EmployeeRe
     ]
 
 
+def anciennete(embauche: date, sortie: int | None) -> int:
+    """Mois entiers depuis l'embauche : jusqu'au mois de sortie, comme les Cycles d'emploi, ou jusqu'à aujourd'hui."""
+    if sortie is not None:
+        return anciennete_mois(embauche, sortie)
+    jour = date.today()
+    return max(0, (jour.year - embauche.year) * 12 + jour.month - embauche.month - (jour.day < embauche.day))
+
+
 async def reponse(s: AsyncSession, x: Employee) -> EmployeeReponse:
     return (await reponses(s, [x]))[0]
 
@@ -231,7 +241,20 @@ def masquer(r: EmployeeReponse, droits: DroitsEmploye) -> EmployeeReponse:
     if not droits.lit(Groupe.BANQUE):
         r.banque = None
         r.rib = None
+    if not droits.lit(Groupe.SORTIE):
+        r.periode_sortie = None
+        r.motif_sortie = None
     return r
+
+
+def periodes_lisibles(cycles: Sequence[EmployeeCycleReponse], droits: DroitsEmploye) -> list[EmployeePeriodeReponse]:
+    """Les périodes de la fiche ; sans la lecture de la Sortie, ni le mois ni le motif du départ."""
+    periodes = [sans_employe(x) for x in cycles]
+    if not droits.lit(Groupe.SORTIE):
+        for periode in periodes:
+            periode.sortie = None
+            periode.motif = None
+    return periodes
 
 
 def criteres_autorises(c: EmployeeRecherche | None, droits: DroitsEmploye) -> EmployeeRecherche:
@@ -550,7 +573,12 @@ class ServiceEmployee:
     async def periodes(self, s: AsyncSession, i: int, droits: DroitsEmploye) -> list[EmployeePeriodeReponse]:
         async with s.begin():
             await self._obtenir(s, i)
-            return [sans_employe(ligne) for ligne in await lire_cycles(s, i, avec_cnss=droits.lit(Groupe.CNSS))]
+            return periodes_lisibles(await lire_cycles(s, i, avec_cnss=droits.lit(Groupe.CNSS)), droits)
+
+    async def dossier_travail(self, s: AsyncSession, i: int, droits: DroitsEmploye) -> DossierTravailReponse:
+        """La fiche et les périodes, avec la CNSS et la sortie qu'impriment l'attestation et le certificat."""
+        droits = droits.pour_documents()
+        return DossierTravailReponse(employe=await self.lire(s, i, droits), periodes=await self.periodes(s, i, droits))
 
     @staticmethod
     async def _verifier_references(
@@ -799,32 +827,34 @@ class ServiceEmployee:
     async def modifier_declaration_periode(
         self, s: AsyncSession, i: int, r: DeclarationPeriodeRequete, droits: DroitsEmploye
     ) -> list[EmployeePeriodeReponse]:
-        """Début et fin de déclaration CNSS d'une période close, désignée par son mois de sortie (KAN-366)."""
+        """Début et fin de déclaration CNSS d'une période close, désignée par son mois de sortie ou son numéro."""
         action = self._auditeur.auditer(s, "EMPLOYE_MODIFICATION", TypeOperation.UPDATE, "Employee", i)
         async with s.begin(), action as cible:
             x = await self._obtenir(s, i)
+            periodes = await lire_cycles(s, i, avec_cnss=True)
+            cherche = r.sortie or next((p.sortie for p in periodes if p.numero == r.numero), None)
             sortie = (
                 await s.execute(
-                    select(EmployeeSortie).where(EmployeeSortie.employee_id == i, EmployeeSortie.periode == r.sortie)
+                    select(EmployeeSortie).where(EmployeeSortie.employee_id == i, EmployeeSortie.periode == cherche)
                 )
             ).scalar_one_or_none()
-            if sortie is None:
-                raise DeclarationInvalide(f"Aucune sortie enregistrée en {_en_clair(r.sortie)}.")
-            periodes = await lire_cycles(s, i, avec_cnss=True)
-            periode = next(p for p in periodes if p.sortie == r.sortie)
+            if cherche is None or sortie is None:
+                quand = "pour cette période" if r.sortie is None else f"en {_en_clair(r.sortie)}"
+                raise DeclarationInvalide(f"Aucune sortie enregistrée {quand}.")
+            periode = next(p for p in periodes if p.sortie == cherche)
             actuel = periode.date_declaration_cnss
             debut = r.date_declaration_cnss if "date_declaration_cnss" in r.model_fields_set else actuel
             fin = sortie.date_fin_declaration_cnss
             if "date_fin_declaration_cnss" in r.model_fields_set:
                 fin = r.date_fin_declaration_cnss
-            if (refus := refus_periode(periodes, r.sortie, debut, fin)) is not None:
+            if (refus := refus_periode(periodes, cherche, debut, fin)) is not None:
                 raise DeclarationInvalide(f"{refus}.")
             if debut != actuel:
                 await poser_debut(s, x, sortie, debut, actuel=actuel, derniere=periode is periodes[-1])
             sortie.date_fin_declaration_cnss = fin
-            cible.perimetre["sortie"] = afficher_periode(r.sortie)
+            cible.perimetre["sortie"] = afficher_periode(cherche)
             await s.flush()
-            return [sans_employe(p) for p in await lire_cycles(s, i, avec_cnss=droits.lit(Groupe.CNSS))]
+            return periodes_lisibles(await lire_cycles(s, i, avec_cnss=droits.lit(Groupe.CNSS)), droits)
 
     async def annuler_sortie(
         self,

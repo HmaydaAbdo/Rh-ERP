@@ -13,7 +13,7 @@ from staport.platform.base_de_donnees import session_requete
 from .attestation import TYPE_DOCX
 from .cnss import classeur as classeur_cnss
 from .cycles import classeur as classeur_cycles
-from .droits import GROUPES, GROUPES_EMBAUCHE, Action, Cycles, DroitsEmploye, Groupe, Mouvements
+from .droits import DOCUMENTS_TRAVAIL, GROUPES, GROUPES_EMBAUCHE, Action, Cycles, DroitsEmploye, Groupe, Mouvements
 from .export_liste import classeur as classeur_liste
 from .import_cnss import SituationModele, importer_cnss, modele_cnss, modele_prerempli
 from .import_domiciliation import importer_domiciliations, modele_domiciliation
@@ -27,6 +27,7 @@ from .schemas import (
     DimensionEmployes,
     DomiciliationImportReponse,
     DomiciliationSalaireRequete,
+    DossierTravailReponse,
     EmployeeAnalytiqueReponse,
     EmployeeCreationRequete,
     EmployeeCycleReponse,
@@ -85,10 +86,11 @@ def ecrire(*groupes: Groupe) -> list[Any]:
     return [Depends(exiger(code)) for code in sorted(codes)]
 
 
-def delivrer(groupe: Groupe) -> list[Any]:
-    """Un document ne révèle rien que l'appelant ne puisse lire sur la fiche : la rubrique Documents, « Consulter » et
-    la lecture du groupe imprimé (décision du 2026-12-22, KAN-358)."""
-    return [Depends(exiger(code)) for code in ("DOCUMENT_ADMIN_EDITER", Action.CONSULTER, GROUPES[groupe].lecture)]
+def delivrer(lecture: str) -> list[Any]:
+    """La rubrique Documents, « Consulter » et le droit sur ce que le document imprime : la lecture de la banque pour la
+    domiciliation (KAN-358), un droit propre pour l'attestation et le certificat de travail, délivrés aussi par qui ne
+    voit pas la CNSS ailleurs (décision du 2026-12-22, KAN-368)."""
+    return [Depends(exiger(code)) for code in ("DOCUMENT_ADMIN_EDITER", Action.CONSULTER, lecture)]
 
 
 # Embaucher : Identité, Emploi et Données personnelles modifiables ; sans la Rémunération, la fiche naît sans salaire.
@@ -480,7 +482,15 @@ async def importer_statuts(
     return await contexte.employees.importer_statuts(session, corps)
 
 
-@employees.post("/{identifiant}/attestation-travail", dependencies=delivrer(Groupe.CNSS))
+@employees.get("/{identifiant}/dossier-travail", dependencies=delivrer(DOCUMENTS_TRAVAIL))
+async def dossier_travail(
+    identifiant: int, session: Session, contexte: Contexte, droits: Droits
+) -> DossierTravailReponse:
+    """Ce que l'attestation ou le certificat imprimera : la fiche et ses périodes, CNSS et sortie comprises."""
+    return await contexte.employees.dossier_travail(session, identifiant, droits)
+
+
+@employees.post("/{identifiant}/attestation-travail", dependencies=delivrer(DOCUMENTS_TRAVAIL))
 async def attestation_travail(
     identifiant: int, corps: AttestationTravailRequete, session: Session, contexte: Contexte, droits: Droits
 ) -> Response:
@@ -494,7 +504,7 @@ async def attestation_travail(
     )
 
 
-@employees.post("/{identifiant}/certificat-travail", dependencies=delivrer(Groupe.CNSS))
+@employees.post("/{identifiant}/certificat-travail", dependencies=delivrer(DOCUMENTS_TRAVAIL))
 async def certificat_travail(
     identifiant: int, corps: CertificatTravailRequete, session: Session, contexte: Contexte, droits: Droits
 ) -> Response:
@@ -513,7 +523,7 @@ async def certificat_travail(
     )
 
 
-@employees.post("/{identifiant}/domiciliation-salaire", dependencies=delivrer(Groupe.BANQUE))
+@employees.post("/{identifiant}/domiciliation-salaire", dependencies=delivrer(GROUPES[Groupe.BANQUE].lecture))
 async def domiciliation_salaire(
     identifiant: int, corps: DomiciliationSalaireRequete, session: Session, contexte: Contexte, droits: Droits
 ) -> Response:

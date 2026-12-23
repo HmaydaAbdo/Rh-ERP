@@ -9,7 +9,7 @@ import PasAPas from "./_embaucher-pas-a-pas.mdx";
 
 # Embaucher un employé
 
-**Acteur** : le chargé RH ou le responsable paie (`EMPLOYEE_CREATE`, avec l'écriture de l'identité, de l'emploi et des données personnelles). **Quand** : une personne rejoint l'entreprise pour la première fois.
+**Acteur** : le chargé RH ou le gestionnaire de paie (`EMPLOYEE_CREATE`, avec l'écriture de l'identité, de l'emploi et des données personnelles). **Quand** : une personne rejoint l'entreprise pour la première fois.
 
 <BpmnViewer src="bpmn/embaucher.bpmn" />
 
@@ -24,6 +24,7 @@ import PasAPas from "./_embaucher-pas-a-pas.mdx";
 - Deux points sensibles se confirment sur place : une embauche de 15 à 17 ans, et un chantier clôturé, que l'embauche rouvre (`CHANTIER_WRITE`).
 - Un employé en poste a toujours un chantier ; l'équipe est facultative.
 - Le salaire est facultatif. Sans lui, la fiche est signalée « Salaire à compléter ». Son type se déduit du montant.
+- Chacun ne remplit que les champs que ses droits lui ouvrent : le chargé RH n'a pas le salaire, le gestionnaire de paie n'a ni la CNSS ni la banque. L'autre complète la fiche.
 - La CNSS et la banque se saisissent maintenant ou plus tard ; une déclaration CNSS ne précède jamais l'embauche.
 
 ## Ce que ce processus change ailleurs

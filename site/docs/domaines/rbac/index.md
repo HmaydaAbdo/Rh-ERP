@@ -3,7 +3,7 @@ title: "RBAC — Catalogue des permissions"
 sidebar_position: 13
 ---
 
-> Qui a le droit de faire quoi. Ce fichier donne la vue d'ensemble (les 30 permissions, les rôles de départ,
+> Qui a le droit de faire quoi. Ce fichier donne la vue d'ensemble (les permissions, les rôles de départ,
 > la matrice endpoint ↔ permission). Le détail par domaine, avec les guards et boutons du frontend, est dans
 > le dossier documentaire du domaine. Le fonctionnement du modèle (rôles, refus individuels, jetons) est dans
 > [../auth/README.md](../auth/index.md), sa conception dans `conventions/security.md`.
@@ -42,7 +42,7 @@ sidebar_position: 13
 
 ---
 
-## Catalogue des 32 permissions
+## Catalogue des permissions
 
 | Domaine | Permission | Action autorisée | Migration |
 |---|---|---|---|
@@ -53,13 +53,15 @@ sidebar_position: 13
 | Employé | `EMPLOYEE_READ` | Consulter | V4 |
 | | `EMPLOYEE_CREATE` · `EMPLOYEE_UPDATE` · `EMPLOYEE_SORTIE` · `EMPLOYEE_REEMBAUCHE` | Créer, modifier, sortie, réembaucher | `0016_droits_employes` (KAN-338, remplace `EMPLOYEE_WRITE`) |
 | | `EMPLOYEE_IDENTITE_WRITE` · `EMPLOYEE_EMPLOI_WRITE` · `EMPLOYEE_PERSONNEL_READ/WRITE` · `EMPLOYEE_REMUNERATION_READ/WRITE` · `EMPLOYEE_CNSS_READ/WRITE` | Lecture et écriture par groupe de champs ([droits Employé](../employee/droits.md)) | `0016_droits_employes` |
+| | `EMPLOYEE_SORTIE_READ` | Voir le mois et le motif de sortie d'un employé (vues, fiche, export, assistant) ; à tout rôle qui consulte les employés, sauf `CHARGE_RH` | `0032_droits_sortie_documents` (KAN-368) |
 | | `EMPLOYEE_CNSS_IMPORT` | Importer les déclarations CNSS | `0016_droits_employes` |
 | | `ENTRANT_READ` · `ENTRANT_EXPORT` · `SORTIE_READ` · `SORTIE_EXPORT` | Écrans Entrants et STC / Sortie : consulter, exporter en PDF | `0016_droits_employes` |
 | | `CYCLE_READ` · `CYCLE_EXPORT` | Écran Cycles d'emploi : consulter, exporter en Excel (donnés aux rôles qui ont la même action sur les sorties) | `0019_departs_dates_embauche` |
 | | `EMPLOYEE_DELETE` | Supprimer | V4 |
 | | `EMPLOYEE_IMPORT` | Importer depuis Excel (et télécharger le modèle) | V4 |
 | | `EMPLOYEE_EXPORT` | Exporter la liste des employés en Excel (KAN-356) et générer le PDF « Mouvements du mois » de l'écran Employés (les PDF des écrans Entrants et STC / Sortie ont leurs propres permissions depuis `0016`) ; accordée à `SYSTEM_ADMIN` et aux rôles qui ont `PAIE_EXPORT` | V5 (`0005_permission_employee_export`) |
-| | `DOCUMENT_ADMIN_EDITER` | Imprimer les documents administratifs (attestation de travail) ; accordée à `SYSTEM_ADMIN` et `CHARGE_RH`, puis à `PAIE_MANAGER` (`0016`) | `0012_documents_administratifs` (KAN-320) |
+| | `DOCUMENT_ADMIN_EDITER` | Ouvrir la rubrique Documents administratifs ; accordée à `SYSTEM_ADMIN` et `CHARGE_RH`, puis à `PAIE_MANAGER` (`0016`) | `0012_documents_administratifs` (KAN-320) |
+| | `DOCUMENT_TRAVAIL_EDITER` | Éditer l'attestation et le certificat de travail, qui impriment la CNSS, sans la voir ailleurs ; aux rôles qui les délivraient déjà | `0032_droits_sortie_documents` (KAN-368) |
 | Fonction | `FUNCTION_READ` | Consulter | V4 |
 | | `FUNCTION_WRITE` | Créer, modifier | V4 |
 | | `FUNCTION_DELETE` | Supprimer | V4 |
@@ -107,7 +109,7 @@ Certains écrans appellent plusieurs domaines ; un rôle doit alors porter **tou
 | Rôle | Permissions |
 |---|---|
 | `SYSTEM_ADMIN` | Les 32 |
-| `PAIE_MANAGER` | Les 24 permissions métier (tout sauf `USER_MANAGE`, `ROLE_MANAGE`, `AUDIT_READ`, `CARTE_READ`, `IA_UTILISER`, `PAIE_RESTORE` et `PARAMETRE_*`) ; depuis `0016_droits_employes` : tous les droits Employés sauf `EMPLOYEE_DELETE`, plus `CARTE_READ` et `DOCUMENT_ADMIN_EDITER` |
+| `PAIE_MANAGER` | Les 24 permissions métier (tout sauf `USER_MANAGE`, `ROLE_MANAGE`, `AUDIT_READ`, `CARTE_READ`, `IA_UTILISER`, `PAIE_RESTORE` et `PARAMETRE_*`) ; depuis `0016_droits_employes` : tous les droits Employés sauf `EMPLOYEE_DELETE`, plus `CARTE_READ` et `DOCUMENT_ADMIN_EDITER` ; depuis `0032_droits_sortie_documents` : sans la CNSS (`EMPLOYEE_CNSS_READ/WRITE/IMPORT`), avec `DOCUMENT_TRAVAIL_EDITER` |
 | `DIRECTION` (V28) | `CARTE_READ` seulement ; le Président et les directeurs |
 | `CHARGE_RH` (révision `0010_role_charge_rh`) | Consultation seule, pour le chargé RH du département RH : `EMPLOYEE_READ`, `FUNCTION_READ`, `CHANTIER_READ`, `EQUIPE_READ`, `PAIE_READ`, `HEURES_SUP_READ`, `EMPLOYEE_EXPORT`, `PAIE_EXPORT`, `ACCUEIL_READ`, `ACCUEIL_WRITE`, `IA_UTILISER`, puis `DOCUMENT_ADMIN_EDITER` (révision `0012`, impression des documents administratifs) ; aucune écriture, aucun import, aucune suppression, ni administration, audit, paramètres ou carte (décision du propriétaire, 2026-11-25). Depuis `0016_droits_employes` (2026-12-04, KAN-338) : la gestion des fiches Employés sans suppression ni rémunération, Entrants et STC / Sortie, et `CARTE_READ`. Depuis `0030_charge_rh_sans_paie` (2026-12-22, KAN-358), le rôle n'a plus aucun droit `PAIE_*` ni `HEURES_SUP_*` : le chargé RH ne connaît pas les salaires. La révision `0010` crée aussi le compte `rania.atik` (Rania Atik), sans mot de passe utilisable : elle choisit le sien par « Mot de passe oublié » |
 

@@ -28,11 +28,11 @@ import { depuisIso, toIsoDate } from './dates-cnss';
         <p>
           Période
           @if (periode().dateEmbauche) {
-            du {{ periode().dateEmbauche | date: 'dd/MM/yyyy' }} à
+            du {{ periode().dateEmbauche | date: 'dd/MM/yyyy' }}{{ periode().sortie ? ' à ' + mois() : ', terminée' }}.
           } @else {
-            terminée en
+            terminée{{ periode().sortie ? ' en ' + mois() : '' }}.
           }
-          {{ mois() }}. Vous pouvez remplir une seule date et revenir plus tard pour l’autre.
+          Vous pouvez remplir une seule date et revenir plus tard pour l’autre.
         </p>
         <div class="field">
           <label for="declarationDebut">Début de déclaration</label>
@@ -71,7 +71,7 @@ export class EmployeeDeclarationPeriodeComponent {
   protected readonly fin = signal<Date | null>(null);
 
   protected readonly modifiable = computed(
-    () => !this.periode().enCours && this.periode().sortie !== null && this.droits.peutModifier() && this.droits.ecrit('CNSS')
+    () => !this.periode().enCours && (this.periode().sortie !== null || !this.droits.voitSortie()) && this.droits.peutModifier() && this.droits.ecrit('CNSS')
   );
   protected readonly complete = computed(() => !!this.periode().dateDeclarationCnss && !!this.periode().dateFinDeclarationCnss);
   protected readonly mois = computed(() => libellePeriode(this.periode().sortie));
@@ -95,15 +95,14 @@ export class EmployeeDeclarationPeriodeComponent {
   }
 
   protected enregistrer(): void {
-    const sortie = this.periode().sortie;
-    if (this.erreur() !== null || sortie === null) {
+    if (this.erreur() !== null) {
       return;
     }
     const [debut, fin] = [this.debut(), this.fin()];
     this.enCours.set(true);
     this.service
       .declarerPeriode(this.employeId(), {
-        sortie,
+        numero: this.periode().numero,
         dateDeclarationCnss: debut && toIsoDate(debut),
         dateFinDeclarationCnss: fin && toIsoDate(fin)
       })

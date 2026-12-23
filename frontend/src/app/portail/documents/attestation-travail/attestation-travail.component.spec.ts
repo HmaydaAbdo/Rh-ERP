@@ -41,13 +41,13 @@ describe('raisonsAttestationImpossible', () => {
 });
 
 describe('AttestationTravailComponent', () => {
-  const service = { getById: vi.fn(), search: vi.fn(), attestationTravail: vi.fn() };
+  const service = { dossierTravail: vi.fn(), search: vi.fn(), attestationTravail: vi.fn() };
   const notifications = { add: vi.fn() };
 
   afterEach(() => vi.restoreAllMocks());
 
-  function afficher(employe: Employee, permissions: string[] = ['EMPLOYEE_CNSS_READ']) {
-    service.getById.mockReset().mockReturnValue(of(employe));
+  function afficher(employe: Employee, permissions: string[] = ['DOCUMENT_TRAVAIL_EDITER']) {
+    service.dossierTravail.mockReset().mockReturnValue(of({ employe, periodes: [] }));
     service.attestationTravail.mockReset().mockReturnValue(of(new Blob(['%PDF'], { type: 'application/pdf' })));
     service.search.mockReturnValue(of({ content: [employe], page: { totalElements: 1, number: 0, size: 20, totalPages: 1 } }));
     TestBed.configureTestingModule({
@@ -82,10 +82,10 @@ describe('AttestationTravailComponent', () => {
     expect(bouton.disabled).toBe(false);
   });
 
-  it('sans la lecture CNSS, dit pourquoi l’attestation n’est pas délivrée et garde l’accès à la domiciliation', () => {
+  it('sans le droit des documents de travail, dit pourquoi l’attestation n’est pas délivrée et garde l’accès à la domiciliation', () => {
     const { page } = afficher(DECLARE, []);
 
-    expect(page.textContent).toContain('Demandez la lecture CNSS à l’administrateur');
+    expect(page.textContent).toContain('Demandez le droit « Éditer l’attestation et le certificat de travail »');
     expect(page.querySelector('form')).toBeNull();
     expect(page.querySelector('a[href="/documents/domiciliation"]')).not.toBeNull();
   });
@@ -111,8 +111,8 @@ describe('AttestationTravailComponent', () => {
   });
 
   it.each([
-    { permissions: ['EMPLOYEE_CNSS_READ', 'EMPLOYEE_CNSS_WRITE'], conseil: 'Saisissez la nouvelle date ci-dessous.' },
-    { permissions: ['EMPLOYEE_CNSS_READ'], conseil: 'Complétez la fiche depuis l’écran Employés.' }
+    { permissions: ['DOCUMENT_TRAVAIL_EDITER', 'EMPLOYEE_CNSS_READ', 'EMPLOYEE_CNSS_WRITE'], conseil: 'Saisissez la nouvelle date ci-dessous.' },
+    { permissions: ['DOCUMENT_TRAVAIL_EDITER'], conseil: 'Demandez au chargé RH de compléter la déclaration CNSS.' }
   ])('à redéclarer, conseille selon le droit de saisir : $conseil', async ({ permissions, conseil }) => {
     const { fixture, page } = afficher({ ...DECLARE, cnssARedeclarer: true }, permissions);
     await fixture.whenStable();
@@ -147,13 +147,13 @@ describe('AttestationTravailComponent', () => {
   it('ne recharge pas la fiche quand la civilité change : le choix de l’utilisateur reste', async () => {
     const { fixture, composant } = afficher(DECLARE);
     await fixture.whenStable();
-    service.getById.mockClear();
+    service.dossierTravail.mockClear();
 
     composant.form.civilite().value.set('MADAME');
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(service.getById).not.toHaveBeenCalled();
+    expect(service.dossierTravail).not.toHaveBeenCalled();
     expect(composant.form.civilite().value()).toBe('MADAME');
   });
 

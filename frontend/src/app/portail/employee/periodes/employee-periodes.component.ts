@@ -9,6 +9,7 @@ import { PeriodeEmploi, situationDe, SITUATIONS } from '../../cycle/cycle.model'
 import { libellePeriode } from '../../paie/paie-format';
 import { formaterAnciennete, libelleMotif } from '../../sortie/list/sortie-list.component';
 import { EmployeeDeclarationPeriodeComponent } from '../cnss/employee-declaration-periode.component';
+import { EmployeeDroits } from '../models/employee-droits';
 import { EmployeeService } from '../services/employee.service';
 
 /** Section « Périodes d'emploi » de la fiche : de la plus récente à la plus ancienne (cycles calculés, KAN-339). */
@@ -59,6 +60,7 @@ import { EmployeeService } from '../services/employee.service';
 })
 export class EmployeePeriodesComponent {
   private readonly service = inject(EmployeeService);
+  private readonly droits = inject(EmployeeDroits);
 
   readonly employeId = input.required<number>();
   /** Version de la fiche : une sortie ou une réembauche la change, les périodes sont alors relues. */
@@ -82,6 +84,8 @@ export class EmployeePeriodesComponent {
   }
 
   protected situation(periode: PeriodeEmploi) {
-    return SITUATIONS[situationDe(periode)];
+    // Sans la lecture de la sortie, le mois est masqué, pas manquant : la période est simplement terminée.
+    const masquee = !this.droits.voitSortie() && !periode.enCours && periode.dateEmbauche !== null;
+    return SITUATIONS[masquee ? 'TERMINEE' : situationDe(periode)];
   }
 }

@@ -8,7 +8,7 @@ import BpmnViewer from "@site/src/components/BpmnViewer";
 
 # Enregistrer une sortie
 
-**Acteur** : le chargé RH ou le responsable paie (`EMPLOYEE_SORTIE`). **Quand** : un employé quitte l'entreprise.
+**Acteur** : le chargé RH ou le gestionnaire de paie (`EMPLOYEE_SORTIE`). **Quand** : un employé quitte l'entreprise.
 
 <BpmnViewer src="bpmn/enregistrer-une-sortie.bpmn" />
 
@@ -33,9 +33,10 @@ import BpmnViewer from "@site/src/components/BpmnViewer";
 | Chantier, Équipe | l'effectif en poste diminue |
 | Documents | l'attestation et la domiciliation ne sont plus délivrées ; le [certificat de travail](./delivrer-un-certificat-de-travail.mdx) le devient |
 | STC / Sortie, Cycles d'emploi | le départ apparaît, la période d'emploi est close |
+| Employés (tableau, fiche, export) | le mois et le motif apparaissent pour qui a `EMPLOYEE_SORTIE_READ` ; l'ancienneté s'arrête au mois de sortie |
 
 ## Ce que les autres modules changent ici
 
 Un bulletin marqué « STC » ou « Abandon » enregistre la sortie à son mois. L'import de paie propose les départs, et le
-responsable paie les confirme. Supprimer un mois de paie retire les départs que ce mois avait enregistrés, avec leur fin de déclaration
+gestionnaire de paie les confirme. Supprimer un mois de paie retire les départs que ce mois avait enregistrés, avec leur fin de déclaration
 CNSS : après un nouvel import du mois, elle est à saisir de nouveau.

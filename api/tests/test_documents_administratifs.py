@@ -435,7 +435,8 @@ def test_un_document_demande_aussi_la_lecture_de_ce_qu_il_imprime(
         ]
 
     # 400 : le droit est là, c'est la banque de la fiche qui manque.
-    assert codes("cnss", "EMPLOYEE_CNSS_READ") == [403, 400]
+    assert codes("cnss", "EMPLOYEE_CNSS_READ") == [200, 400], "le document a son propre droit (KAN-368)"
+    assert codes("travail", "DOCUMENT_TRAVAIL_EDITER") == [403, 400]
     assert codes("banque", "EMPLOYEE_BANQUE_READ") == [200, 403]
     assert codes("fiche", "EMPLOYEE_READ") == [403, 403]
 
@@ -450,6 +451,7 @@ def test_l_export_de_la_liste_suit_les_filtres_et_les_droits(
     _employe(plateforme, jeu, "L", nomPrenom="=BENALI SARA")
     nom = f"exp-{jeu.marque.lower()}"
     refusees = ("EMPLOYEE_REMUNERATION_READ", "EMPLOYEE_CNSS_READ", "EMPLOYEE_BANQUE_READ", "EMPLOYEE_PERSONNEL_READ")
+    refusees += ("EMPLOYEE_SORTIE_READ",)
     _id, mdp = creer_utilisateur(roles=("SYSTEM_ADMIN",), username=nom, refusees=refusees)
     limite = {"Authorization": f"Bearer {connecter(nom, mdp)['accessToken']}"}
 
@@ -460,18 +462,19 @@ def test_l_export_de_la_liste_suit_les_filtres_et_les_droits(
         return list(load_workbook(BytesIO(reponse.content)).worksheets[0].iter_rows(values_only=True))
 
     entete, *lignes = exporter(jeu.entetes)
-    assert len(entete) == 15
-    assert [ligne[0] for ligne in lignes] == ["ALAMI YOUSSEF K", "=BENALI SARA"]
+    assert len(entete) == 20
+    assert [ligne[1] for ligne in lignes] == ["ALAMI YOUSSEF K", "=BENALI SARA"]
     par_colonne = dict(zip(entete, lignes[0], strict=True))
     assert (par_colonne["Date de naissance"], par_colonne["Salaire (DH)"], par_colonne["Statut"]) == (
         "Date inconnue",
         4000,
         "En poste",
     )
-    assert [ligne[1] for ligne in exporter(jeu.entetes, cin=inconnu["cin"])[1:]] == [inconnu["cin"]]
+    assert [ligne[0] for ligne in exporter(jeu.entetes, cin=inconnu["cin"])[1:]] == [inconnu["cin"]]
 
     entete_limitee, *_ = exporter(limite)
-    assert entete_limitee == ("Nom et prénom", "CIN", "Statut", "Date d'embauche", "Fonction", "Chantier", "Équipe")
+    identite, emploi = ("CIN", "Nom et prénom", "Civilité"), ("Chantier", "Fonction", "Équipe", "Statut")
+    assert entete_limitee == (*identite, *emploi, "Date d'embauche", "Ancienneté (mois)")
 
 
 def test_un_employe_sorti_n_a_pas_d_attestation_de_travail(plateforme: Plateforme, jeu: Jeu) -> None:

@@ -15,7 +15,7 @@ import { libellePeriode } from '../../paie/paie-format';
 import { formaterAnciennete, libelleMotif } from '../../sortie/list/sortie-list.component';
 import { EmployeeDossiers } from '../filtres/employee-dossiers.service';
 import { EmployeeFiltres, lireFiltres, memesFiltres, versCriteres } from '../filtres/employee-filtres';
-import { moisAnciennete, moisRevolus, naissanceInconnue } from '../models/age-embauche';
+import { moisRevolus, naissanceInconnue } from '../models/age-embauche';
 import { EmployeeDroits } from '../models/employee-droits';
 import { Employee } from '../models/employee.model';
 import { libelleStatutEmploye } from '../models/employee-statut';
@@ -63,7 +63,7 @@ export class EmployeeListComponent {
       { theme: 'Emploi', field: 'dateEmbauche', header: "Date d'embauche" },
       // Même ordre que la date d'embauche, à l'envers : c'est elle qui se trie.
       { theme: 'Emploi', field: 'anciennete', header: 'Ancienneté', sortable: false },
-      ...(this.droits.colonnesCnss()
+      ...(this.droits.voitCnss()
         ? [
             { theme: 'CNSS', field: 'matriculeCnss', header: 'Matricule CNSS', shortHeader: 'Matricule' },
             { theme: 'CNSS', field: 'dateDeclarationCnss', header: 'Début de déclaration CNSS', shortHeader: 'Début' },
@@ -77,7 +77,7 @@ export class EmployeeListComponent {
             { theme: 'Paiement', field: 'rib', header: 'RIB' }
           ]
         : []),
-      ...(this.droits.colonnesSortie()
+      ...(this.droits.voitSortie()
         ? [
             { theme: 'Sortie', field: 'motifSortie', header: 'Motif de sortie', shortHeader: 'Motif' },
             { theme: 'Sortie', field: 'periodeSortie', header: 'Mois de sortie', shortHeader: 'Mois' }
@@ -97,7 +97,7 @@ export class EmployeeListComponent {
   }
 
   protected anciennete(employee: Employee): string {
-    return formaterAnciennete(moisAnciennete(employee.dateEmbauche, employee.periodeSortie));
+    return formaterAnciennete(employee.ancienneteMois);
   }
 
   private readonly employeeService = inject(EmployeeService);

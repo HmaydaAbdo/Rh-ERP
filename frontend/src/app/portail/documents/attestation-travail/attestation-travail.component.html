@@ -2,8 +2,8 @@
   <div class="app-page__header"><h1>Documents administratifs</h1></div>
   <app-documents-nav />
 
-  @if (!voitCnss()) {
-    <stp-message severity="warn" text="L’attestation imprime le matricule et la date de déclaration CNSS, que vos droits ne permettent pas de lire. Demandez la lecture CNSS à l’administrateur." />
+  @if (!autorise()) {
+    <stp-message severity="warn" text="Vos droits ne permettent pas de délivrer l’attestation de travail. Demandez le droit « Éditer l’attestation et le certificat de travail » à l’administrateur." />
   } @else {
     <form [formRoot]="form" class="app-form__grid">
       <div class="app-form__section">

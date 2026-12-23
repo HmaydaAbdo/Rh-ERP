@@ -2,7 +2,7 @@ import { expect, Page, test } from '@playwright/test';
 
 import { mockApi, page as pageDe } from './support/api-mock';
 
-const DROITS = ['DOCUMENT_ADMIN_EDITER', 'EMPLOYEE_READ', 'EMPLOYEE_CNSS_READ'];
+const DROITS = ['DOCUMENT_ADMIN_EDITER', 'EMPLOYEE_READ', 'DOCUMENT_TRAVAIL_EDITER', 'EMPLOYEE_CNSS_READ'];
 const EMPLOYE = {
   id: 9, version: 0, nomPrenom: 'ALAMI YOUSSEF', cin: 'AB123456', dateNaissance: '1990-03-07', dateEmbauche: '2024-06-01',
   fonction: { id: 1, abreviation: 'CHAUFFEUR CAMION' }, chantier: { id: 2, code: 'C196' }, equipe: null, salaire: null,
@@ -19,6 +19,7 @@ test.describe('Documents administratifs', () => {
     const mock = await mockApi(page, { username: 'rh', permissions: DROITS }, {
       'POST /employees/search': () => pageDe([EMPLOYE]),
       'GET /employees/9': () => EMPLOYE,
+      'GET /employees/9/dossier-travail': () => ({ employe: EMPLOYE, periodes: [] }),
       'POST /employees/9/attestation-travail': (_requete, route) => {
         void route.fulfill({
           body: 'PK',
@@ -34,7 +35,7 @@ test.describe('Documents administratifs', () => {
     await choisir(page, 'Civilité', 'Madame');
     await expect(page.getByRole('combobox', { name: 'Civilité' })).toHaveValue('Madame');
     // Changer la civilité ne recharge pas la fiche (qui remettait sa propre civilité par-dessus le choix).
-    expect(mock.calls.filter((appel) => appel === 'GET /employees/9').length).toBeLessThanOrEqual(2);
+    expect(mock.calls.filter((appel) => appel === 'GET /employees/9/dossier-travail').length).toBeLessThanOrEqual(2);
 
     await page.getByRole('combobox', { name: 'Civilité' }).click();
     await expect(page.getByRole('option')).toHaveText(['Monsieur', 'Madame']);
@@ -53,11 +54,15 @@ test.describe('Documents administratifs', () => {
       numero: 1, dateEmbauche: '2024-06-01', sortie: '2025-03', motif: 'STC', enCours: false, dureeMois: 9, chantier: 'C196',
       dateDeclarationCnss: '2024-06-01', dateFinDeclarationCnss: null
     };
+    let fin: string | null = null;
     const mock = await mockApi(page, { username: 'rh', permissions: [...DROITS, 'EMPLOYEE_UPDATE', 'EMPLOYEE_CNSS_WRITE'] }, {
       'POST /employees/search': () => pageDe([sorti]),
       'GET /employees/9': () => sorti,
-      'GET /employees/9/periodes': () => [periode],
-      'PUT /employees/9/periodes/declaration-cnss': () => [{ ...periode, dateFinDeclarationCnss: '2025-03-31' }],
+      'GET /employees/9/dossier-travail': () => ({ employe: sorti, periodes: [{ ...periode, dateFinDeclarationCnss: fin }] }),
+      'PUT /employees/9/periodes/declaration-cnss': () => {
+        fin = '2025-03-31';
+        return [{ ...periode, sortie: null, motif: null, dateFinDeclarationCnss: fin }];
+      },
       'POST /employees/9/certificat-travail': (_requete, route) => {
         void route.fulfill({ body: 'PK', contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
         return null;
@@ -81,7 +86,7 @@ test.describe('Documents administratifs', () => {
     await page.getByRole('button', { name: 'Télécharger en Word' }).click();
     expect((await telechargement).suggestedFilename()).toBe('Certificat_de_travail_AB123456.docx');
     expect(mock.bodies['PUT /employees/9/periodes/declaration-cnss']).toEqual([
-      { sortie: '2025-03', dateDeclarationCnss: '2024-06-01', dateFinDeclarationCnss: '2025-03-31' }
+      { numero: 1, dateDeclarationCnss: '2024-06-01', dateFinDeclarationCnss: '2025-03-31' }
     ]);
     expect(mock.bodies['POST /employees/9/certificat-travail']).toEqual([{ sortie: '2025-03', civilite: 'MONSIEUR' }]);
     if (process.env['CAPTURE']) {
@@ -93,7 +98,8 @@ test.describe('Documents administratifs', () => {
     const sorti = { ...EMPLOYE, statut: 'INACTIF' };
     await mockApi(page, { username: 'rh', permissions: DROITS }, {
       'POST /employees/search': () => pageDe([sorti]),
-      'GET /employees/9': () => sorti
+      'GET /employees/9': () => sorti,
+      'GET /employees/9/dossier-travail': () => ({ employe: sorti, periodes: [] })
     });
     await page.goto('/documents');
 

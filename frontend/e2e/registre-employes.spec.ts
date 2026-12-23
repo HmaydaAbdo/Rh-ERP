@@ -56,7 +56,7 @@ test('retrouve la liste telle qu’on l’a quittée : page et filtres', async (
 
 test('montre les nouvelles colonnes et retient celles qu’on masque, même après un rechargement', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await ouvrir(page, [...GESTION, 'EMPLOYEE_PERSONNEL_READ', 'EMPLOYEE_CNSS_READ'], '/employees');
+  await ouvrir(page, [...GESTION, 'EMPLOYEE_PERSONNEL_READ', 'EMPLOYEE_CNSS_READ', 'EMPLOYEE_SORTIE_READ'], '/employees');
   const choix = page.getByRole('combobox', { name: 'Choisir les colonnes visibles' });
   await expect(choix).toHaveValue('Colonnes (16)');
 
@@ -115,18 +115,20 @@ test('un compte en lecture seule ne voit aucune action, et la création lui est 
   await expect(page).toHaveURL(/\/acces-refuse$/);
 });
 
+// Un test par écran et par largeur : réunis, les deux écrans et leurs quatre analyses axe approchent les 30 s sur une machine lente.
+const ECRANS = [['liste', '/employees', 'link'], ['fiche', '/employees/2', 'heading']] as const;
 for (const [largeur, hauteur] of [[375, 812], [768, 1024], [1280, 800], [1440, 900]] as const) {
-  test(`liste et fiche tiennent dans ${largeur} px, de jour et de nuit, sans violation d’accessibilité`, async ({ page }) => {
-    await page.setViewportSize({ width: largeur, height: hauteur });
-    for (const url of ['/employees', '/employees/2']) {
+  for (const [ecran, url, role] of ECRANS) {
+    test(`${ecran} : tient dans ${largeur} px, de jour et de nuit, sans violation d’accessibilité`, async ({ page }) => {
+      await page.setViewportSize({ width: largeur, height: hauteur });
       await ouvrir(page, GESTION, url);
-      await expect(page.getByRole(url === '/employees' ? 'link' : 'heading', { name: 'FICTIF 02' }).first()).toBeVisible();
+      await expect(page.getByRole(role, { name: 'FICTIF 02' }).first()).toBeVisible();
       for (const theme of ['light', 'dark']) {
         await page.evaluate((valeur) => document.documentElement.setAttribute('data-theme', valeur), theme);
         await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
         const resultat = await new AxeBuilder({ page }).analyze();
-        expect(resultat.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`), `${url} ${theme}`).toEqual([]);
+        expect(resultat.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`), theme).toEqual([]);
       }
-    }
-  });
+    });
+  }
 }

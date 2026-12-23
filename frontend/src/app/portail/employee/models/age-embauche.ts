@@ -21,16 +21,6 @@ export function moisRevolus(depuis: string, aujourdhui = new Date()): number {
   return Math.max(0, aujourdhui.getDate() < jour ? total - 1 : total);
 }
 
-/** Ancienneté en mois : jusqu'à aujourd'hui, ou jusqu'au mois de sortie, comme les Cycles d'emploi. */
-export function moisAnciennete(embauche: string, periodeSortie?: string | null): number {
-  if (!periodeSortie) {
-    return moisRevolus(embauche);
-  }
-  const [annee, mois] = embauche.split('-').map(Number);
-  const [anneeSortie, moisSortie] = periodeSortie.split('-').map(Number);
-  return Math.max(0, (anneeSortie - annee) * 12 + moisSortie - mois);
-}
-
 /** Ce qui empêche d'embaucher à ces dates, ou `null`. Un mineur de 15 à 17 ans n'est pas refusé : il se confirme. */
 export function refusEmbauche(naissance: Date, embauche: Date, aujourdhui = new Date()): string | null {
   const jour = new Date(aujourdhui.getFullYear(), aujourdhui.getMonth(), aujourdhui.getDate());

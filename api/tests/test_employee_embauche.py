@@ -980,9 +980,11 @@ def test_la_migration_convertit_les_droits_selon_les_roles(plateforme: Plateform
     remuneration = {"EMPLOYEE_REMUNERATION_READ", "EMPLOYEE_REMUNERATION_WRITE"}
 
     assert ancienne == 0
-    assert len(droits["SYSTEM_ADMIN"]) == 17
-    assert droits["PAIE_MANAGER"] == droits["SYSTEM_ADMIN"] - {"EMPLOYEE_DELETE"}
-    assert droits["CHARGE_RH"] == droits["SYSTEM_ADMIN"] - {"EMPLOYEE_DELETE"} - remuneration
+    # Révision 0032 : la CNSS quitte le gestionnaire de paie, la lecture de la sortie ne va pas au chargé RH.
+    cnss = {"EMPLOYEE_CNSS_READ", "EMPLOYEE_CNSS_WRITE", "EMPLOYEE_CNSS_IMPORT"}
+    assert len(droits["SYSTEM_ADMIN"]) == 18
+    assert droits["PAIE_MANAGER"] == droits["SYSTEM_ADMIN"] - {"EMPLOYEE_DELETE"} - cnss
+    assert droits["CHARGE_RH"] == droits["SYSTEM_ADMIN"] - {"EMPLOYEE_DELETE", "EMPLOYEE_SORTIE_READ"} - remuneration
     # Entrants, STC / Sortie, Carte et documents administratifs : ouverts aux trois rôles.
     with plateforme.moteur.connect() as c:
         ecrans = (

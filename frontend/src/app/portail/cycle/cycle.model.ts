@@ -1,7 +1,7 @@
 import { ParamMap, Params } from '@angular/router';
 
 import { EmployeeFiltres, lireFiltres, versCriteres, versParametres } from '../employee/filtres/employee-filtres';
-import { EmployeeSearchCriteria } from '../employee/models/employee.model';
+import { Employee, EmployeeSearchCriteria } from '../employee/models/employee.model';
 
 /** Une période d'emploi, calculée par le serveur (`/employees/{id}/periodes`). Date vide : à vérifier sur la fiche. */
 export interface PeriodeEmploi {
@@ -16,6 +16,12 @@ export interface PeriodeEmploi {
   dateDeclarationCnss?: string | null;
   /** Fin de cette déclaration, pour une période terminée (KAN-366). */
   dateFinDeclarationCnss?: string | null;
+}
+
+/** Ce que l'attestation ou le certificat de travail imprime, pour qui a le droit de les délivrer (KAN-368). */
+export interface DossierTravail {
+  employe: Employee;
+  periodes: PeriodeEmploi[];
 }
 
 /** Une ligne de l'écran Cycles d'emploi : la période et son employé. */

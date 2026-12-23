@@ -46,6 +46,7 @@ REVISIONS_PUBLIEES = frozenset(
         "0029_declaration_cnss_par_cycle",
         "0030_charge_rh_sans_paie",
         "0031_fin_declaration_cnss",
+        "0032_droits_sortie_documents",
     }
 )
 

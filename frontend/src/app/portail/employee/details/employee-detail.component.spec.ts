@@ -21,6 +21,7 @@ const EMPLOYE: Employee = {
   cin: 'AB123',
   dateNaissance: '1990-03-07',
   dateEmbauche: '2020-11-02',
+  ancienneteMois: 71,
   fonction: { id: 1, abreviation: 'MACON' },
   chantier: { id: 2, code: 'C196' },
   equipe: null,

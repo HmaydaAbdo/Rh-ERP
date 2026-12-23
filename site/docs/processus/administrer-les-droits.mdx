@@ -1,0 +1,51 @@
+---
+title: Administrer les droits sur les employés
+sidebar_position: 20
+hide_table_of_contents: true
+---
+
+import BpmnViewer from "@site/src/components/BpmnViewer";
+
+# Administrer les droits sur les employés
+
+**Acteur** : l'administrateur (`ROLE_MANAGE` pour les rôles, `USER_MANAGE` pour les personnes). **Quand** : un rôle ou une personne doit voir ou faire plus, ou moins.
+
+<BpmnViewer src="bpmn/administrer-les-droits.bpmn" />
+
+## Règles
+
+- Chaque règle d'affichage ou d'action est une **permission**. Aucune n'est écrite dans le code pour un rôle précis.
+- **Pour un rôle** : écran Administration, Rôles. On coche ou on décoche ; toutes les personnes du rôle suivent.
+- **Pour une personne, retirer** : écran Administration, Utilisateurs. On décoche la permission ; ce refus l'emporte sur tous ses rôles.
+- **Pour une personne, ajouter** : on lui donne un rôle qui porte la permission, au besoin un rôle créé pour cela. Une
+  permission qu'aucun de ses rôles ne porte ne s'ajoute pas directement.
+- Le rôle administrateur `SYSTEM_ADMIN` ne peut ni perdre une permission, ni être renommé, ni être supprimé.
+- Le changement s'applique au renouvellement de la session : quinze minutes au plus par défaut, ou à la reconnexion.
+
+## Les permissions qui règlent ce qu'on voit d'un employé
+
+| Thème | Permission | Ce qu'elle montre |
+|---|---|---|
+| Identité, Emploi | `EMPLOYEE_READ` | CIN, nom, civilité, chantier, fonction, équipe, statut, embauche, ancienneté |
+| Identité | `EMPLOYEE_PERSONNEL_READ` | date de naissance et âge |
+| CNSS | `EMPLOYEE_CNSS_READ` | matricule, début et fin de déclaration |
+| Paiement | `EMPLOYEE_REMUNERATION_READ` | salaire et type de salaire |
+| Paiement | `EMPLOYEE_BANQUE_READ` | banque et RIB |
+| Sortie | `EMPLOYEE_SORTIE_READ` | mois et motif de sortie |
+| Documents | `DOCUMENT_TRAVAIL_EDITER` | attestation et certificat de travail, même sans la lecture CNSS |
+
+Le réglage livré pour chaque rôle est dans [Droits d'Employé](../domaines/employee/droits.md#ce-que-chaque-rôle-livré-voit-dun-employé).
+
+## Ce que ce processus change ailleurs
+
+| Module touché | Effet |
+|---|---|
+| Employé | le champ disparaît, ou revient, à la fois dans le tableau, la fiche et l'export Excel ; le filtre et le tri qui en dépendent aussi |
+| Documents | l'attestation, le certificat et la lettre s'ouvrent ou se ferment, avec le droit à demander |
+| Assistant | il ne donne que ce que la personne peut lire |
+| Historique | le changement est tracé (`ROLE_MODIFICATION`, `UTILISATEUR_PERMISSIONS_REFUSEES`) |
+
+## Ce que les autres modules changent ici
+
+Une sortie désactive les comptes liés à l'employé ; un rétablissement en poste les réactive. STC / Sortie, Cycles d'emploi,
+Entrants et la Paie ont chacun leurs permissions : fermer un champ de la fiche ne ferme pas ces écrans.

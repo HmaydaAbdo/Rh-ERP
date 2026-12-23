@@ -67,7 +67,7 @@ Employé a **deux** sources de chiffres, à ne pas confondre :
 ### Couche IA
 
 L'assistant RH n'accède aux employés que par des **outils MCP de lecture**, en plus de la permission
-`IA_UTILISER` ; il n'écrit rien et n'exécute aucun SQL. Chaque groupe de champs (rémunération, CNSS, banque, données personnelles) est omis sans son droit de lecture
+`IA_UTILISER` ; il n'écrit rien et n'exécute aucun SQL. Chaque groupe de champs (rémunération, CNSS, banque, données personnelles, sortie) est omis sans son droit de lecture
 (même projection que l'API REST, [droits](droits.md)).
 
 | Outil | Ce qu'il fait | Permission | Audit |
@@ -132,7 +132,7 @@ L'assistant RH n'accède aux employés que par des **outils MCP de lecture**, en
 - L’import Paie aligne les fiches selon son assistant : un employé sorti présent dans le fichier
   redevient en poste, sauf s'il est sorti au mois importé (sa ligne est son dernier salaire); un départ confirmé est enregistré avec sa période et son motif. Un départ par
   employé et par mois au plus, motif obligatoire : « STC » ou « Abandon » (rien d'autre). Un employé actif payé le mois précédent et absent du
-  fichier est proposé en « Abandon » ; l'assistant range les départs par motif (STC, Abandon) et le responsable paie les confirme un par un ou en lot (« Tout confirmer » / « Tout décocher »), sans saisir de motif ; l'ancien mot « sortie » d'un fichier est rangé sous « Abandon » (migrations
+  fichier est proposé en « Abandon » ; l'assistant range les départs par motif (STC, Abandon) et le gestionnaire de paie les confirme un par un ou en lot (« Tout confirmer » / « Tout décocher »), sans saisir de motif ; l'ancien mot « sortie » d'un fichier est rangé sous « Abandon » (migrations
   `0022_motifs_sortie_stc_abandon` : tous les anciens motifs libres deviennent « Abandon » ; `0023_observation_stc_abandon` : les observations des bulletins ; `0024_correctifs_audit_sorties` : correctifs issus de l'audit de la prod du 10/12 — note « TER » effacée, sortie STC manquante posée, date de la fiche réalignée sur le dernier retour ; `0025_affectation_des_sorties` : les anciennes sorties sans chantier reprennent le chantier et l'équipe du dernier bulletin au mois de la sortie). Les règles de cet
   assistant appartiennent au [domaine Paie](../paie/index.md).
 
@@ -272,8 +272,8 @@ Les tranches sont : âge `<25`, `25–34`, `35–44`, `45–54`, `55+`; ancienne
 | `POST /employees/import/cnss/analyse`, `POST /employees/import/cnss` | `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` | Multipart `file` : déclarations CNSS par CIN, vérifiées puis enregistrées (voir [Import des déclarations CNSS](#import-des-déclarations-cnss)) ; `200` avec `ecrit`, `misAJour`, `inchanges`, `debuts`, `fins`, `sansDeclaration`, `doublons`, `remplacements`, `aVerifier`, `lignesIgnorees` ; fichier non conforme `400`. L’enregistrement est audité `EMPLOYE_IMPORT_CNSS` |
 | `GET /employees/import/cnss/modele`, `GET /employees/import/cnss/modele/prerempli` | `EMPLOYEE_CNSS_IMPORT` ; le second aussi `EMPLOYEE_CNSS_WRITE` | Modèle vide, ou rempli selon `situation` : `SORTIS` (une ligne par période terminée à qui une date manque) ou `EN_POSTE` (employés à déclarer) |
 | `PUT /employees/{id}/periodes/declaration-cnss` | `EMPLOYEE_UPDATE` et `EMPLOYEE_CNSS_WRITE` | Corps `{ sortie, dateDeclarationCnss, dateFinDeclarationCnss }` : dates d'une période terminée, désignée par son mois de sortie ; champ absent inchangé, `null` efface. Rend toutes les périodes ; `400` si une date est impossible |
-| `POST /employees/{id}/certificat-travail` | `DOCUMENT_ADMIN_EDITER`, `EMPLOYEE_READ` et `EMPLOYEE_CNSS_READ` | Corps `{ sortie, civilite }` ; certificat de travail en Word d'un employé sorti, pour la période terminée ce mois-là. `400` si l'employé est en poste ou si le matricule, le début ou la fin de déclaration manque (`employee/certificat.py`, KAN-366). Même règle que l'attestation pour la civilité |
-| `POST /employees/{id}/attestation-travail` | `DOCUMENT_ADMIN_EDITER`, `EMPLOYEE_READ` et `EMPLOYEE_CNSS_READ` | Corps `{ civilite }` ; attestation de travail en Word A4 (`.docx`), à retoucher puis imprimer (le PDF a été retiré le 2026-11-27). Bahnschrift Light, contenu en 14 pt, titre et signature en 16 pt ; raison sociale et données de l’employé en gras. En-tête : le logo seul ; pied de page : le bandeau des coordonnées légales, dont le capital social lu dans le paramètre `societe.capital-social`. `400` si l’employé est sorti ou si le matricule ou la date de déclaration CNSS manque ; la civilité choisie s’imprime toujours ; elle n’est enregistrée sur la fiche (`EMPLOYE_MODIFICATION`, périmètre `origine = ATTESTATION_TRAVAIL`) que pour qui a `EMPLOYEE_UPDATE` et `EMPLOYEE_IDENTITE_WRITE` |
+| `POST /employees/{id}/certificat-travail` | `DOCUMENT_ADMIN_EDITER`, `EMPLOYEE_READ` et `DOCUMENT_TRAVAIL_EDITER` | Corps `{ sortie, civilite }` ; certificat de travail en Word d'un employé sorti, pour la période terminée ce mois-là. `400` si l'employé est en poste ou si le matricule, le début ou la fin de déclaration manque (`employee/certificat.py`, KAN-366). Même règle que l'attestation pour la civilité |
+| `POST /employees/{id}/attestation-travail` | `DOCUMENT_ADMIN_EDITER`, `EMPLOYEE_READ` et `DOCUMENT_TRAVAIL_EDITER` | Corps `{ civilite }` ; attestation de travail en Word A4 (`.docx`), à retoucher puis imprimer (le PDF a été retiré le 2026-11-27). Bahnschrift Light, contenu en 14 pt, titre et signature en 16 pt ; raison sociale et données de l’employé en gras. En-tête : le logo seul ; pied de page : le bandeau des coordonnées légales, dont le capital social lu dans le paramètre `societe.capital-social`. `400` si l’employé est sorti ou si le matricule ou la date de déclaration CNSS manque ; la civilité choisie s’imprime toujours ; elle n’est enregistrée sur la fiche (`EMPLOYE_MODIFICATION`, périmètre `origine = ATTESTATION_TRAVAIL`) que pour qui a `EMPLOYEE_UPDATE` et `EMPLOYEE_IDENTITE_WRITE` |
 | `GET /employees/import/modele` | `EMPLOYEE_IMPORT` | Modèle XLSX à remplir, avec les listes des fonctions et des chantiers ouverts |
 
 Chaque route exige une authentification. Le [catalogue RBAC Employé](droits.md) décrit
@@ -407,12 +407,15 @@ production du 18/12/2026 : aucune incohérence entre fiche, sorties, bulletins e
 | Employé → | Heures sup. | la sortie applique la règle STC à la ligne du mois ; le salaire de référence est figé à l'import | `heuresupp/ecouteur.py` |
 | Heures sup. → | Employé | un salaire vide ou inutilisable se complète depuis la saisie ou l'import des heures sup., avec les droits d'Employés ; un salaire utilisable n'est jamais remplacé (KAN-355) | `heuresupp/salaire.py` |
 | Employé → | Chantier, Équipe, Fonction, Banque | effectifs lus en direct ; une référence utilisée ne se supprime pas ; un chantier clôturé se réactive à l'affectation, sur confirmation | services des domaines propriétaires |
+| Employé → | STC / Sortie, Entrants, Cycles | départs et périodes lus en direct | `employee/periodes.py` |
 | Employé → | Comptes | sortie : comptes désactivés ; retour : réactivation proposée ; suppression : comptes détachés | `employee/comptes.py` |
 | Employé → | Documents | attestation et domiciliation (en poste), certificat de travail (sorti) | `employee/attestation.py`, `employee/domiciliation.py`, `employee/certificat.py` |
 | Employé → | IA | outils MCP de lecture, mêmes masques que l'API | `mcp/outils_employe.py` |
 | → Employé | Paie (import) | la fiche suit le dernier mois importé (fonction, chantier, équipe), création, retour en poste, départ proposé ou constaté | `paie/fiche_employe.py`, `paie/import_service.py` |
 | → Employé | Paie (suppression d'un mois) | retire les départs du mois importé, les rétablit à la restauration | `paie/fiche_employe.py` |
 | → Employé | Chantier, Équipe, Fonction, Banque | libellés lus en direct, aucune copie | façades |
+| → Employé | Documents | civilité retenue sur la fiche (droit Identité) ; dates CNSS de la période quittée (droit CNSS) | `employee/router.py` |
+| → Employé | Auth (rôles, refus) | les permissions décident des champs lus et des actions ; aucune donnée ne change | `employee/droits.py`, [Administrer les droits](../../processus/administrer-les-droits.mdx) |
 
 ## Propagation d'une sortie (cohérence des domaines)
 
@@ -465,8 +468,8 @@ Ces écritures ne sont pas exposées à l'assistant IA : il reste en lecture seu
 
 ## Documents administratifs
 
-Rubrique **Documents** du portail (`/documents`, permission `DOCUMENT_ADMIN_EDITER`, accordée au chargé RH
-et à l’administrateur, KAN-320). Chaque document demande aussi la lecture de ce qu’il imprime : CNSS pour l’attestation, banque et RIB pour la lettre ([droits](droits.md), KAN-358). L’employé se cherche par nom ou CIN, la liste propose les employés en poste ; un employé sorti se trouve par son nom ou son CIN, mais le document est refusé : « cet employé a quitté son poste » (KAN-365) ; ce qui manque à une fiche se lit à côté du nom,
+Rubrique **Documents** du portail (`/documents`, permission `DOCUMENT_ADMIN_EDITER`, accordée au chargé RH,
+au gestionnaire de paie et à l’administrateur, KAN-320). L’attestation et le certificat ont leur propre droit, `DOCUMENT_TRAVAIL_EDITER`, qui ne demande pas la lecture CNSS (KAN-368) ; la lettre demande la lecture de la banque et du RIB ([droits](droits.md), KAN-358). Les pages Attestation et Certificat lisent `GET /employees/{id}/dossier-travail`, la fiche et ses périodes avec les seules données que ces documents portent en plus : CNSS et sortie. L’employé se cherche par nom ou CIN, la liste propose les employés en poste ; un employé sorti se trouve par son nom ou son CIN, mais le document est refusé : « cet employé a quitté son poste » (KAN-365) ; ce qui manque à une fiche se lit à côté du nom,
 avant de la choisir (KAN-356). La page montre ce qui sera imprimé
 (nom, CIN, fonction, matricule CNSS, date de déclaration, statut) et la civilité proposée depuis la fiche.
 L’**attestation de travail** reprend le modèle de la Direction (STE STAPORT S.A., Marrakech) : « depuis le »
@@ -492,10 +495,10 @@ La coque commune porte les onglets, actions et filtres pour `/employees`, `/empl
 l’URL et sont conservés entre vues et par le retour navigateur. Les sélecteurs de dimensions sont
 partagés, multiples, avec recherche serveur, pagination au défilement et navigation clavier.
 
-- **Tabulaire** : une colonne par champ que le rôle voit ([liste par rôle](droits.md#colonnes-du-tableau-par-rôle)). Le mois
+- **Tabulaire** : une colonne par champ que l'utilisateur a la permission de lire ([réglage livré par rôle](droits.md#ce-que-chaque-rôle-livré-voit-dun-employé)). Le mois
   et le motif de sortie, comme la fin de déclaration CNSS, viennent de la dernière sortie d'un employé sorti ; ils restent
   vides pour un employé revenu en poste. L'ancienneté s'arrête au mois de sortie. Les colonnes sont réunies par thème, sous un en-tête
-  commun : Identité, Emploi, CNSS, Paiement, Sortie ; un thème sans colonne pour le rôle disparaît. Le CIN et le nom restent en
+  commun : Identité, Emploi, CNSS, Paiement, Sortie ; un thème sans colonne lisible disparaît. Le CIN et le nom restent en
   vue pendant le défilement. Le bouton « Colonnes », rangé par thème, masque ou remet une colonne, et l'en-tête se glisse pour
   changer l'ordre dans son thème : ce choix est retenu par utilisateur, sur son navigateur. Tri,
   pagination et actions de consultation/modification/suppression.
@@ -508,8 +511,8 @@ partagés, multiples, avec recherche serveur, pagination au défilement et navig
   des graphiques sont limités aux douze plus grands pour la lisibilité; leur tableau de données
   conserve tous les groupes. Chaque graphique possède son tableau et son export individuel.
   Les exports de périmètre utilisent les composants partagés et conservent leurs critères.
-- **Fiche** `/employees/:id` : identité, situation, âge et ancienneté; salaire et parcours Paie
-  réservés à `PAIE_READ`, historique réservé à `AUDIT_READ`.
+- **Fiche** `/employees/:id` : identité, situation, âge et ancienneté; chaque groupe suit sa permission de lecture (salaire :
+  `EMPLOYEE_REMUNERATION_READ`, CNSS, banque, sortie) ; parcours Paie réservé à `PAIE_READ`, historique réservé à `AUDIT_READ`.
 - **Saisie** `/employees/new`, `/employees/:id/edit` : mêmes contraintes que l’API; salaire et type
   obligatoires à la création, conjoints à la modification. Une fiche sortie n’affiche pas chantier/équipe. La modification attend
   la lecture de la fiche avant d’ouvrir les champs. Fiche et modification annoncent chargement et

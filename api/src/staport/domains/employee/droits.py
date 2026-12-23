@@ -7,7 +7,9 @@ PDF), l'assistant IA (outils MCP) et l'écran lisent tous cette déclaration :
 - écrire un groupe exige de pouvoir le lire.
 
 Identité et Emploi n'ont pas de lecture propre : sans nom ni fonction, une liste d'employés n'a pas de sens, ils
-viennent avec « Consulter » (`EMPLOYEE_READ`). L'écran Angular reprend ces codes dans `employee-droits.ts`.
+viennent avec « Consulter » (`EMPLOYEE_READ`). La Sortie (mois et motif du dernier départ) a sa lecture et s'écrit par
+l'action « Enregistrer une sortie ». Aucune règle ne vise un rôle : tout se règle dans l'administration (KAN-368).
+L'écran Angular reprend ces codes dans `employee-droits.ts`.
 """
 
 from collections.abc import Collection
@@ -48,6 +50,10 @@ class Cycles(StrEnum):
     EXPORTER = "CYCLE_EXPORT"
 
 
+# Attestation et certificat de travail : ils impriment la CNSS, avec leur propre droit, pour qui ne la lit pas ailleurs.
+DOCUMENTS_TRAVAIL = "DOCUMENT_TRAVAIL_EDITER"
+
+
 class Groupe(StrEnum):
     IDENTITE = "IDENTITE"
     EMPLOI = "EMPLOI"
@@ -55,6 +61,7 @@ class Groupe(StrEnum):
     REMUNERATION = "REMUNERATION"
     CNSS = "CNSS"
     BANQUE = "BANQUE"
+    SORTIE = "SORTIE"
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,6 +107,8 @@ GROUPES: dict[Groupe, GroupeChamps] = {
         "EMPLOYEE_BANQUE_WRITE",
         frozenset({"banque_id", "rib"}),
     ),
+    # Aucun champ de la fiche ne s'écrit ici : une sortie s'enregistre et s'annule par ses propres routes.
+    Groupe.SORTIE: GroupeChamps("la sortie", "EMPLOYEE_SORTIE_READ", Action.SORTIE, frozenset()),
 }
 
 # Tris de la liste réservés à la lecture d'un groupe : noms publics (JSON) et internes (appels des outils MCP).
@@ -108,6 +117,7 @@ TRIS_PAR_GROUPE: dict[Groupe, frozenset[str]] = {
     Groupe.REMUNERATION: frozenset({"salaire", "typeSalaire", "type_salaire"}),
     Groupe.CNSS: frozenset({"matriculeCnss", "dateDeclarationCnss", "dateFinDeclarationCnss"}),
     Groupe.BANQUE: frozenset({"banque.sigle", "banque.nom", "rib"}),
+    Groupe.SORTIE: frozenset({"periodeSortie", "motifSortie"}),
 }
 
 # Création et import de fiches : ces groupes doivent tous être modifiables (la Rémunération est facultative :
@@ -136,6 +146,11 @@ class DroitsEmploye:
 
     def tris_interdits(self) -> frozenset[str]:
         return frozenset(tri for groupe, tris in TRIS_PAR_GROUPE.items() if not self.lit(groupe) for tri in tris)
+
+    def pour_documents(self) -> DroitsEmploye:
+        """Les mêmes droits, avec la lecture de ce qu'impriment l'attestation et le certificat de travail."""
+        lectures = {GROUPES[Groupe.CNSS].lecture, GROUPES[Groupe.SORTIE].lecture}
+        return DroitsEmploye(self.autorites | lectures)
 
     def embauche(self) -> bool:
         """Créer ou importer des fiches : Identité, Emploi et Données personnelles modifiables."""

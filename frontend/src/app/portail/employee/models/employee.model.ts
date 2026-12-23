@@ -23,6 +23,8 @@ export interface Employee {
   /** Vide pour qui ne voit pas les données personnelles (`EmployeeDroits`). */
   dateNaissance: string | null;
   dateEmbauche: string;
+  /** Mois entiers depuis l'embauche, arrêtés au mois de sortie : calculés par le serveur, lisibles sans ce mois. */
+  ancienneteMois?: number;
   fonction: Pick<FunctionReference, 'id' | 'abreviation'> & { libelle?: string | null };
   chantier: Pick<ChantierReference, 'id' | 'code'> | null;
   /** État du dernier mois de paie : vides tant qu'aucune paie ne les a renseignés. Le salaire et son type ne sont envoyés
@@ -44,7 +46,7 @@ export interface Employee {
   /** Domiciliation du salaire : banque et RIB vont ensemble ; absents (undefined) pour qui n'a pas le droit de les lire. */
   banque?: { id: number; nom: string; sigle: string; genreDirecteur?: GenreDirecteur | null } | null;
   rib?: string | null;
-  /** Dernière sortie (`AAAA-MM`) d'un employé sorti ; vides en poste. La fin de déclaration demande la lecture de la CNSS. */
+  /** Dernière sortie (`AAAA-MM`) d'un employé sorti ; vides en poste, ou sans le droit de voir la sortie. La fin de déclaration demande la lecture de la CNSS. */
   periodeSortie?: string | null;
   motifSortie?: string | null;
   dateFinDeclarationCnss?: string | null;
@@ -299,9 +301,9 @@ export interface EmployeeSortieRequest {
   dateFinDeclarationCnss?: string;
 }
 
-/** Déclaration CNSS d'une période terminée, désignée par son mois de sortie `AAAA-MM` ; `null` efface la date (KAN-366). */
+/** Déclaration CNSS d'une période terminée, désignée par son numéro (le mois de sortie peut être masqué) ; `null` efface la date (KAN-366). */
 export interface DeclarationPeriodeRequest {
-  sortie: string;
+  numero: number;
   dateDeclarationCnss: string | null;
   dateFinDeclarationCnss: string | null;
 }

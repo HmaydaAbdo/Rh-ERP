@@ -8,13 +8,14 @@ import BpmnViewer from "@site/src/components/BpmnViewer";
 
 # Délivrer une attestation ou une domiciliation
 
-**Acteur** : le chargé RH ou l'administrateur (`DOCUMENT_ADMIN_EDITER` et `EMPLOYEE_READ`, avec la lecture CNSS pour l'attestation, la lecture Banque et RIB pour la lettre). **Quand** : un employé demande une attestation de travail, ou une banque demande la domiciliation du salaire.
+**Acteur** : le chargé RH ou l'administrateur ; le gestionnaire de paie pour l'attestation seulement (`DOCUMENT_ADMIN_EDITER` et `EMPLOYEE_READ`). **Quand** : un employé demande une attestation de travail, ou une banque demande la domiciliation du salaire.
 
 <BpmnViewer src="bpmn/delivrer-un-document.bpmn" />
 
 ## Règles
 
-- Un document n'est délivré qu'à qui peut lire ce qu'il imprime. Sinon la page dit quel droit demander.
+- Chaque document a son droit : `DOCUMENT_TRAVAIL_EDITER` pour l'attestation, qu'on voie ou non la CNSS ailleurs ; la lecture
+  de la banque et du RIB pour la lettre. Sans lui, la page dit quel droit demander.
 - Les deux documents sont réservés aux employés **en poste**. Un employé sorti se trouve par son nom ou son CIN, mais le
   document est refusé, à l'écran comme au serveur : « cet employé a quitté son poste ». Son document est le
   [certificat de travail](./delivrer-un-certificat-de-travail.mdx).

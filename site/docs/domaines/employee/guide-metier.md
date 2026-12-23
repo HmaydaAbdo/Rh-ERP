@@ -28,7 +28,8 @@ documents et l'assistant Staport Intelligence.
 ## 2. La fiche de l'employé
 
 Chaque personne a **une seule fiche**, reconnue par son numéro de CIN. Les informations sont rangées en six groupes ;
-chaque groupe a ses propres droits de lecture et de modification (voir la section 9).
+chaque groupe a ses propres droits de lecture et de modification (voir la section 9). Le départ (mois et motif) a aussi son
+droit de lecture.
 
 | Groupe | Informations | À savoir |
 |---|---|---|
@@ -53,6 +54,29 @@ payés, le total perçu et le parcours mois par mois (chantier, fonction, salair
 | **Cycles d'emploi** | Toutes les périodes d'emploi (une ligne par période), avec la déclaration CNSS de chacune et l'export Excel |
 | **Documents** | L'attestation de travail, le certificat de travail et la lettre de domiciliation de salaire, prêts à imprimer |
 | **Banques** | La liste des banques et le nombre d'employés domiciliés dans chacune |
+
+### Le tableau des employés
+
+Les colonnes sont réunies par thème, toujours dans cet ordre :
+
+| Thème | Colonnes |
+|---|---|
+| Identité | CIN, nom et prénom, civilité, naissance et âge |
+| Emploi | Chantier, fonction, équipe, statut, embauche, ancienneté |
+| CNSS | Matricule, début et fin de déclaration |
+| Paiement | Salaire, type de salaire, banque, RIB |
+| Sortie | Motif et mois |
+
+- Chacun voit les colonnes que ses droits lui ouvrent ; un thème sans colonne disparaît.
+- Le CIN et le nom restent en vue quand on fait défiler le tableau.
+- Le bouton « Colonnes » masque ou remet une colonne, et l'en-tête se glisse pour changer l'ordre dans son thème. Ce choix
+  est retenu pour chaque utilisateur, sur son navigateur.
+- L'export Excel suit le même ordre et les mêmes droits. L'ancienneté d'une personne sortie s'arrête à son mois de sortie.
+
+**Les mêmes droits valent partout** : dans les trois vues, sur la fiche, dans l'export et par l'assistant.
+
+Le menu de gauche se masque pour laisser la place au tableau : il s'ouvre au survol du bouton à trois traits et se referme
+quand la souris le quitte.
 
 Les filtres (nom, CIN, fonction, chantier, équipe, situation, banque, « Salaire à compléter », « CNSS à déclarer »,
 « RIB manquant ») sont les mêmes dans les trois vues et restent en place quand on passe de l'une à l'autre.
@@ -232,7 +256,8 @@ Chaque processus a sa page et son schéma : voir [Processus](../../processus/ind
 | **Équipes** | L'effectif de chaque équipe |
 | **Fonctions** | Le nombre de personnes par fonction ; une fonction utilisée ne peut pas être supprimée |
 | **Banques** | Le nombre d'employés domiciliés dans chaque banque ; une banque utilisée ne peut pas être supprimée |
-| **Documents** | Les informations de l'attestation, du certificat de travail et de la lettre de domiciliation |
+| **Documents** | Les informations de l'attestation, du certificat de travail et de la lettre de domiciliation. Une sortie ferme l'attestation et la lettre, et ouvre le certificat |
+| **STC / Sortie, Entrants, Cycles d'emploi** | Les départs et les périodes, lus en direct sur les fiches |
 | **Comptes d'accès** | À la sortie d'un employé, ses accès à l'application sont coupés ; à son retour, ils peuvent être rétablis |
 | **Carte et tableau de bord** | Les effectifs par chantier et les indicateurs d'accueil |
 
@@ -245,7 +270,10 @@ Chaque processus a sa page et son schéma : voir [Processus](../../processus/ind
 | **Chantiers** | Clôturer ou renommer un chantier se voit aussitôt sur les fiches qui y sont affectées |
 | **Équipes et Fonctions** | Renommer une équipe ou une fonction se voit aussitôt sur les fiches |
 | **Banques** | Renommer une banque se voit aussitôt ; le destinataire de la lettre de domiciliation (directeur ou directrice) est tenu sur la banque |
+| **Heures supplémentaires** | Un salaire vide ou à 0 peut être complété depuis la saisie ou l'import des heures, par qui a le droit de modifier le salaire. Un salaire déjà utilisable n'est jamais remplacé |
+| **Documents** | La civilité choisie pour un document est retenue sur la fiche ; les dates CNSS complétées pour un certificat sont gardées sur la période quittée |
 | **Comptes d'accès** | Un compte peut être rattaché à une fiche ; supprimer la fiche le détache sans le supprimer |
+| **Administration (rôles et utilisateurs)** | Les permissions décident des champs visibles, des actions possibles et des documents délivrés, sans toucher aux données |
 
 ### 8.3 Une seule vérité par information
 
@@ -259,20 +287,49 @@ Pour éviter les contradictions, chaque information n'est tenue qu'à un endroit
 ## 9. Qui peut faire quoi
 
 Les droits se règlent à deux niveaux : **par action** (consulter, créer, modifier, sortir, réembaucher, importer,
-exporter, supprimer) et **par groupe d'informations** (identité, emploi, données personnelles, rémunération, CNSS,
-banque). Une personne qui n'a pas le droit de lire un groupe ne le voit nulle part : ni à l'écran, ni dans les exports,
-ni par l'assistant.
+exporter, supprimer, délivrer un document) et **par groupe d'informations** (identité, emploi, données personnelles,
+rémunération, CNSS, banque, sortie). Une personne qui n'a pas le droit de lire un groupe ne le voit ni dans le tableau, ni sur
+la fiche, ni dans l'export, ni par l'assistant.
 
-Les profils en place :
+### Ce que voit chaque profil
+
+| Informations | Administrateur | Gestionnaire de paie | Chargé RH |
+|---|---|---|---|
+| Identité, naissance et âge | oui | oui | oui |
+| Emploi, statut, embauche, ancienneté | oui | oui | oui |
+| CNSS : matricule, début, fin | oui | non | oui |
+| Salaire et type de salaire | oui | oui | non |
+| Banque et RIB | oui | non | oui |
+| Sortie : motif et mois | oui | oui | non |
+
+### Ce que fait chaque profil
 
 | Profil | Ce qu'il fait sur les employés |
 |---|---|
 | **Administrateur** | Tout, y compris la suppression d'une fiche et la gestion des droits |
-| **Chargé RH** | Crée, modifie, sort et réembauche ; gère la CNSS, les banques et les domiciliations ; produit les documents. Ne voit pas le salaire de la fiche |
-| **Responsable paie** | Crée, modifie, sort et réembauche ; gère la rémunération et la CNSS ; importe la paie et les heures supplémentaires. Ne voit pas la banque ni le RIB |
-| **Direction** | Consulte la carte des chantiers |
+| **Gestionnaire de paie** | Crée, modifie, sort et réembauche ; gère le salaire ; importe la paie et les heures supplémentaires ; délivre l'attestation et le certificat de travail |
+| **Chargé RH** | Crée, modifie, sort et réembauche ; gère la CNSS, les banques et les domiciliations ; délivre les trois documents |
+| **Direction** | Consulte la carte des chantiers ; n'ouvre pas l'écran Employés |
 
-Les profils et leurs droits se modifient dans l'administration, sans intervention technique.
+Trois précisions :
+
+- L'attestation et le certificat impriment le matricule et les dates CNSS. Le gestionnaire de paie les délivre donc avec ces
+  informations, alors qu'il ne les voit pas dans le tableau, la fiche ni l'export.
+- Le chargé RH ne voit pas les départs dans l'écran Employés. Les écrans « STC / Sortie » et « Cycles d'emploi » ont leur propre droit, qu'il
+  a aujourd'hui.
+- Une information manquante est complétée par le profil qui a le droit de l'écrire : le salaire par la paie, la CNSS et la
+  banque par la RH.
+
+### Tout se règle dans l'administration
+
+Ces tableaux décrivent le réglage livré. L'administrateur le change quand il veut, sans intervention technique :
+
+- **pour un rôle**, écran Rôles : il coche ou décoche une permission, et toutes les personnes du rôle suivent ;
+- **pour une personne**, écran Utilisateurs : il lui retire une permission, même si son rôle la donne ;
+- pour **ajouter** un droit à une seule personne, il lui donne un rôle qui le porte.
+
+Le changement prend effet au renouvellement de la session, en quinze minutes au plus par défaut. Le pas à pas et son schéma
+sont dans [Administrer les droits](../../processus/administrer-les-droits.mdx).
 
 ## 10. La traçabilité
 
@@ -292,6 +349,6 @@ de tel employé ? ». Il sait chercher une personne, lire sa fiche et ses pério
 effectifs, lister les départs d'un mois et retracer un parcours à partir des bulletins.
 
 Il travaille **en lecture seule** : il ne crée, ne modifie et ne supprime rien. Il respecte **les mêmes droits que les
-écrans** : une information que l'utilisateur ne peut pas lire (salaire, CNSS, banque, date de naissance) ne lui est pas
+écrans** : une information que l'utilisateur ne peut pas lire (salaire, CNSS, banque, date de naissance, sortie) ne lui est pas
 donnée. Chaque chiffre qu'il annonce vient des données du système au moment de la question, et il peut ouvrir l'écran
 correspondant, déjà filtré, pour vérifier ou agir.

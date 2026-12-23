@@ -329,11 +329,59 @@ def test_dates_et_certificat_suivent_les_droits_cnss(
     limite = replace(rh, entetes={"Authorization": f"Bearer {connecter(nom, mdp)['accessToken']}"})
 
     assert limite.dates(x["id"]) == [(None, None)]
-    assert limite.certificat(x["id"], "2024-06").status_code == 403
+    assert limite.certificat(x["id"], "2024-06").status_code == 200, "le certificat a son propre droit (KAN-368)"
     limite.appeler("PUT", f"/{x['id']}/periodes/declaration-cnss", {"sortie": "2024-06"}, 403)
     limite.sortir(y["id"], "2024-06", 403, dateFinDeclarationCnss="2024-06-30")
     toutes = limite.appeler("POST", "/cycles", {"cin": x["cin"], "datesCnssACompleter": True})
     assert len(toutes) == 1, "sans la lecture CNSS, le filtre n'a pas d'effet"
+
+
+def test_chaque_role_voit_la_sortie_et_la_cnss_selon_ses_permissions(
+    rh: Rh, creer_utilisateur: Callable[..., tuple[int, str]], connecter: Callable[[str, str], dict[str, Any]]
+) -> None:
+    """Fiche, liste, périodes et export (KAN-368) ; l'attestation et le certificat restent au gestionnaire de paie."""
+    x = rh.embaucher("P", matriculeCnss=_matricule(), dateDeclarationCnss="2024-02-05")
+    rh.sortir(x["id"], "2024-06", dateFinDeclarationCnss="2024-06-30")
+
+    def compte(role: str, **options: Any) -> Rh:
+        nom = f"kr-{uuid.uuid4().hex[:8]}"
+        _id, mdp = creer_utilisateur(roles=(role,), username=nom, **options)
+        return replace(rh, entetes={"Authorization": f"Bearer {connecter(nom, mdp)['accessToken']}"})
+
+    def entetes_export(qui: Rh) -> set[str]:
+        reponse = rh.plateforme.client.post("/employees/export", headers=qui.entetes, json={"cin": x["cin"]})
+        assert reponse.status_code == 200, reponse.text
+        feuille = load_workbook(BytesIO(reponse.content)).worksheets[0]
+        return {str(c.value) for c in next(feuille.iter_rows(max_row=1))}
+
+    sortie, cnss = {"Mois de sortie", "Motif de sortie"}, {"Matricule CNSS", "Déclaration CNSS"}
+    charge, paie = compte("CHARGE_RH"), compte("PAIE_MANAGER")
+
+    fiche, [periode] = charge.fiche(x["id"]), charge.appeler("GET", f"/{x['id']}/periodes")
+    assert (fiche["periodeSortie"], fiche["motifSortie"], fiche["statut"]) == (None, None, "INACTIF")
+    assert fiche["matriculeCnss"] and fiche["ancienneteMois"] == 4, "l'ancienneté s'arrête au départ, sans le montrer"
+    assert (periode["sortie"], periode["motif"], periode["enCours"]) == (None, None, False)
+    assert entetes_export(charge) & (sortie | cnss) == cnss
+    route = f"/{x['id']}/periodes/declaration-cnss"
+    corps = {"numero": 1, "dateFinDeclarationCnss": "2024-06-29"}
+    assert charge.appeler("PUT", route, corps)[0]["dateFinDeclarationCnss"] == "2024-06-29"
+    charge.appeler("PUT", route, {"numero": 7}, 400)
+
+    fiche, [periode] = paie.fiche(x["id"]), paie.appeler("GET", f"/{x['id']}/periodes")
+    assert (fiche["periodeSortie"], fiche["motifSortie"]) == ("2024-06", "STC")
+    assert [fiche[c] for c in ("matriculeCnss", "dateDeclarationCnss", "dateFinDeclarationCnss")] == [None] * 3
+    assert (periode["sortie"], periode["dateDeclarationCnss"]) == ("2024-06", None)
+    assert entetes_export(paie) & (sortie | cnss) == sortie
+    dossier = paie.appeler("GET", f"/{x['id']}/dossier-travail")
+    assert dossier["employe"]["matriculeCnss"] == x["matriculeCnss"]
+    assert dossier["periodes"][0]["dateDeclarationCnss"] == "2024-02-05"
+    assert paie.certificat(x["id"], "2024-06").status_code == 200
+
+    # Un refus individuel suffit, sans toucher au rôle.
+    prive = compte("PAIE_MANAGER", refusees=("DOCUMENT_TRAVAIL_EDITER", "EMPLOYEE_SORTIE_READ"))
+    assert prive.fiche(x["id"])["periodeSortie"] is None
+    prive.appeler("GET", f"/{x['id']}/dossier-travail", statut=403)
+    assert prive.certificat(x["id"], "2024-06").status_code == 403
 
 
 def test_le_charge_rh_complete_les_dates_et_delivre_le_certificat(
@@ -385,7 +433,8 @@ def test_liste_montre_la_sortie_d_un_employe_sorti(rh: Rh) -> None:
 def test_fin_de_declaration_et_tris_suivent_les_droits() -> None:
     lecteur = DroitsEmploye.de({"EMPLOYEE_READ"})
     assert {"dateFinDeclarationCnss", "matriculeCnss", "rib"} <= lecteur.tris_interdits()
-    assert not {"periodeSortie", "motifSortie", "civilite"} & lecteur.tris_interdits()
+    assert {"periodeSortie", "motifSortie"} <= lecteur.tris_interdits(), "KAN-368"
+    assert "civilite" not in lecteur.tris_interdits()
     fiche = EmployeeReponse(
         id=1, version=0, nom_prenom="X", cin="X1", date_naissance=None, date_embauche=date(2024, 1, 1),
         fonction=FonctionResume(id=1, abreviation="F"), chantier=None, equipe=None, salaire=None, type_salaire=None,
@@ -393,4 +442,4 @@ def test_fin_de_declaration_et_tris_suivent_les_droits() -> None:
         periode_sortie=202406, motif_sortie="STC", date_fin_declaration_cnss=date(2024, 6, 28),
     )  # fmt: skip
     vue = masquer(fiche, lecteur)
-    assert (vue.periode_sortie, vue.motif_sortie, vue.date_fin_declaration_cnss) == (202406, "STC", None)
+    assert (vue.periode_sortie, vue.motif_sortie, vue.date_fin_declaration_cnss) == (None, None, None)

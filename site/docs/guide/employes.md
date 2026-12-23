@@ -13,6 +13,19 @@ Chaque personne a **une seule fiche**, reconnue par sa **CIN**. La fiche montre 
 chantier, équipe, salaire, et s'il est « En poste » ou « Sorti ». Le passé reste dans les bulletins de paie, les départs
 enregistrés et les périodes d'emploi.
 
+## Lire le tableau
+
+Les colonnes sont réunies par thème : Identité, Emploi, CNSS, Paiement, Sortie. Vous voyez celles que vos droits ouvrent, et
+les mêmes règles valent dans les trois vues, sur la fiche et dans l'export.
+
+- Bouton « Colonnes » : masquer ou remettre une colonne.
+- Glisser un en-tête : changer l'ordre dans son thème.
+- Votre choix est retenu sur votre navigateur.
+- Le menu de gauche s'ouvre en passant la souris sur le bouton à trois traits, et se referme quand vous le quittez.
+
+Une information vous manque ? Votre administrateur peut
+[ouvrir ou fermer un droit](../processus/administrer-les-droits.mdx), pour un rôle ou pour vous seul.
+
 ## Embaucher
 
 Écran **Employés**, bouton « Nouvel employé ».
@@ -35,8 +48,8 @@ Bouton « Modifier ». Vous pouvez corriger les informations, mais :
 
 ## Enregistrer un départ
 
-Bouton « Sortie » sur la fiche ou dans la liste. Indiquez le mois et le motif : Démission, Fin de contrat, Fin de
-chantier, Licenciement, Retraite, Décès, STC ou Autre (à préciser).
+Bouton « Sortie » sur la fiche ou dans la liste. Indiquez le mois et le motif : **STC** (solde de tout compte) ou
+**Abandon** (la personne ne s'est plus présentée).
 
 La fiche passe « Sorti », sans chantier ni équipe, et le compte de connexion lié à cette personne est désactivé.
 
@@ -136,7 +149,7 @@ la date réelle.
 
 ## Attestation de travail
 
-Écran **Documents**. Elle est disponible pour un employé en poste et déclaré à la CNSS (après un retour : redéclaré) ;
+Écran **Documents**. Le chargé RH et le gestionnaire de paie la délivrent. Elle est disponible pour un employé en poste et déclaré à la CNSS (après un retour : redéclaré) ;
 la liste propose les employés en poste et indique à côté du nom ce qui manque ; un employé sorti se trouve par son nom ou son CIN, mais le document est refusé : « cet employé a quitté son poste » (KAN-365). La date « depuis le » est celle de la déclaration CNSS. Le document Word peut être retouché avant
 impression.
 

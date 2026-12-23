@@ -27,12 +27,6 @@ import { EmployeeReembaucheComponent } from '../reembauche/employee-reembauche.c
 import { EmployeeSortieComponent } from '../sortie/employee-sortie.component';
 import { EmployeeSuppressionComponent } from '../suppression/employee-suppression.component';
 
-/** Années et mois pleins entre deux dates (`aaaa-mm-jj`) et aujourd'hui. */
-function duree(depuis: string, aujourdhui: Date): { annees: number; mois: number } {
-  const total = moisRevolus(depuis, aujourdhui);
-  return { annees: Math.floor(total / 12), mois: total % 12 };
-}
-
 /**
  * Fiche d'un employé : un en-tête stable (identité, état, actions) et des onglets tenus dans l'URL (`?onglet=paie`). Résumé : sa situation actuelle (celle du dernier mois de paie, voir ADR 0010), son ancienneté et
  * son âge ; chaque groupe de champs suit les droits (`EmployeeDroits`) : âge, déclaration CNSS, salaire et parcours de paie
@@ -122,7 +116,8 @@ export class EmployeeDetailComponent {
     if (!employe) {
       return '';
     }
-    const { annees, mois } = duree(employe.dateEmbauche, new Date());
+    const total = employe.ancienneteMois ?? 0;
+    const [annees, mois] = [Math.floor(total / 12), total % 12];
     const morceaux = [annees > 0 ? `${annees} an${annees > 1 ? 's' : ''}` : '', mois > 0 ? `${mois} mois` : ''].filter(Boolean);
     return morceaux.length > 0 ? morceaux.join(' et ') : 'Moins d’un mois';
   });
@@ -130,7 +125,7 @@ export class EmployeeDetailComponent {
   protected readonly naissanceInconnue = computed(() => naissanceInconnue(this.employee()?.dateNaissance));
   protected readonly age = computed(() => {
     const employe = this.employee();
-    return employe?.dateNaissance ? duree(employe.dateNaissance, new Date()).annees : 0;
+    return employe?.dateNaissance ? Math.floor(moisRevolus(employe.dateNaissance) / 12) : 0;
   });
 
   constructor() {

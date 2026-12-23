@@ -7,7 +7,7 @@ import { AuthService } from '../../../core/auth/services/auth.service';
  * Reprend la déclaration unique du serveur (`api/.../employee/droits.py`) : le serveur décide (champs vidés, écritures
  * refusées), l'écran masque ou grise ce que l'utilisateur ne peut ni voir ni changer.
  */
-export type GroupeEmploye = 'IDENTITE' | 'EMPLOI' | 'PERSONNEL' | 'REMUNERATION' | 'CNSS' | 'BANQUE';
+export type GroupeEmploye = 'IDENTITE' | 'EMPLOI' | 'PERSONNEL' | 'REMUNERATION' | 'CNSS' | 'BANQUE' | 'SORTIE';
 
 export const GROUPES_EMPLOYE: Record<GroupeEmploye, { lecture: string; ecriture: string }> = {
   IDENTITE: { lecture: 'EMPLOYEE_READ', ecriture: 'EMPLOYEE_IDENTITE_WRITE' },
@@ -15,7 +15,8 @@ export const GROUPES_EMPLOYE: Record<GroupeEmploye, { lecture: string; ecriture:
   PERSONNEL: { lecture: 'EMPLOYEE_PERSONNEL_READ', ecriture: 'EMPLOYEE_PERSONNEL_WRITE' },
   REMUNERATION: { lecture: 'EMPLOYEE_REMUNERATION_READ', ecriture: 'EMPLOYEE_REMUNERATION_WRITE' },
   CNSS: { lecture: 'EMPLOYEE_CNSS_READ', ecriture: 'EMPLOYEE_CNSS_WRITE' },
-  BANQUE: { lecture: 'EMPLOYEE_BANQUE_READ', ecriture: 'EMPLOYEE_BANQUE_WRITE' }
+  BANQUE: { lecture: 'EMPLOYEE_BANQUE_READ', ecriture: 'EMPLOYEE_BANQUE_WRITE' },
+  SORTIE: { lecture: 'EMPLOYEE_SORTIE_READ', ecriture: 'EMPLOYEE_SORTIE' }
 };
 
 export const ACTIONS_EMPLOYE = {
@@ -28,16 +29,9 @@ export const ACTIONS_EMPLOYE = {
   importer: 'EMPLOYEE_IMPORT',
   importerCnss: 'EMPLOYEE_CNSS_IMPORT',
   importerBanque: 'EMPLOYEE_BANQUE_IMPORT',
-  exporter: 'EMPLOYEE_EXPORT'
+  exporter: 'EMPLOYEE_EXPORT',
+  delivrerDocumentsTravail: 'DOCUMENT_TRAVAIL_EDITER'
 } as const;
-
-type ColonnesTableau = 'CNSS' | 'SORTIE';
-
-/** Ce que les vues Employés (Tabulaire, Cartes, Analytique) ne montrent pas à un rôle qui a pourtant le droit de le lire (décision du propriétaire, 2026-12-22, KAN-368). */
-const COLONNES_MASQUEES: Record<string, readonly ColonnesTableau[]> = {
-  PAIE_MANAGER: ['CNSS'],
-  CHARGE_RH: ['SORTIE']
-};
 
 @Injectable({ providedIn: 'root' })
 export class EmployeeDroits {
@@ -74,16 +68,8 @@ export class EmployeeDroits {
   readonly voitRemuneration = computed(() => this.lit('REMUNERATION'));
   readonly voitCnss = computed(() => this.lit('CNSS'));
   readonly voitPersonnel = computed(() => this.lit('PERSONNEL'));
-  /**
-   * CNSS et sortie dans les vues Employés (colonnes, dossier « CNSS à déclarer »), sauf pour un rôle à qui on les masque (`COLONNES_MASQUEES`). Simple
-   * choix d'affichage : la fiche et l'export suivent toujours les droits.
-   */
-  readonly colonnesCnss = computed(() => this.voitCnss() && !this.masque('CNSS'));
-  readonly colonnesSortie = computed(() => !this.masque('SORTIE'));
-
-  /** Avec plusieurs rôles, une colonne n'est masquée que si tous la masquent. */
-  private masque(colonnes: ColonnesTableau): boolean {
-    const roles = this.auth.user()?.roles ?? [];
-    return roles.length > 0 && roles.every(({ nom }) => COLONNES_MASQUEES[nom]?.includes(colonnes) ?? false);
-  }
+  /** Mois et motif de sortie, dans les trois vues, la fiche et l'export (KAN-368). */
+  readonly voitSortie = computed(() => this.lit('SORTIE'));
+  /** Attestation et certificat de travail : leur propre droit, sans la lecture de la CNSS dans le reste de l'application. */
+  readonly delivreDocumentsTravail = computed(() => this.peut('delivrerDocumentsTravail'));
 }

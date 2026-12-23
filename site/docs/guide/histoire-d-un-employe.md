@@ -33,7 +33,7 @@ disparaît. Youssef demande une attestation de travail : elle est prête en Word
 
 ## Juin : la paie le suit
 
-Youssef change de chantier. Le fichier de paie de juin le montre, le responsable paie confirme, et la fiche se met à jour.
+Youssef change de chantier. Le fichier de paie de juin le montre, le gestionnaire de paie confirme, et la fiche se met à jour.
 Ses bulletins d'avant gardent l'ancien chantier : le passé ne change pas.
 → [Suivre la paie du mois](../processus/suivre-la-paie-du-mois.mdx)
 
@@ -52,6 +52,13 @@ certificat est prêt en Word, « depuis » le début « jusqu'à » la fin de sa
 On ne crée pas de deuxième fiche. Youssef est réembauché sur la sienne, avec une nouvelle date d'embauche. Sa première
 période reste entière. Il faut le déclarer de nouveau à la CNSS : la fiche le signale.
 → [Réembaucher](../processus/reembaucher.mdx)
+
+## Et chacun voit ce qui le concerne
+
+Pendant toute cette histoire, la chargée RH suit la CNSS et la banque de Youssef, sans voir son salaire. Le gestionnaire de
+paie suit son salaire, sans voir sa CNSS ni son RIB, et peut pourtant lui délivrer une attestation. Ces règles sont des
+permissions : l'administrateur les change pour un rôle ou pour une personne.
+→ [Administrer les droits](../processus/administrer-les-droits.mdx)
 
 ## Ce qu'il faut retenir
 

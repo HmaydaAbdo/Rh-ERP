@@ -112,9 +112,11 @@ def _fiche(employe: EmployeeReponse, droits: DroitsEmploye) -> dict[str, Any]:
         "chantier": None if chantier is None else {"id": chantier.id, "code": chantier.code},
         "equipe": None if equipe is None else {"id": equipe.id, "code": equipe.code},
         "civilite": None if employe.civilite is None else employe.civilite.value,
-        "moisSortie": _mois_ou_nul(employe.periode_sortie),
-        "motifSortie": employe.motif_sortie,
+        "ancienneteMois": employe.anciennete_mois,
     }
+    if droits.lit(Groupe.SORTIE):
+        fiche["moisSortie"] = _mois_ou_nul(employe.periode_sortie)
+        fiche["motifSortie"] = employe.motif_sortie
     if droits.lit(Groupe.PERSONNEL):
         fiche["dateNaissance"] = None if employe.date_naissance is None else employe.date_naissance.isoformat()
     if droits.lit(Groupe.CNSS):
@@ -321,7 +323,7 @@ def enregistrer(
         droits = droits_employe()
         async with fabrique()() as session:
             employe = await contexte().employees.lire(session, id, droits)
-            departs = await contexte().employees.departs(session, id)
+            departs = await contexte().employees.departs(session, id) if droits.lit(Groupe.SORTIE) else []
             periodes = await contexte().employees.periodes(session, id, droits)
         return {
             "employe": _fiche(employe, droits),
