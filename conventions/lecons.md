@@ -357,3 +357,9 @@ les contrôles en local, car un avis de sécurité publié entre-temps peut enco
 Une sortie saisie sur la fiche coupait les accès ; la même sortie constatée par un bulletin saisi à la main ne le faisait
 pas. Et saisir le dernier bulletin après la sortie l'effaçait (KAN-369). **Règle** : pour chaque événement (sortie, retour),
 lister tous les chemins qui l'écrivent (`grep` sur la table et sur le champ), et tester que chacun produit les mêmes effets.
+
+## 2026-12-25 : une adresse de documentation donnée sans « / » final renvoyait vers le port interne du conteneur
+
+Le site `docs` a été vérifié avec le serveur de Docusaurus, pas avec le nginx de l'image : `/processus/embaucher` y était
+redirigé vers `localhost:8080`, fermé (KAN-370). **Règle** : vérifier une page servie par conteneur à travers son nginx et son
+port publié, avec et sans « / » final ; un nginx derrière un autre port émet des redirections relatives (`absolute_redirect off`).
