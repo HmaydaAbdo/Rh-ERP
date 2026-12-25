@@ -1,0 +1,37 @@
+---
+title: L'assistant
+description: Ce que l'assistant sait faire, ce qu'il ne fait pas et ce qu'il transmet.
+---
+
+import Capture from '@site/src/components/Capture';
+
+L'assistant répond en français à partir des données de l'application. Il s'ouvre par le bouton en haut de l'écran ou avec
+**Ctrl + K**, si l'administrateur vous en a donné le droit.
+
+<Capture nom="assistant" prioritaire alt="L'assistant répond à une question sur la paie de novembre par des indicateurs, un graphique par chantier et une phrase" legende="Une question, les chiffres du mois et leur répartition. Données fictives, réponse mise en scène pour la documentation." />
+
+## Des questions à lui poser
+
+- Combien coûte la paie de novembre, par chantier ?
+- Quels employés sont arrivés ce mois-ci ?
+- Combien d'heures supplémentaires sur ce chantier, comparé au mois dernier ?
+- Prépare un fichier Excel de ces résultats.
+
+## Ce qui le limite
+
+- **Vos droits.** Ils sont vérifiés à chaque lecture. Un chargé RH qui n'a pas accès aux salaires ne les obtient pas en les
+  demandant autrement.
+- **La lecture seule.** Il ne crée, ne modifie et ne supprime ni fiche ni bulletin. Les fichiers qu'il prépare vont dans votre
+  espace, pas dans les données de gestion.
+- **Un interrupteur général.** L'assistant se coupe pour tout le monde sans gêner le reste de l'application.
+
+## Ce qu'il transmet
+
+Pour répondre, votre question et les données nécessaires à la réponse sont envoyées au fournisseur du modèle d'intelligence
+artificielle configuré sur votre serveur. Cela peut comprendre des noms ou des montants, dans la limite de vos droits.
+[Ce qui sort du serveur](./securite.mdx#ce-qui-sort-du-serveur) en donne la liste complète.
+
+## Vérifier une réponse
+
+Un assistant peut se tromper. Au-dessus de sa réponse, il indique les données qu'il a consultées. Avant une décision ou un
+paiement, retrouvez le chiffre dans l'écran concerné.

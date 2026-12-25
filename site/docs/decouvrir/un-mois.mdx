@@ -1,0 +1,51 @@
+---
+title: Un mois avec l'application
+description: Comment les modules s'enchaînent, de l'embauche à l'analyse de la paie.
+---
+
+import Capture from '@site/src/components/Capture';
+
+Voici un mois type, dans l'ordre où le travail arrive. Chaque étape renvoie au processus complet, avec son schéma.
+
+```mermaid
+flowchart LR
+  A[Embaucher] --> B[Tenir les fiches à jour]
+  B --> C[Importer la paie]
+  C --> D[Importer les heures sup.]
+  D --> E[Analyser et transmettre]
+  C -. retours et départs .-> B
+```
+
+## Pendant le mois : les personnes
+
+Une nouvelle personne arrive : le chargé RH [crée sa fiche](../processus/embaucher.mdx) avec sa CIN, sa fonction et son chantier.
+Si elle a déjà travaillé dans l'entreprise, l'application propose de la [réembaucher](../processus/reembaucher.mdx).
+
+Quelqu'un part : on [enregistre sa sortie](../processus/enregistrer-une-sortie.mdx) avec le mois et le motif, STC ou Abandon. Un
+employé demande une attestation : elle [sort en Word](../processus/delivrer-un-document.mdx), déjà remplie.
+
+<Capture nom="employes" alt="Liste des employés avec chantier, fonction, équipe et statut" legende="La liste des employés, avec des personnes fictives." />
+
+## Fin du mois : la paie
+
+Le gestionnaire de paie [importe le fichier du mois](../processus/suivre-la-paie-du-mois.mdx). L'application l'analyse d'abord, sans
+rien écrire, puis montre :
+
+- les personnes inconnues, à créer sur place ;
+- les anciens employés qui reviennent ;
+- les employés payés le mois précédent et absents ce mois-ci, proposés en Abandon ;
+- les écarts entre le fichier et les fiches.
+
+Chaque retour, départ ou correction se confirme.
+
+## Ensuite : les heures supplémentaires
+
+Le bulletin du mois est exigé, donc les heures viennent après la paie. On les
+[importe chantier par chantier](../processus/importer-les-heures-supplementaires.mdx), avec les forfaits du mois précédent déjà repris.
+
+## Pour finir : lire et transmettre
+
+La vue Cartes compare chaque mois au précédent. La vue Analytique répartit la paie par chantier, par équipe et par fonction. Le
+résultat s'exporte en Excel ou en PDF.
+
+<Capture nom="paie-cartes" alt="La paie en cartes, un mois par carte, avec les écarts sur le mois précédent" legende="La paie mois par mois, avec des montants fictifs." />

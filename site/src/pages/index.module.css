@@ -1,0 +1,134 @@
+.ouverture {
+  padding: 4.5rem 0 3rem;
+}
+
+.titre {
+  max-width: 18ch;
+  margin-bottom: 1.25rem;
+  font-size: clamp(2.25rem, 1.4rem + 3.4vw, 3.75rem);
+  font-weight: 650;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.chapeau {
+  max-width: 58ch;
+  margin-bottom: 2rem;
+  font-size: 1.25rem;
+  color: var(--staport-texte-secondaire);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 3rem;
+}
+
+.volet {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  gap: 3rem;
+  align-items: center;
+  padding: 3.5rem 0;
+  border-top: 1px solid var(--staport-filet);
+}
+
+.volet h2,
+.video h2,
+.controle h2,
+.parcours h2 {
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.volet ul {
+  padding-left: 1.1rem;
+}
+
+.volet li + li {
+  margin-top: 0.5rem;
+}
+
+.video,
+.controle,
+.parcours {
+  padding: 3.5rem 0;
+  border-top: 1px solid var(--staport-filet);
+}
+
+.video video {
+  display: block;
+  width: 100%;
+  max-width: 60rem;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: var(--ifm-global-radius);
+}
+
+.controle dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.75rem 3rem;
+  margin: 1.5rem 0;
+}
+
+.controle dt {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.controle dd {
+  max-width: 52ch;
+  margin: 0.25rem 0 0;
+  color: var(--staport-texte-secondaire);
+}
+
+.profils {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2rem;
+  margin-top: 1.5rem;
+}
+
+.profils h3 {
+  font-size: 1.125rem;
+}
+
+.profils ol {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.profils li + li {
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 996px) {
+  .ouverture {
+    padding-top: 2.5rem;
+  }
+
+  .volet {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+    padding: 2.5rem 0;
+  }
+
+  .profils {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 576px) {
+  .controle dl,
+  .profils {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .actions :global(.button) {
+    width: 100%;
+  }
+}

@@ -1,19 +1,19 @@
 ---
-slug: /
-title: Staport Intelligence
+slug: /technique
+title: Espace technique
 sidebar_position: 0
 ---
 
-# Staport Intelligence
+# Espace technique
 
-Documentation technique et fonctionnelle du produit. Elle est versionnée dans le dépôt avec le code : une modification
-d'un processus ou d'une règle métier met à jour la page correspondante dans la même PR.
+Pour l'équipe qui développe et exploite l'application. Les utilisateurs et la direction lisent la
+[présentation](./decouvrir/presentation.mdx) et les guides.
 
-**Pour commencer** : [embaucher un employé, en vidéo et pas à pas](./processus/embaucher.mdx).
+Ces pages sont versionnées dans le dépôt avec le code : une modification d'un processus ou d'une règle métier met à jour la
+page correspondante dans le même commit.
 
 | Section | Contenu |
 | --- | --- |
-| [Guide utilisateur](./guide/employes.md) | Utiliser l'application au quotidien, sans vocabulaire technique |
 | [Architecture](./architecture) | Vue d'ensemble, modèle de données, sécurité, intégrations |
 | [Décisions](./decisions) | Décisions d'architecture (ADR) |
 | [Conventions](./conventions) | Règles de développement communes |

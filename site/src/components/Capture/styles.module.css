@@ -1,0 +1,40 @@
+.capture {
+  margin: 0;
+}
+
+.cadre {
+  overflow: hidden;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: var(--ifm-global-radius);
+}
+
+.cadre img {
+  /* Infima affiche l'image du thème en `initial` : la largeur suit le cadre. */
+  width: 100%;
+  height: auto;
+  vertical-align: top;
+}
+
+.capture figcaption {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--staport-texte-secondaire);
+}
+
+/* Téléphone : un écran d'ordinateur réduit à 340 px ne se lit pas ; on montre son coin utile à une taille lisible. */
+@media (max-width: 576px) {
+  .cadre img {
+    width: 40rem;
+    max-width: none;
+  }
+
+  /* La conversation est à droite de l'écran, après la liste des conversations. */
+  .droite {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .droite img {
+    flex: none;
+  }
+}

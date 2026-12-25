@@ -1,0 +1,50 @@
+---
+title: Sécurité et confidentialité
+description: Comment les données sont protégées, ce qui sort du serveur et ce qui reste à votre charge.
+---
+
+Les fiches et les bulletins sont des données personnelles, soumises à la loi marocaine 09-08. Cette page dit ce que l'application
+protège, ce qui sort du serveur et ce qui reste à votre charge.
+
+## Se connecter
+
+- Mot de passe de 10 caractères au moins, jamais conservé en clair.
+- Compte bloqué 15 minutes après 5 erreurs en 15 minutes.
+- Session de 12 heures au plus, durée réglable.
+- Compte désactivé automatiquement quand l'employé lié quitte l'entreprise.
+
+La double authentification n'est pas proposée aujourd'hui.
+
+## Limiter ce que chacun voit
+
+Chaque action a son droit, vérifié sur le serveur à chaque demande. Les informations sensibles (salaire, CNSS, banque) ont chacune le
+leur. Voir [Qui fait quoi](./roles.mdx).
+
+## Garder la trace
+
+Le journal garde pour chaque modification **qui**, **quoi**, **quand**, **depuis quelle adresse**, et les valeurs d'avant et d'après.
+L'application n'a pas le droit de réécrire ce journal, et un contrôle d'intégrité signale une ligne modifiée après coup. Sa limite : un
+administrateur de la base de données, qui a tous les pouvoirs sur elle, pourrait recalculer l'ensemble.
+
+Les simples consultations et les exports ne sont pas inscrits au journal.
+
+## Sauvegarder
+
+- Une sauvegarde automatique chaque jour, conservée 30 jours.
+- Chaque archive est chiffrée. La clé qui l'ouvre reste hors du serveur.
+
+## Ce qui sort du serveur
+
+| Vers | Quoi | Quand |
+|---|---|---|
+| Fournisseur du modèle d'IA | La question et les données nécessaires à la réponse | Seulement si l'assistant est activé et utilisé |
+| Service d'images satellite (Esri) | La zone de carte affichée | À l'ouverture de la vue satellite |
+| Votre messagerie | Le lien de réinitialisation du mot de passe | Quand un utilisateur l'a oublié |
+| ERP de l'entreprise | Une demande de lecture de la liste des chantiers | Chaque jour |
+
+## Ce qui reste à votre charge
+
+- Copier régulièrement les sauvegardes **hors du serveur** : elles y sont enregistrées par défaut, et une panne du disque emporterait
+  les deux.
+- Garder la clé des sauvegardes en lieu sûr, avec un double. Sans elle, aucune archive ne s'ouvre.
+- Retirer les droits devenus inutiles et ne jamais partager un compte.

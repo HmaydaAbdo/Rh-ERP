@@ -6,7 +6,7 @@ import type * as Preset from '@docusaurus/preset-classic';
 
 const config: Config = {
   title: 'Staport Intelligence',
-  tagline: 'Documentation technique et fonctionnelle',
+  tagline: 'Le personnel et la paie de vos chantiers',
   favicon: 'img/favicon.svg',
 
   future: {
@@ -60,7 +60,7 @@ const config: Config = {
       'classic',
       {
         docs: {
-          // La documentation est la page d'accueil : pas de préfixe /docs.
+          // L'accueil est src/pages/index.tsx ; les pages gardent leur adresse courte, sans préfixe /docs.
           routeBasePath: '/',
           sidebarPath: './sidebars.ts',
         },
@@ -85,13 +85,16 @@ const config: Config = {
         src: 'img/logo.svg',
       },
       items: [
-        {
-          type: 'docSidebar',
-          sidebarId: 'docs',
-          position: 'left',
-          label: 'Documentation',
-        },
+        {to: '/decouvrir/presentation', label: 'Présentation', position: 'left', activeBaseRegex: '^/decouvrir/(presentation|un-mois|roles|assistant)'},
+        {to: '/guide/employes', label: 'Guides', position: 'left', activeBaseRegex: '^/(guide|processus)/'},
+        {to: '/decouvrir/architecture', label: 'Architecture et sécurité', position: 'left', activeBaseRegex: '^/decouvrir/(architecture|securite)'},
+        {type: 'docSidebar', sidebarId: 'technique', position: 'right', label: 'Espace technique'},
       ],
+    },
+    mermaid: {
+      theme: {light: 'neutral', dark: 'dark'},
+      // Mermaid mesure ses textes avec cette police : la donner ici, pas en CSS, sinon les libellés sont coupés.
+      options: {fontFamily: "'Inter Variable', system-ui, sans-serif"},
     },
     prism: {
       theme: prismThemes.github,

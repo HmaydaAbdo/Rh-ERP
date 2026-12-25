@@ -31,6 +31,8 @@
   --ifm-color-emphasis-300: #7f8796;
   --ifm-toc-border-color: #7f8796;
   --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.08);
+  --staport-texte-secondaire: #4b5563;
+  --staport-filet: #d0d3cd;
 }
 
 [data-theme='dark'] {
@@ -47,6 +49,8 @@
   --ifm-color-emphasis-300: #8a877f;
   --ifm-toc-border-color: #8a877f;
   --docusaurus-highlighted-code-line-bg: rgba(255, 255, 255, 0.08);
+  --staport-texte-secondaire: #c4c0b6;
+  --staport-filet: #45433f;
 }
 
 /* Bordures franches autour des tableaux et des blocs. */
@@ -58,4 +62,68 @@ table td {
 /* Le fond du diagramme BPMN reste clair (bpmn-js dessine en noir) : bordure franche pour l'encadrer. */
 .djs-container {
   border-radius: var(--ifm-global-radius);
+}
+
+/* Bouton plein en sombre : action blanc cassé, donc texte foncé (DESIGN.md) ; le blanc d'Infima serait illisible. */
+[data-theme='dark'] .button--primary:not(.button--outline) {
+  --ifm-button-color: #1f1e1d;
+}
+
+[data-theme='dark'] .button--outline.button--primary:hover {
+  --ifm-button-color: #1f1e1d;
+}
+
+/* Un bouton n'est pas un lien de texte : pas de soulignement. */
+.button {
+  text-decoration: none;
+}
+
+/* Navigation (barre, menu, sommaire, page suivante) : la position suffit à dire que c'est un lien ; seuls les liens du texte sont soulignés. */
+.navbar__brand,
+.navbar__link,
+.menu__link,
+.table-of-contents__link,
+.breadcrumbs__link,
+.pagination-nav__link {
+  text-decoration: none;
+}
+
+.menu__link:hover,
+.navbar__link:hover,
+.table-of-contents__link:hover {
+  text-decoration: underline;
+}
+
+.markdown table th {
+  text-align: left;
+}
+
+/* Schémas Mermaid aux couleurs du site : surface, texte et bordure francs, sans ombre, dans les deux thèmes. */
+.docusaurus-mermaid-container svg .node :is(rect, path, polygon, circle) {
+  fill: var(--ifm-background-surface-color) !important;
+  stroke: var(--ifm-color-emphasis-300) !important;
+  filter: none !important;
+}
+
+.docusaurus-mermaid-container svg .cluster rect {
+  fill: transparent !important;
+  stroke: var(--ifm-color-emphasis-300) !important;
+  stroke-dasharray: 6 4;
+  filter: none !important;
+}
+
+.docusaurus-mermaid-container svg :is(.nodeLabel, .edgeLabel, .cluster-label, .edgeLabel p, .cluster-label span) {
+  color: var(--ifm-font-color-base) !important;
+}
+
+.docusaurus-mermaid-container svg foreignObject {
+  overflow: visible;
+}
+
+.docusaurus-mermaid-container svg :is(.edgeLabel, .edgeLabel p, .labelBkg) {
+  background-color: var(--ifm-background-color) !important;
+}
+
+.docusaurus-mermaid-container svg .flowchart-link {
+  stroke: var(--ifm-color-emphasis-300) !important;
 }

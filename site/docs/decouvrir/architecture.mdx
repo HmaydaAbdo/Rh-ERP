@@ -1,0 +1,54 @@
+---
+title: Architecture
+description: Les composants de l'application, où ils tournent et comment ils communiquent.
+---
+
+L'application se compose de quelques services installés ensemble sur votre serveur. Les utilisateurs n'ont besoin que d'un
+navigateur, sur ordinateur ou sur téléphone.
+
+```mermaid
+flowchart TB
+  U["Navigateur<br/>ordinateur ou téléphone"] -->|HTTPS| P
+
+  subgraph S["Votre serveur"]
+    P["Porte d'entrée"] --> W["Écrans"]
+    P --> A["Application<br/>règles, droits, calculs"]
+    P --> I["Assistant"]
+    I -->|lecture, avec vos droits| A
+    A --> D[("Base de données")]
+    D --> B["Sauvegarde chiffrée<br/>chaque jour"]
+  end
+
+  A -->|lecture des chantiers| E["ERP de l'entreprise"]
+  I -->|question et données utiles| M["Fournisseur du modèle d'IA"]
+```
+
+## Le rôle de chaque service
+
+| Service | Son rôle | Accessible depuis Internet |
+|---|---|---|
+| Porte d'entrée | Reçoit toutes les demandes et les répartit | Oui, c'est la seule |
+| Écrans | L'interface affichée dans le navigateur | Par la porte d'entrée |
+| Application | Vérifie les droits et applique les règles de gestion | Par la porte d'entrée |
+| Assistant | Comprend la question et compose la réponse | Par la porte d'entrée |
+| Base de données | Garde les fiches, les bulletins et le journal | **Non** |
+| Sauvegarde | Copie et chiffre la base chaque jour | **Non** |
+
+## Trois choix, et leur raison
+
+**Les règles sont dans l'application, pas dans les écrans.** Cacher un bouton ne protège rien. Chaque demande est vérifiée sur le
+serveur, qu'elle vienne d'un écran, d'un import ou de l'assistant.
+
+**L'assistant ne touche pas à la base.** Il passe par l'application, comme un utilisateur, avec une autorisation de cinq minutes
+à votre nom. S'il est arrêté, le reste continue.
+
+**Tout ou rien.** Une sortie touche la fiche, le bulletin, les heures supplémentaires et le compte de connexion. Ces changements
+s'enregistrent ensemble, ou aucun ne s'enregistre.
+
+## Les technologies
+
+Des logiciels libres et largement utilisés : PostgreSQL pour la base de données, Python (FastAPI) pour l'application, Angular pour les
+écrans et Docker pour l'installation.
+
+Votre équipe informatique trouvera le détail dans l'[espace technique](../index.md) : [vue d'ensemble](../architecture/vue-d-ensemble.md),
+[modèle de données](../architecture/modele-de-donnees.md) et [déploiement](../exploitation/deploiement.md).
