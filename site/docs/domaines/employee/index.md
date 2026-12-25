@@ -8,6 +8,8 @@ situations de chaque mois; ils constituent l’historique, sans être confondus 
 Les fiches sont créées par saisie ou import Excel d’ajout. Toute modification d’une fiche existante
 passe par l’application.
 
+Pour voir une embauche en vidéo, avec son schéma : [Embaucher un employé](../../processus/embaucher.mdx).
+
 ## Les couches du domaine
 
 La façade inter-domaines du service Employé (`service.py`) résout un CIN exact pour les imports métier ; elle ne remplace pas une

@@ -28,7 +28,7 @@ Une information vous manque ? Votre administrateur peut
 
 ## Embaucher
 
-Écran **Employés**, bouton « Nouvel employé ».
+Écran **Employés**, bouton « Nouvel employé ». Voir la [vidéo, le schéma et le pas à pas](../processus/embaucher.mdx).
 
 - Obligatoires : nom et prénom, CIN, date de naissance, date d'embauche, fonction et chantier.
 - Le salaire peut être saisi plus tard : la fiche est alors marquée « Salaire à compléter ».

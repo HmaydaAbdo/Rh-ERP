@@ -9,8 +9,11 @@ sidebar_position: 0
 Documentation technique et fonctionnelle du produit. Elle est versionnée dans le dépôt avec le code : une modification
 d'un processus ou d'une règle métier met à jour la page correspondante dans la même PR.
 
+**Pour commencer** : [embaucher un employé, en vidéo et pas à pas](./processus/embaucher.mdx).
+
 | Section | Contenu |
 | --- | --- |
+| [Guide utilisateur](./guide/employes.md) | Utiliser l'application au quotidien, sans vocabulaire technique |
 | [Architecture](./architecture) | Vue d'ensemble, modèle de données, sécurité, intégrations |
 | [Décisions](./decisions) | Décisions d'architecture (ADR) |
 | [Conventions](./conventions) | Règles de développement communes |

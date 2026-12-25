@@ -244,7 +244,8 @@ flowchart LR
   E --> I
 ```
 
-Chaque processus a sa page et son schéma : voir [Processus](../../processus/index.md). Pour une lecture en histoire :
+Chaque processus a sa page et son schéma : voir [Processus](../../processus/index.md) ; l'[embauche](../../processus/embaucher.mdx)
+a aussi sa vidéo. Pour une lecture en histoire :
 [L'histoire d'un employé](../../guide/histoire-d-un-employe.md).
 
 ### 8.1 Ce que le module Employé apporte aux autres
