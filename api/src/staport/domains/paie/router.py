@@ -22,6 +22,7 @@ from .schemas import (
     PaieChantierOption,
     PaieChantierPeriode,
     PaieCreationRequete,
+    PaieCreeeReponse,
     PaieEffectifMois,
     PaieEquipeOption,
     PaieExportRequete,
@@ -84,7 +85,9 @@ paies = APIRouter(prefix="/paie", tags=["Paie"])
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(exiger("PAIE_WRITE")), Depends(exiger("EMPLOYEE_UPDATE"))],
 )
-async def creer(corps: PaieCreationRequete, session: Session, contexte: Contexte, acces: Authentifie) -> PaieReponse:
+async def creer(
+    corps: PaieCreationRequete, session: Session, contexte: Contexte, acces: Authentifie
+) -> PaieCreeeReponse:
     return await contexte.paies.creer(session, corps, DroitsEmploye.de(acces.permissions | acces.roles))
 
 

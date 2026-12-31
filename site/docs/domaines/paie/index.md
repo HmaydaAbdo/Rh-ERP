@@ -216,6 +216,10 @@ n'altèrent pas les affectations déjà conservées dans les bulletins.
 - `employeeId` et `periode` sont **immuables après création** : `PaieUpdateRequestDto` ne les
   expose pas. Un bulletin est un document historique — le corriger reviendrait à en créer un autre
   pour un employé/mois différent, jamais à réassigner un bulletin existant.
+- **Une reprise après une absence est signalée, jamais bloquée** (KAN-373, `reprise.py`) : un employé en poste sans bulletin
+  sur un ou plusieurs mois de paie, sans sortie enregistrée, était absent. À sa paie suivante, l'import liste ces personnes à
+  l'étape « À savoir » (`reprises[]` : employé, ligne, `moisSansPaie[]`) et la création d'un bulletin rend `moisSansPaie`, que
+  l'écran affiche en avertissement. Un mois où l'entreprise n'a aucune paie ne compte pas. Rien n'est écrit sur la fiche.
 - **Un bulletin n'est jamais antérieur à l'embauche** (KAN-354, `embauche_attendue`) : le mois doit tomber dans une période
   d'emploi, celle en cours ou une période close par une sortie. Sinon la saisie est refusée (`400`), et l'analyse de
   l'import signale la ligne (`dateEmbauche`), ce qui bloque l'import jusqu'à la correction de la date d'embauche ou du

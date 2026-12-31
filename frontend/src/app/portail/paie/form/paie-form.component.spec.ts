@@ -198,6 +198,18 @@ describe('PaieFormComponent', () => {
       expect(champ.value).toBe('0');
     });
 
+    it('avertit d’une reprise après une absence, sans empêcher la création (KAN-373)', async () => {
+      await afficher();
+      await remplirObligatoires();
+      service.create.mockReturnValue(of({ id: 15, employee: { id: 9, nomPrenom: 'Salma Alaoui' }, moisSansPaie: ['2026-06', '2026-07'] }));
+
+      await envoyer();
+
+      const avis = TestBed.inject(NotificationService).notifications();
+      expect(avis.map((n) => n.summary)).toEqual(expect.arrayContaining(['Bulletin créé', 'Reprise après une absence']));
+      expect(avis.find((n) => n.severity === 'warn')?.detail).toContain('juin 2026, juillet 2026');
+    });
+
     it('crée le bulletin : période au format aaaa-mm, champs facultatifs absents envoyés comme tels', async () => {
       await afficher();
       await remplirObligatoires();

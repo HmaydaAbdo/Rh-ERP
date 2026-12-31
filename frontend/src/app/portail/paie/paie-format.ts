@@ -12,6 +12,11 @@ export function libellePeriode(periode: string | null): string {
   return `${LIBELLES_MOIS[Number(mois) - 1]} ${annee}`;
 }
 
+/** `['2026-09', '2026-10']` -> `septembre 2026, octobre 2026`. */
+export function libellePeriodes(periodes: string[]): string {
+  return periodes.map(libellePeriode).join(', ');
+}
+
 /** `2026-01` -> `2025-12` : le mois contigu qui précède, même s'il ne contient aucune paie. */
 export function periodePrecedente(periode: string): string {
   const [annee, mois] = periode.split('-').map(Number);

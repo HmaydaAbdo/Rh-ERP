@@ -25,7 +25,8 @@ import { EmployeeDroits } from '../../employee/models/employee-droits';
 import { Employee } from '../../employee/models/employee.model';
 import { EmployeeReembaucheComponent } from '../../employee/reembauche/employee-reembauche.component';
 import { EmployeeService } from '../../employee/services/employee.service';
-import { Paie } from '../models/paie.model';
+import { Paie, PaieCreee } from '../models/paie.model';
+import { libellePeriodes } from '../paie-format';
 import { PaieService } from '../services/paie.service';
 import { BrouillonPaie, ecrireBrouillon, effacerBrouillon, lireBrouillon } from './paie-brouillon';
 
@@ -299,7 +300,7 @@ export class PaieFormComponent {
   }
 
   /** HTTP 428 : l'employé est sorti avant ce mois. On propose de le réembaucher ici même, sans changer d'écran. */
-  private siReembaucheRequise(requete$: Observable<Paie>, saisie: PaieSaisie): Observable<Paie> {
+  private siReembaucheRequise(requete$: Observable<PaieCreee>, saisie: PaieSaisie): Observable<PaieCreee> {
     return requete$.pipe(
       catchError((erreur: HttpErrorResponse) => {
         if (erreur.status !== 428) {
@@ -345,7 +346,7 @@ export class PaieFormComponent {
     };
     const id = this.paieId();
 
-    const paie = await attendreEnregistrement(
+    const paie = await attendreEnregistrement<PaieCreee>(
       id !== null
         ? this.paieService.update(id, { ...dto, version: this.version()! })
         : this.siReembaucheRequise(
@@ -361,6 +362,14 @@ export class PaieFormComponent {
       summary: id !== null ? 'Bulletin modifié' : 'Bulletin créé',
       life: 4000
     });
+    if (paie.moisSansPaie?.length) {
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Reprise après une absence',
+        detail: `${paie.employee.nomPrenom} n’a pas de paie en ${libellePeriodes(paie.moisSansPaie)}, et aucune sortie n’est enregistrée.`,
+        life: 10000
+      });
+    }
     this.form().reset();
     if (this.integre()) {
       if (id === null) {

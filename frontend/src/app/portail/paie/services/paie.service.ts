@@ -10,6 +10,7 @@ import {
   PaieAnalytique,
   PaieChantierPeriode,
   PaieCreateRequest,
+  PaieCreee,
   PaieEffectifMois,
   PaieExportRequest,
   PaieImportAnalyse,
@@ -67,8 +68,8 @@ export class PaieService {
     return this.http.get<Paie>(`${this.baseUrl}/${id}`);
   }
 
-  create(dto: PaieCreateRequest): Observable<Paie> {
-    return this.http.post<Paie>(this.baseUrl, dto);
+  create(dto: PaieCreateRequest): Observable<PaieCreee> {
+    return this.http.post<PaieCreee>(this.baseUrl, dto);
   }
 
   update(id: number, dto: PaieUpdateRequest): Observable<Paie> {

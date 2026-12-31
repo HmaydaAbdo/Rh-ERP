@@ -172,10 +172,10 @@ export class PaieImportStore {
     return analyse.blocagesPeriode.length === 0 && analyse.erreurs.length === 0 && avertissementsNonConfirmes.length === 0 && periodeAcceptee &&
       (sansControle || (analyse.avertissements.length > 0 && avertissementsNonConfirmes.length === 0));
   });
-  /** Ce que l'import fera seul : fonctions à créer, chantiers à rouvrir. */
+  /** Ce qui se lit sans rien régler : fonctions à créer, chantiers à rouvrir, reprises après une absence. */
   readonly nombreInfos = computed(() => {
     const a = this.analyse();
-    return (a?.fonctionsACreer?.length ?? 0) + (a?.chantiersARouvrir?.length ?? 0);
+    return (a?.fonctionsACreer?.length ?? 0) + (a?.chantiersARouvrir?.length ?? 0) + (a?.reprises?.length ?? 0);
   });
   /** Les mises à jour de fiches rangées par nature (mutations, équipes, fonctions, salaires, noms). */
   readonly sousEcarts = computed<SousCategorie<PaieImportEcart>[]>(() => sousCategoriesEcarts(this.analyse()?.ecarts ?? []));
@@ -572,7 +572,7 @@ export class PaieImportStore {
   private recevoir(analyse: PaieImportAnalyse, nouveauFichier = false): void {
     this.analyse.set(analyse);
     const presentes: CategorieControle[] = [
-      ...((analyse.fonctionsACreer?.length ?? 0) + (analyse.chantiersARouvrir?.length ?? 0) > 0 ? (['info'] as const) : []),
+      ...((analyse.fonctionsACreer?.length ?? 0) + (analyse.chantiersARouvrir?.length ?? 0) + (analyse.reprises?.length ?? 0) > 0 ? (['info'] as const) : []),
       ...(analyse.blocagesPeriode.length > 0 ? (['blocages'] as const) : []),
       ...(analyse.controlesPeriode.length > 0 ? (['periode'] as const) : []),
       ...(analyse.erreurs.length > 0 ? (['erreurs'] as const) : []),

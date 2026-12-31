@@ -50,6 +50,7 @@ from .fiche_employe import (
 from .models import Paie
 from .observation import est_sortie
 from .periode import afficher_periode, mois_precedent
+from .reprise import reprises
 from .schemas import (
     DimensionPaie,
     PaieAnalytiqueReponse,
@@ -61,6 +62,7 @@ from .schemas import (
     PaieComparaisonReponse,
     PaieComparaisonTotal,
     PaieCreationRequete,
+    PaieCreeeReponse,
     PaieEffectifMois,
     PaieEmployeeResume,
     PaieEquipeMasse,
@@ -344,7 +346,7 @@ class ServicePaie:
             paie = await self._obtenir(s, i)
             return rep((await repository.fiches(s, [paie]))[0])
 
-    async def creer(self, s: AsyncSession, r: PaieCreationRequete, droits: DroitsEmploye) -> PaieReponse:
+    async def creer(self, s: AsyncSession, r: PaieCreationRequete, droits: DroitsEmploye) -> PaieCreeeReponse:
         action = self._auditeur.auditer(s, "PAIE_CREATION", TypeOperation.CREATE, "Paie")
         async with s.begin(), action as cible:
             employe = await s.get(Employee, r.employee_id)
@@ -363,7 +365,9 @@ class ServicePaie:
             if await aligner_fiche(s, r.employee_id, {x.periode}, self._comptes):
                 autoriser_depart_par_bulletin(droits)
             cible.identifiant = x.id
-            return rep((await repository.fiches(s, [x]))[0])
+            absences = (await reprises(s, x.periode, [x.employee_id])).get(x.employee_id, [])
+            bulletin = rep((await repository.fiches(s, [x]))[0])
+            return PaieCreeeReponse(**bulletin.model_dump(), mois_sans_paie=absences)
 
     async def modifier(self, s: AsyncSession, i: int, r: PaieModificationRequete, droits: DroitsEmploye) -> PaieReponse:
         action = self._auditeur.auditer(s, "PAIE_MODIFICATION", TypeOperation.UPDATE, "Paie", i)

@@ -35,7 +35,7 @@
     }
 
     @if (store.categorieActive() === 'info') {
-      <h3 class="app-wizard__titre"><stp-icon name="info" /> Ce que l'import fera pour vous</h3>
+      <h3 class="app-wizard__titre"><stp-icon name="info" /> À savoir avant l'import</h3>
       <p class="app-wizard__legende">Rien à régler ici : lisez, puis continuez. Tout est enregistré à la dernière étape.</p>
       @if ((analyse.fonctionsACreer ?? []).length > 0) {
         <div class="app-controle__bloc">
@@ -53,6 +53,17 @@
           <ul class="app-controle__puces">
             @for (chantier of analyse.chantiersARouvrir ?? []; track chantier.chantierId) {
               <li><span>{{ chantier.code }}@if (chantier.designation) { · {{ chantier.designation }} }</span><small>ligne(s) {{ chantier.lignes.join(', ') }}</small></li>
+            }
+          </ul>
+        </div>
+      }
+      @if ((analyse.reprises ?? []).length > 0) {
+        <div class="app-controle__bloc">
+          <strong>{{ (analyse.reprises ?? []).length }} personne(s) de nouveau payée(s) après une absence</strong>
+          <p class="app-wizard__legende">Aucune sortie n'est enregistrée pour ces mois. Si la personne avait quitté l'entreprise, enregistrez d'abord sa sortie.</p>
+          <ul class="app-controle__puces">
+            @for (reprise of analyse.reprises ?? []; track reprise.employeId) {
+              <li><span>{{ reprise.nomPrenom }} · {{ reprise.cin }}</span><small>ligne {{ reprise.numeroLigne }}, sans paie en {{ libelleMois(reprise.moisSansPaie) }}</small></li>
             }
           </ul>
         </div>

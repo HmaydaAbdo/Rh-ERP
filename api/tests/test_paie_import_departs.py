@@ -17,6 +17,8 @@ from conftest import ADMIN, Plateforme
 from openpyxl import Workbook, load_workbook
 from sqlalchemy import text
 
+from staport.domains.paie.periode import mois_precedent
+
 TYPE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
@@ -820,3 +822,33 @@ def test_saisir_un_bulletin_stc_a_la_main_demande_le_droit_de_sortie(
     assert _statut(plateforme, jeu.stc)[0] == "ACTIF"
     ordinaire = plateforme.client.post("/paie", headers=sans_sortie, json={**bulletin, "observation": None})
     assert ordinaire.status_code == 201, ordinaire.text
+
+
+def test_l_analyse_signale_une_reprise_apres_une_absence_sans_bloquer(
+    plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
+) -> None:
+    """KAN-373 : payé il y a deux mois, absent de la paie du mois précédent, sans sortie, de nouveau dans le fichier."""
+    entetes = _entetes(connecter)
+    precedent = mois_precedent(jeu.periode_numerique)
+    assert _analyser(plateforme, entetes, jeu, _classeur(jeu)).json()["reprises"] == []
+    with plateforme.moteur.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO paie (employee_id, periode, fonction_id, chantier_id, nombre_jours_travailles, "
+                "salaire_mensuel, salaire_total) VALUES (:e, :p, :f, :c, 26, 1000, 1000)"
+            ),
+            {"e": jeu.present, "p": mois_precedent(precedent), "f": jeu.fonction, "c": jeu.chantier},
+        )
+
+    analyse = _analyser(plateforme, entetes, jeu, _classeur(jeu)).json()
+    assert analyse["reprises"] == [
+        {
+            "employeId": jeu.present,
+            "numeroLigne": 4,
+            "cin": f"I{jeu.marque}A",
+            "nomPrenom": "Import A",
+            "moisSansPaie": [f"{precedent // 100}-{precedent % 100:02d}"],
+        }
+    ]
+    assert analyse["avertissements"] == []
+    assert _importer(plateforme, entetes, jeu, _classeur(jeu), []).status_code == 200

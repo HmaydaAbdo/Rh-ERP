@@ -136,7 +136,8 @@ describe('PaieImportWizardComponent', () => {
         ecarts: [],
         pret: true,
         fonctionsACreer: [{ abreviation: 'TOPOGRAPHE', lignes: [4, 9] }],
-        chantiersARouvrir: [{ chantierId: 3, code: 'C168', designation: 'Nador', lignes: [5] }]
+        chantiersARouvrir: [{ chantierId: 3, code: 'C168', designation: 'Nador', lignes: [5] }],
+        reprises: [{ employeId: 9, numeroLigne: 6, cin: 'ZR373', nomPrenom: 'Personne Reprise', moisSansPaie: ['2026-07'] }]
       })
     );
     await analyser();
@@ -146,6 +147,8 @@ describe('PaieImportWizardComponent', () => {
     expect(texte).toContain('TOPOGRAPHE');
     expect(texte).toContain('1 chantier(s) clôturé(s) seront rouverts');
     expect(texte).toContain('C168 · Nador');
+    expect(texte).toContain('1 personne(s) de nouveau payée(s) après une absence');
+    expect(texte).toContain('sans paie en juillet 2026');
     expect(store().controleTermine()).toBe(false);
 
     (Array.from(dialogue().querySelectorAll('button')).find((x) => x.textContent?.includes('J\'ai compris')) as HTMLButtonElement).click();

@@ -114,6 +114,13 @@ class PaieReponse(ModeleApi):
     observation: str | None
 
 
+class PaieCreeeReponse(PaieReponse):
+    """Le bulletin créé, avec les mois sans bulletin ni sortie qui le précèdent (KAN-373) : un avertissement, jamais un
+    refus."""
+
+    mois_sans_paie: list[PeriodePaie] = Field(default_factory=lambda: [])
+
+
 PaiesPage = Page[PaieReponse]
 
 
@@ -481,6 +488,7 @@ class PaieImportAnalyse(ModeleApi):
     ecarts: list[PaieImportEcart]
     departs: list[PaieImportDepart]
     retours: list[PaieImportRetour]
+    reprises: list[PaieImportReprise] = Field(default_factory=lambda: [])
     fonctions_a_creer: list[PaieImportFonctionACreer] = Field(default_factory=lambda: [])
     chantiers_a_rouvrir: list[PaieImportChantierCloture] = Field(default_factory=lambda: [])
     controles_periode: list[PaieImportControlePeriode] = Field(default_factory=lambda: [])
@@ -507,6 +515,17 @@ class PaieImportRetour(ModeleApi):
     nom_prenom: str
     periode_sortie: PeriodePaie | None = None
     date_embauche_proposee: date | None = None
+
+
+class PaieImportReprise(ModeleApi):
+    """Un employé en poste de nouveau payé après un ou plusieurs mois sans bulletin ni sortie (KAN-373) : un
+    avertissement à lire, qui ne compte pas dans `pret`."""
+
+    employe_id: int
+    numero_ligne: int
+    cin: str
+    nom_prenom: str
+    mois_sans_paie: list[PeriodePaie]
 
 
 class PaieImportDecisionEquipe(ModeleApi):

@@ -127,6 +127,10 @@ La fiche suit la dernière paie. Pendant l'import de paie :
   fiche ressemblante. Si c'est la même personne, corrigez la CIN dans le fichier. Sinon, cochez « Ce sont deux personnes
   différentes ». Le formulaire de création pose la même question.
 
+L'import signale aussi les personnes **de nouveau payées après une absence** : un ou plusieurs mois sans paie, sans sortie
+enregistrée. C'est un avertissement : lisez, puis continuez. Si la personne avait quitté l'entreprise, enregistrez d'abord sa
+sortie. Le même avertissement paraît quand vous créez un bulletin à la main.
+
 Ces actions demandent les mêmes droits que sur la fiche (créer, sortie, réembauche).
 
 ## Suivre les mouvements

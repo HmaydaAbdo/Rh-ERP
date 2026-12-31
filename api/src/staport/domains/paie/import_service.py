@@ -33,6 +33,7 @@ from .fiche_employe import motif_du_depart
 from .models import Paie
 from .observation import MOTIF_ABANDON, MOTIFS_SORTIE, est_sortie, motif_de_observation, normaliser_observation
 from .periode import afficher_periode, mois_precedent, mois_suivant
+from .reprise import reprises
 from .schemas import (
     PaieImportAnalyse,
     PaieImportChamp,
@@ -46,6 +47,7 @@ from .schemas import (
     PaieImportEcart,
     PaieImportErreur,
     PaieImportFonctionACreer,
+    PaieImportReprise,
     PaieImportResult,
     PaieImportRetour,
 )
@@ -461,6 +463,8 @@ class ServiceImportPaie:
                 ).all():
                     bulletins_voisins.setdefault(b[0], {})[b[1]] = signature_ligne([None, None, None, *b[2:]])
             equipes_par_id = {x.id: x.code for x in equipes_lues}
+            en_poste = {x.id for x in employees.values() if x.statut == EmployeeStatut.ACTIF}
+            absences = await reprises(session, periode, en_poste)
         # La lecture du classeur occupe le processeur : dans un fil, la boucle d'événements reste libre (KAN-233).
         lignes = await asyncio.to_thread(lire_lignes_paie, contenu)
         for numero, ligne in lignes:
@@ -761,6 +765,17 @@ class ServiceImportPaie:
                                 salaire_actuel=str(employe.salaire),
                             )
                         )
+        reprises_du_mois: dict[int, PaieImportReprise] = {}
+        for numero, ligne in lignes:
+            employe = employees.get(cin_canonique(str(ligne[2]))) if len(ligne) > 2 and ligne[2] is not None else None
+            if employe is not None and employe.id in absences:
+                reprises_du_mois[employe.id] = PaieImportReprise(
+                    employe_id=employe.id,
+                    numero_ligne=numero,
+                    cin=employe.cin,
+                    nom_prenom=employe.nom_prenom,
+                    mois_sans_paie=absences[employe.id],
+                )
         nouveaux_cins = {cin_canonique(x.cin): (x.numero_ligne, x.nom_prenom) for x in cin_inconnus}
         for inconnu in cin_inconnus:
             inconnu.fiches_proches = fiches_proches(inconnu.cin, employees.values(), nouveaux_cins)
@@ -794,6 +809,7 @@ class ServiceImportPaie:
             ecarts=ecarts,
             departs=departs,
             retours=retours,
+            reprises=list(reprises_du_mois.values()),
             controles_periode=controles_periode,
             blocages_periode=blocages_periode,
             pret=not erreurs and not avertissements and not ecarts and not controles_periode and not blocages_periode,

@@ -101,6 +101,11 @@ export interface Paie {
   observation: string | null;
 }
 
+/** Le bulletin créé ; `moisSansPaie` : les mois sans bulletin ni sortie juste avant (KAN-373), un simple avertissement. */
+export interface PaieCreee extends Paie {
+  moisSansPaie?: string[];
+}
+
 export interface PaieCreateRequest {
   employeeId: number;
   periode: string;
@@ -315,6 +320,8 @@ export interface PaieImportAnalyse {
   departs: PaieImportDepart[];
   /** Employés sortis présents dans le fichier : réembauchés à l'import avec la date confirmée à l'étape « Retours » (KAN-329). */
   retours: { employeId: number; cin: string; nomPrenom: string; periodeSortie: string | null; dateEmbaucheProposee: string | null }[];
+  /** Employés de nouveau payés après des mois sans bulletin ni sortie : un avertissement à lire, sans blocage (KAN-373). */
+  reprises?: PaieImportReprise[];
   /** Période du mois en cours ou à venir, ou fichier déjà importé sous un autre mois : à confirmer pour importer. */
   controlesPeriode: PaieImportControlePeriode[];
   /** Fonctions du fichier absentes du référentiel : l'import les crée (droit FUNCTION_WRITE). */
@@ -324,6 +331,15 @@ export interface PaieImportAnalyse {
   /** Mois déjà importé, ou plus ancien que la dernière paie : importer est impossible, un seul message. */
   blocagesPeriode: PaieImportControlePeriode[];
   pret: boolean;
+}
+
+export interface PaieImportReprise {
+  employeId: number;
+  numeroLigne: number;
+  cin: string;
+  nomPrenom: string;
+  /** Mois `aaaa-mm`, du plus ancien au plus récent. */
+  moisSansPaie: string[];
 }
 
 export interface PaieImportFonctionACreer {

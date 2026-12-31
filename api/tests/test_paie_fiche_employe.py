@@ -12,6 +12,8 @@ import pytest
 from conftest import ADMIN, Plateforme
 from sqlalchemy import text
 
+from staport.domains.paie.reprise import mois_sans_paie
+
 
 @dataclass
 class Jeu:
@@ -254,3 +256,45 @@ def test_sorties_du_mois_detaillent_le_dernier_bulletin_et_taisent_la_paie_sans_
     assert masquee["joursTravailles"] == 26 and masquee["observation"] == "STC"
     for champ in ("salaire", "typeSalaire", "montantDernierBulletin"):
         assert masquee[champ] is None, champ
+
+
+def test_un_bulletin_apres_une_absence_avertit_sans_bloquer(
+    plateforme: Plateforme, connecter: Callable[[str, str], dict[str, Any]], jeu: Jeu
+) -> None:
+    """KAN-373 : un mois sans bulletin ni sortie est une absence ; la paie de reprise le dit et s'enregistre."""
+    entetes = _entetes(connecter)
+    assert _creer(plateforme, entetes, jeu, 1)["moisSansPaie"] == []
+    assert _creer(plateforme, entetes, jeu, 2)["moisSansPaie"] == []
+    # Aucune paie de l'entreprise en mars : ce mois n'est l'absence de personne.
+    assert _creer(plateforme, entetes, jeu, 4)["moisSansPaie"] == []
+    with plateforme.moteur.begin() as c:
+        c.execute(text("DELETE FROM paie WHERE employee_id = :e AND periode = 208804"), {"e": jeu.employe})
+        collegue = c.execute(
+            text(
+                "INSERT INTO employe (nom_prenom, cin, date_naissance, date_embauche, fonction_id, chantier_id, "
+                "statut) VALUES ('Collègue Test', :cin, '1990-01-01', '2020-01-01', :f, :c, 'ACTIF') RETURNING id"
+            ),
+            {"cin": f"CO{jeu.employe}", "f": jeu.fonctions[0], "c": jeu.chantiers[0]},
+        ).scalar_one()
+        c.execute(
+            text(
+                "INSERT INTO paie (employee_id, periode, fonction_id, chantier_id, nombre_jours_travailles, "
+                "salaire_mensuel, salaire_total) VALUES (:e, 208803, :f, :c, 26, 1000, 1000)"
+            ),
+            {"e": collegue, "f": jeu.fonctions[0], "c": jeu.chantiers[0]},
+        )
+    try:
+        assert _creer(plateforme, entetes, jeu, 4)["moisSansPaie"] == ["2088-03"]
+        assert _fiche(plateforme, jeu)["statut"] == "ACTIF"
+    finally:
+        with plateforme.moteur.begin() as c:
+            c.execute(text("DELETE FROM paie WHERE employee_id = :e"), {"e": collegue})
+            c.execute(text("DELETE FROM employe WHERE id = :e"), {"e": collegue})
+
+
+def test_une_sortie_depuis_le_dernier_bulletin_explique_l_interruption() -> None:
+    payes = [208801, 208802, 208803]
+    assert mois_sans_paie(208804, dernier_paye=208801, depart=None, mois_payes=payes) == [208802, 208803]
+    assert mois_sans_paie(208804, dernier_paye=208801, depart=208801, mois_payes=payes) == []
+    assert mois_sans_paie(208804, dernier_paye=208802, depart=208801, mois_payes=payes) == [208803]
+    assert mois_sans_paie(208804, dernier_paye=None, depart=None, mois_payes=payes) == []

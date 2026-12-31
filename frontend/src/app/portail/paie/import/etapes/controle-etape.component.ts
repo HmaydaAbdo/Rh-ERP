@@ -9,6 +9,7 @@ import { IconComponent } from '../../../../shared/ui/icon/icon.component';
 import { MessageComponent } from '../../../../shared/ui/message/message.component';
 import { DoublonCinComponent } from '../../../employee/doublon/doublon-cin.component';
 import { PaieImportChamp, PaieImportEcart, PaieImportErreur } from '../../models/paie.model';
+import { libellePeriodes } from '../../paie-format';
 import { sousCategoriesAvertissements } from '../paie-import-categories';
 import { fichierChoisi, PaieImportStore } from '../paie-import.store';
 
@@ -82,6 +83,7 @@ export class PaieImportEtapeControleComponent {
   ];
   protected readonly store = inject(PaieImportStore);
   protected readonly libellesChamps = LIBELLES_CHAMPS;
+  protected readonly libelleMois = libellePeriodes;
   protected readonly seuilGroupes = SEUIL_GROUPES;
   private readonly groupesOuverts = signal<string[]>([]);
   /** La liste complète des lignes de la sous-étape est dépliée. */
