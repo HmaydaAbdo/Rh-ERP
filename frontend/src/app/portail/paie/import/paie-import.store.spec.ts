@@ -315,6 +315,25 @@ describe('PaieImportStore', () => {
     expect(store.peutCreer()).toBe(true);
   });
 
+  it('n’embauche un CIN presque identique à un autre qu’une fois confirmé, pour ce fichier seulement', () => {
+    const inconnu = { numeroLigne: 7, cin: 'ZD372002', nomPrenom: 'Mal Tapé', fonction: 'MACON', chantier: 'C059', equipe: null, salaire: 4000, fichesProches: [{ employeId: 7, numeroLigne: null, nomPrenom: 'Fiche Connue', cin: 'ZD372001' }] };
+    service.analyserImport.mockReturnValue(of({ ...AVEC_ECART, cinInconnus: [inconnu] }));
+    service.corrigerImport.mockReturnValue(of(PRETE));
+    store.ouvrir();
+    store.analyser(fichier);
+    store.saisirCreation(7, { dateNaissance: new Date(1990, 0, 2), dateEmbauche: new Date(2026, 9, 1) });
+    expect(store.creationComplete(7)).toBe(false);
+
+    store.saisirCreation(7, { confirmerDoublon: true });
+    expect(store.creationComplete(7)).toBe(true);
+    store.analyser(fichier);
+    expect(store.creationComplete(7)).toBe(false);
+
+    store.saisirCreation(7, { confirmerDoublon: true });
+    store.creer(7);
+    expect(service.corrigerImport).toHaveBeenCalledWith(fichier, '2026-10', expect.objectContaining({ creer: [expect.objectContaining({ numeroLigne: 7, confirmerDoublon: true })] }));
+  });
+
   it('importe avec les seuls départs cochés, puis annonce la fin', () => {
     service.analyserImport.mockReturnValue(of(PRETE));
     service.importer.mockReturnValue(of({ periode: '2026-10', crees: 2, departs: 1, retours: 1 }));

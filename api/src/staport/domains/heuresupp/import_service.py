@@ -3,6 +3,7 @@
 Analyse sans écriture, corrections explicites des fiches, import atomique par mois et chantier, sans remplacement.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
@@ -16,6 +17,7 @@ from staport.domains.common.audit_contexte import Auditeur, TypeOperation
 from staport.domains.common.cles import cin_canonique
 from staport.domains.common.fichier import decrire_fichier
 from staport.domains.employee.assistants import autoriser_creation, autoriser_mise_a_jour
+from staport.domains.employee.doublons import fiches_proches
 from staport.domains.employee.droits import DroitsEmploye, Groupe
 from staport.domains.employee.models import Employee, TypeSalaire
 from staport.domains.function.models import Fonction
@@ -85,6 +87,11 @@ def _normaliser_forfaits(forfaits: ImportForfaits | None) -> dict[str, Decimal]:
 async def _employe_par_cin(s: AsyncSession, cin: str) -> Employee | None:
     requete = select(Employee).where(func.upper(func.btrim(Employee.cin)) == _cle(cin))
     return (await s.execute(requete)).scalars().first()
+
+
+def _sans_fiche(lignes: Iterable[LigneFichier]) -> dict[str, tuple[int, str | None]]:
+    """Les lignes au CIN inconnu, comparées aux fiches et entre elles (doublon probable, KAN-372)."""
+    return {_cle(ligne.cin): (ligne.numero_ligne, ligne.nom_prenom) for ligne in lignes}
 
 
 async def _prerequis(s: AsyncSession, periode: int, chantier_id: int) -> ImportPrerequis:
@@ -185,6 +192,8 @@ async def _analyser(
     dossiers = await _dossiers(s, lignes, periode, chantier_id, forfaits)
     erreurs: list[str] = []
     resultats: list[ImportLigne] = []
+    inconnus = _sans_fiche(d.source for d in dossiers.values() if d.employe is None and d.source is not None)
+    fiches = list(await s.scalars(select(Employee))) if inconnus else []
     for d in dossiers.values():
         erreurs.extend(f"CIN {d.cin} : {e}" for e in d.erreurs)
         montant = (
@@ -215,6 +224,7 @@ async def _analyser(
                 net_a_payer_dh=net,
                 salaire_a_completer=d.employe is not None and salaires.a_completer(d.salaire_horaire, d.heures),
                 cumul_mois=None if d.erreurs else cumul.du_mois(d.existantes, chantier, d.heures, d.forfait, net),
+                fiches_proches=fiches_proches(d.cin, fiches, inconnus) if _cle(d.cin) in inconnus else [],
                 erreurs=list(d.erreurs),
             )
         )
@@ -341,6 +351,8 @@ class ServiceImportHeuresSupp:
                     )
                 salaires.completer(pointes[complement.employe_id], complement.salaire_dh, droits)
             traitees: set[int] = set()
+            fiches = list(await s.scalars(select(Employee))) if corrections.creer else []
+            sans_fiche = _sans_fiche(inconnus.values())
             for creation in corrections.creer:
                 ligne_inconnue = inconnus.get(creation.numero_ligne)
                 if ligne_inconnue is None:
@@ -356,7 +368,13 @@ class ServiceImportHeuresSupp:
                         f"La fonction sélectionnée pour la ligne {creation.numero_ligne} n'existe plus."
                     )
                 autoriser_creation(
-                    droits, creation.date_naissance, creation.date_embauche, mineur_confirme=creation.confirmer_mineur
+                    droits,
+                    ligne_inconnue.cin,
+                    creation.date_naissance,
+                    creation.date_embauche,
+                    mineur_confirme=creation.confirmer_mineur,
+                    proches=fiches_proches(ligne_inconnue.cin, fiches, sans_fiche),
+                    doublon_confirme=creation.confirmer_doublon,
                 )
                 s.add(
                     Employee(

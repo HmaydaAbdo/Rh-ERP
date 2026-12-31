@@ -72,6 +72,16 @@ export interface EmployeeCreateRequest {
   /** Confirmations de l'embauche : moins de 18 ans, chantier clôturé à réactiver. */
   confirmerMineur?: boolean;
   reactiverChantier?: boolean;
+  /** Le CIN est à un caractère près d'un CIN connu : ce sont bien deux personnes différentes. */
+  confirmerDoublon?: boolean;
+}
+
+/** Une fiche, ou une autre ligne du même fichier, dont le CIN est à un caractère près (KAN-372). */
+export interface FicheProche {
+  employeId: number | null;
+  numeroLigne: number | null;
+  nomPrenom: string | null;
+  cin: string;
 }
 
 /** Un champ absent reste inchangé : l'écran n'envoie que les groupes que l'utilisateur peut modifier. */
@@ -81,6 +91,8 @@ export interface EmployeeUpdateRequest {
   confirmerMineur?: boolean;
   /** Le CIN est remplacé : les imports reconnaissent l'employé par lui. */
   confirmerCin?: boolean;
+  /** Le nouveau CIN est à un caractère près de celui d'une autre fiche. */
+  confirmerDoublon?: boolean;
   /** Le matricule CNSS enregistré est changé ou effacé. */
   confirmerMatriculeCnss?: boolean;
   /** Le nouveau chantier est clôturé : le réactiver. */
@@ -128,8 +140,8 @@ export interface EmployeeImportLigneIgnoree {
   cin: string | null;
   nomPrenom: string | null;
   raison: string;
-  /** Ligne ignorée faute de confirmation : un mineur, ou la création d'une fonction ou d'un chantier inconnu. */
-  code?: 'MINEUR' | 'REFERENCE' | null;
+  /** Ligne ignorée faute de confirmation : un mineur, un doublon probable, ou la création d'une fonction ou d'un chantier inconnu. */
+  code?: 'MINEUR' | 'REFERENCE' | 'DOUBLON' | null;
 }
 
 /** Une valeur de la fiche que la ligne du fichier remplace. */
@@ -153,6 +165,7 @@ export interface EmployeeImportLigne {
   /** Références inconnues dont la ligne dépend : sans leur confirmation, elle est ignorée. */
   fonctionACreer?: string | null;
   chantierACreer?: string | null;
+  fichesProches?: FicheProche[];
   changements: EmployeeImportChangement[];
 }
 
@@ -166,6 +179,8 @@ export interface EmployeeImportAnalyse {
   conserves: EmployeeImportLigne[];
   inchanges: number;
   mineurs: EmployeeImportLigne[];
+  /** Nouvelles fiches dont le CIN est à un caractère près d'un CIN connu : ignorées sans confirmation. */
+  doublons: EmployeeImportLigne[];
   fonctionsACreer: string[];
   chantiersACreer: string[];
   chantiersAReactiver: string[];

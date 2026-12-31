@@ -363,3 +363,7 @@ lister tous les chemins qui l'écrivent (`grep` sur la table et sur le champ), e
 Le site `docs` a été vérifié avec le serveur de Docusaurus, pas avec le nginx de l'image : `/processus/embaucher` y était
 redirigé vers `localhost:8080`, fermé (KAN-370). **Règle** : vérifier une page servie par conteneur à travers son nginx et son
 port publié, avec et sans « / » final ; un nginx derrière un autre port émet des redirections relatives (`absolute_redirect off`).
+
+Une correction d'import a créé une seconde fiche pour la même personne : le CIN du fichier avait un chiffre faux, et le
+rapprochement exact n'a rien signalé (KAN-372). **Règle** : une clé saisie à la main qui ne correspond à rien se compare aux
+clés connues à un caractère près avant toute création, sur tous les chemins qui créent (`cins_proches`).

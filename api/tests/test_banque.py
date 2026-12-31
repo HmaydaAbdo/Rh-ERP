@@ -56,6 +56,7 @@ class _Jeu:
         corps = {
             "nomPrenom": f"BENNANI SAMIR {suffixe}",
             "cin": f"BQ{self.marque}{suffixe}",
+            "confirmerDoublon": True,  # les fiches du jeu ne diffèrent que par leur suffixe
             "dateNaissance": "1990-01-02",
             "dateEmbauche": "2024-06-01",
             "fonctionId": self.fonction["id"],

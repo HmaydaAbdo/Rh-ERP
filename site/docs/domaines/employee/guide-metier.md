@@ -95,6 +95,10 @@ Une fiche naît de trois façons :
 3. **Par l'import de la paie ou des heures supplémentaires** : une personne présente dans le fichier et inconnue du système
    est proposée ; on complète ses dates de naissance et d'embauche, puis on confirme sa création.
 
+**Une même personne n'a qu'une fiche.** Quand le CIN saisi ou lu dans le fichier ressemble à un CIN connu (un seul caractère
+de différence), l'application montre la fiche existante et demande : même personne, ou deux personnes différentes ? Rien n'est
+créé sans cette réponse. Cette vérification vaut pour les trois chemins ci-dessus.
+
 Dans les trois cas, la fiche porte la **période d'emploi en cours** : sa date d'embauche, sa fonction, son chantier.
 
 ### 4.2 Les modifications

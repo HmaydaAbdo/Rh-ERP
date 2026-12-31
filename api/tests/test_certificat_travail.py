@@ -42,6 +42,7 @@ class Rh:
         corps = {
             "nomPrenom": f"SALMI NADIA {suffixe}",
             "cin": f"CT{self.marque}{suffixe}",
+            "confirmerDoublon": True,  # les fiches du jeu ne diffèrent que par leur suffixe
             "dateNaissance": "1990-01-02",
             "dateEmbauche": "2024-02-01",
             "fonctionId": self.fonction,

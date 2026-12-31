@@ -7,6 +7,7 @@ import { ButtonComponent } from '../../../../shared/ui/button/button.directive';
 import { DateInputComponent } from '../../../../shared/ui/date-input/date-input.component';
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
 import { MessageComponent } from '../../../../shared/ui/message/message.component';
+import { DoublonCinComponent } from '../../../employee/doublon/doublon-cin.component';
 import { PaieImportChamp, PaieImportEcart, PaieImportErreur } from '../../models/paie.model';
 import { sousCategoriesAvertissements } from '../paie-import-categories';
 import { fichierChoisi, PaieImportStore } from '../paie-import.store';
@@ -66,7 +67,7 @@ export interface GroupeErreurs {
  */
 @Component({
   selector: 'app-paie-import-etape-controle',
-  imports: [TableComponent, TableCellDirective, DecimalPipe, ButtonComponent, DateInputComponent, IconComponent, MessageComponent],
+  imports: [TableComponent, TableCellDirective, DecimalPipe, ButtonComponent, DateInputComponent, IconComponent, MessageComponent, DoublonCinComponent],
   templateUrl: './controle-etape.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })

@@ -122,7 +122,10 @@ La fiche suit la dernière paie. Pendant l'import de paie :
 
 - vous **confirmez les départs**, un par un ou en lot : « STC », ou « Abandon » (observation « sortie », ou employé payé le mois précédent et absent du fichier) ;
 - pour un ancien employé présent dans le fichier, vous donnez sa **nouvelle date d'embauche** ;
-- pour une CIN inconnue, vous pouvez créer la fiche sur place, avec les mêmes règles qu'à l'embauche.
+- pour une CIN inconnue, vous pouvez créer la fiche sur place, avec les mêmes règles qu'à l'embauche ;
+- si cette CIN ressemble à une CIN connue (un seul caractère de différence), l'application affiche « Doublon probable » et la
+  fiche ressemblante. Si c'est la même personne, corrigez la CIN dans le fichier. Sinon, cochez « Ce sont deux personnes
+  différentes ». Le formulaire de création pose la même question.
 
 Ces actions demandent les mêmes droits que sur la fiche (créer, sortie, réembauche).
 

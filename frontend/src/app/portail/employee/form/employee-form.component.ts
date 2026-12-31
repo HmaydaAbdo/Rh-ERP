@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { disabled, form, FormField, FormRoot, maxLength, min, required, validate } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { finalize, firstValueFrom } from 'rxjs';
+import { catchError, EMPTY, finalize, firstValueFrom, from, Observable, switchMap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/services/auth.service';
 import { LazySelectComponent } from '../../../shared/ui/lazy-select/lazy-select.component';
@@ -23,7 +23,7 @@ import { NumberInputComponent } from '../../../shared/ui/number-input/number-inp
 import { MessageComponent } from '../../../shared/ui/message/message.component';
 import { SelectComponent } from '../../../shared/ui/select/select.component';
 import { EmployeeDroits } from '../models/employee-droits';
-import { Employee, EmployeeSearchCriteria, Civilite, CIVILITE_OPTIONS, EmployeeCreateRequest, EmployeeStatut, EmployeeUpdateRequest, TypeSalaire } from '../models/employee.model';
+import { Employee, EmployeeSearchCriteria, Civilite, CIVILITE_OPTIONS, EmployeeCreateRequest, EmployeeStatut, EmployeeUpdateRequest, FicheProche, TypeSalaire } from '../models/employee.model';
 import { STATUT_EMPLOYE_OPTIONS } from '../models/employee-statut';
 import { EmployeeReembaucheComponent } from '../reembauche/employee-reembauche.component';
 import { EmployeeService } from '../services/employee.service';
@@ -33,6 +33,12 @@ const TYPE_SALAIRE_OPTIONS: { label: string; value: TypeSalaire }[] = [
   { label: 'Mensuel', value: 'MENSUEL' },
   { label: 'Journalier (tarif d’une journée)', value: 'JOURNALIER' }
 ];
+
+/** Le refus d'un CIN presque identique à un CIN connu porte les fiches ressemblantes (KAN-372). */
+interface ErreurDoublon {
+  status?: number;
+  error?: { details?: { fichesProches?: FicheProche[] } } | null;
+}
 
 /** Même règle que l'API (`type_pour`) : jusqu'à 500 DH journalier, au-delà mensuel. */
 const SEUIL_JOURNALIER = 500;
@@ -382,10 +388,14 @@ export class EmployeeFormComponent {
       return;
     }
 
-    const employee = await attendreEnregistrement(
+    const envoyer = (doublon: { confirmerDoublon?: boolean }): Observable<Employee> =>
       id !== null
-        ? this.employeeService.update(id, { ...this.modification(saisie), ...confirmations })
-        : this.employeeService.create({ ...this.creation(saisie), ...confirmations })
+        ? this.employeeService.update(id, { ...this.modification(saisie), ...confirmations, ...doublon })
+        : this.employeeService.create({ ...this.creation(saisie), ...confirmations, ...doublon });
+    const employee = await attendreEnregistrement(
+      envoyer({}).pipe(catchError((erreur: ErreurDoublon) => from(this.confirmerDoublon(erreur)).pipe(
+        switchMap((accepte) => (accepte ? envoyer({ confirmerDoublon: true }) : EMPTY))
+      )))
     );
     if (!employee) {
       return;
@@ -397,6 +407,20 @@ export class EmployeeFormComponent {
     });
     this.form().reset();
     this.router.navigate(['/employees', employee.id]);
+  }
+
+  /** HTTP 428 : le CIN est à un caractère près d'un CIN connu. On montre la fiche et on demande si ce sont deux personnes. */
+  private async confirmerDoublon(erreur: ErreurDoublon): Promise<boolean> {
+    const proches = erreur.status === 428 ? erreur.error?.details?.fichesProches : undefined;
+    if (!proches?.length) {
+      return false; // toute autre erreur est déjà annoncée par l'intercepteur
+    }
+    const connus = proches.map((f) => `${f.nomPrenom ?? 'Sans nom'} (CIN ${f.cin})`).join(', ');
+    return this.demander(
+      'Doublon probable',
+      `Le CIN saisi est à un caractère près de celui de ${connus}. Si c’est la même personne, annulez et corrigez le CIN. Sinon, confirmez que ce sont deux personnes différentes.`,
+      'Deux personnes différentes'
+    );
   }
 
   private salaire(saisie: EmployeeSaisie): Pick<EmployeeUpdateRequest, 'salaire' | 'typeSalaire'> {

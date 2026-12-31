@@ -71,7 +71,7 @@ Dans la vue Analytique, le tableau des heures supplémentaires s'intitule d'apr�
 |---|---|
 | Mois | Choisi dans l'assistant. Le mois doit déjà avoir une paie importée avant de commencer l'import des heures supplémentaires. |
 | Chantier | Choisi dans l'assistant ; un seul chantier par import. Résolu par le domaine Chantier. |
-| CIN | Clé de rapprochement avec l'employé. Un CIN inconnu doit être résolu en créant la fiche Employé selon le parcours de correction de la Paie. |
+| CIN | Clé de rapprochement avec l'employé. Un CIN inconnu doit être résolu en créant la fiche Employé selon le parcours de correction de la Paie. S'il est à un caractère près d'un CIN connu, l'assistant montre la fiche ressemblante (`fichesProches`) : corriger le CIN dans le fichier, ou confirmer deux personnes différentes (KAN-372). |
 | Nom et prénom | Colonne obligatoire, utilisée pour contrôler le nom de la fiche trouvée par CIN et demander un alignement explicite en cas d'écart. |
 | Fonction, salaire et type de salaire | Récupérés de la fiche Employé alignée sur son état récent de paie ; absents du fichier. Pour un CIN inconnu, le wizard demande les informations nécessaires à la création, dont la fonction (le type de salaire n'est jamais demandé : il se déduit du salaire, ≤ 500 DH journalier, sinon mensuel). |
 | P/H | Nombre d'heures supplémentaires entier ; les saisies et imports sont arrondis selon `HALF_DOWN` (7,5 → 7 ; 7,51 → 8). Les valeurs négatives sont refusées. |

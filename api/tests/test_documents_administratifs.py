@@ -48,6 +48,7 @@ def _employe(plateforme: Plateforme, jeu: Jeu, suffixe: str, **champs: Any) -> d
     corps = {
         "nomPrenom": f"ALAMI YOUSSEF {suffixe}",
         "cin": f"AB{jeu.marque}{suffixe}",
+        "confirmerDoublon": True,  # les fiches du jeu ne diffèrent que par leur suffixe
         "dateNaissance": "1990-01-02",
         "dateEmbauche": "2024-06-01",
         "fonctionId": jeu.fonction["id"],

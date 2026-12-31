@@ -302,6 +302,25 @@ describe('EmployeeFormComponent', () => {
       expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ confirmerMineur: true }));
     });
 
+    it('montre la fiche au CIN presque identique et ne crée qu’une fois les deux personnes confirmées', async () => {
+      const refus = { status: 428, error: { details: { fichesProches: [{ employeId: 7, numeroLigne: null, nomPrenom: 'Fiche Connue', cin: 'ZD372001' }] } } };
+      await afficher();
+      service.create.mockReturnValueOnce(throwError(() => refus));
+      await remplir();
+
+      await envoyer();
+      await new Promise((suite) => setTimeout(suite));
+      expect(confirmation().request()?.header).toBe('Doublon probable');
+      expect(confirmation().request()?.message).toContain('Fiche Connue (CIN ZD372001)');
+      expect(service.create).toHaveBeenCalledTimes(1);
+
+      confirmation().accept();
+      await new Promise((suite) => setTimeout(suite));
+      await stabiliser();
+      expect(service.create).toHaveBeenCalledTimes(2);
+      expect(service.create).toHaveBeenLastCalledWith(expect.objectContaining({ confirmerDoublon: true }));
+    });
+
     it('n’envoie rien quand la confirmation est refusée', async () => {
       await afficher();
       await remplir();

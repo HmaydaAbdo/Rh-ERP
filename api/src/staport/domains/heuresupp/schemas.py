@@ -10,7 +10,7 @@ from staport.domains.common.cles import Cin
 from staport.domains.common.montant import arrondir_si_nombre
 from staport.domains.common.schemas import ModeleApi, Nombre
 from staport.domains.employee.models import TypeSalaire
-from staport.domains.employee.schemas import verifier_embauche
+from staport.domains.employee.schemas import FicheProche, verifier_embauche
 from staport.domains.paie.periode import PeriodePaie
 
 Heures = Annotated[Decimal, BeforeValidator(arrondir_si_nombre), Field(ge=0, max_digits=8, decimal_places=0)]
@@ -188,6 +188,8 @@ class ImportLigne(ModeleApi):
     salaire_a_completer: bool
     # Déjà des heures sup. ce mois-là sur un autre chantier : ajouter ou écarter la ligne avant l'import.
     cumul_mois: CumulMois | None
+    # CIN sans fiche, à un caractère près d'un CIN connu : doublon probable, à corriger ou à confirmer.
+    fiches_proches: list[FicheProche] = Field(default_factory=list[FicheProche])
     erreurs: list[str]
 
 
@@ -246,6 +248,7 @@ class ImportCreation(ModeleApi):
     fonction_id: int
     salaire: Salaire
     confirmer_mineur: bool = False
+    confirmer_doublon: bool = False
 
     @model_validator(mode="after")
     def embauche(self):

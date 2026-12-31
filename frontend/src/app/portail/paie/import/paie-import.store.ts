@@ -69,6 +69,8 @@ export interface CreationSaisie {
   dateEmbauche: Date | null;
   /** Confirmation explicite d'un mineur de 15 à 17 ans, exigée aussi par le serveur. */
   confirmerMineur?: boolean;
+  /** Le CIN ressemble à un CIN connu : confirmation que ce sont deux personnes, exigée aussi par le serveur. */
+  confirmerDoublon?: boolean;
 }
 
 /** Choix de l'utilisateur pour un départ proposé : le confirmer (coché) et son motif (STC ou Abandon, déjà proposé). */
@@ -401,6 +403,8 @@ export class PaieImportStore {
       return;
     }
     this.fichier.set(fichier);
+    // Une confirmation ne vaut que pour le fichier affiché : la même ligne d'un autre fichier peut être une autre personne.
+    this.creations.update((c) => Object.fromEntries(Object.entries(c).map(([ligne, saisie]) => [ligne, { ...saisie, confirmerDoublon: false }])));
     this.envoyer(this.paieService.analyserImport(fichier, mois), (analyse) => {
       this.recevoir(analyse, true);
       this.etape.set('controle');
@@ -435,10 +439,15 @@ export class PaieImportStore {
     return ageALEmbauche(saisie.dateNaissance, saisie.dateEmbauche) < AGE_MAJORITE;
   }
 
+  /** Le CIN de la ligne est à un caractère près d'un CIN connu. */
+  estDoublon(numeroLigne: number): boolean {
+    return !!this.analyse()?.cinInconnus.find((i) => i.numeroLigne === numeroLigne)?.fichesProches?.length;
+  }
+
   creationComplete(numeroLigne: number): boolean {
     const saisie = this.creations()[numeroLigne];
     if (!saisie?.dateNaissance || !saisie.dateEmbauche || this.refusCreation(numeroLigne)) return false;
-    return !this.estMineur(numeroLigne) || !!saisie.confirmerMineur;
+    return (!this.estMineur(numeroLigne) || !!saisie.confirmerMineur) && (!this.estDoublon(numeroLigne) || !!saisie.confirmerDoublon);
   }
 
   creer(numeroLigne: number): void {
@@ -453,7 +462,8 @@ export class PaieImportStore {
       numeroLigne,
       dateNaissance: dateIso(saisie.dateNaissance),
       dateEmbauche: dateIso(saisie.dateEmbauche),
-      ...(this.estMineur(numeroLigne) ? { confirmerMineur: true } : {})
+      ...(this.estMineur(numeroLigne) ? { confirmerMineur: true } : {}),
+      ...(this.estDoublon(numeroLigne) ? { confirmerDoublon: true } : {})
     }];
   }
 

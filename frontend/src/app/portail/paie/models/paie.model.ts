@@ -1,3 +1,4 @@
+import { FicheProche } from '../../employee/models/employee.model';
 
 export interface PaieEmployeeSummary {
   id: number;
@@ -270,6 +271,8 @@ export interface PaieImportCinInconnu {
   chantier: string | null;
   equipe: string | null;
   salaire: number;
+  /** CIN à un caractère près d'un CIN connu : à corriger ou à confirmer avant la création (KAN-372). */
+  fichesProches?: FicheProche[];
 }
 
 /** Codes des champs comparés entre la fiche et le fichier. */
@@ -343,7 +346,7 @@ export interface PaieImportControlePeriode {
 /** Corrections des fiches depuis l'assistant (POST /paie/import/corrections). */
 export interface PaieImportCorrections {
   aligner: { employeId: number }[];
-  creer: { numeroLigne: number; dateNaissance: string; dateEmbauche: string; confirmerMineur?: boolean }[];
+  creer: { numeroLigne: number; dateNaissance: string; dateEmbauche: string; confirmerMineur?: boolean; confirmerDoublon?: boolean }[];
 }
 
 /** Bilan d'un import réussi (POST /paie/import). */

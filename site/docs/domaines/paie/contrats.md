@@ -163,7 +163,7 @@ Le contrat HTTP FastAPI du wizard utilise `multipart/form-data` sur les trois é
 texte JSON `{ aligner: [{ employeId }], creer: [{ numeroLigne, dateNaissance,
 dateEmbauche }] }`. Le serveur relit et réanalyse le classeur à chaque correction; les
 identifiants et numéros de ligne doivent correspondre aux propositions de cette analyse. La route
-de correction exige `PAIE_IMPORT` et `PAIE_READ` (puis les droits d'Employés de la correction demandée, avec `confirmerMineur` pour un mineur); l'analyse exige `PAIE_IMPORT` et
+de correction exige `PAIE_IMPORT` et `PAIE_READ` (puis les droits d'Employés de la correction demandée, avec `confirmerMineur` pour un mineur et `confirmerDoublon` pour un CIN à un caractère près d'un CIN connu, sinon `428`); l'analyse exige `PAIE_IMPORT` et
 `PAIE_READ`. Les contrôles de contrat sont couverts par `api/tests/test_paie_contrat.py` (KAN-226).
 
 Le modèle Excel utilisateur respecte l'ordre historique suivant (trois lignes d'en-tête) :
@@ -177,7 +177,7 @@ Le modèle Excel utilisateur respecte l'ordre historique suivant (trois lignes d
 | `Erreur` | `numeroLigne:integer`, `cin:string|null`, `nomPrenom:string|null`, `raison:string` | Numéro réel Excel et correction attendue. |
 | `FonctionACreer` | `abreviation:string`, `lignes:integer[]` | Fonction du fichier absente du référentiel, créée par l'import (`FUNCTION_WRITE`). |
 | `ChantierCloture` | `chantierId:integer`, `code:string`, `designation:string|null`, `lignes:integer[]` | Marché cité à rouvrir ou à corriger dans le fichier. |
-| `CinInconnu` | `numeroLigne:integer`, `cin:string`, `nomPrenom:string|null`, `fonction:string`, `chantier:string`, `equipe:string|null`, `salaire:number` | Données disponibles pour créer une fiche. |
+| `CinInconnu` | `numeroLigne:integer`, `cin:string`, `nomPrenom:string|null`, `fonction:string`, `chantier:string`, `equipe:string|null`, `salaire:number`, `fichesProches:FicheProche[]` | Données disponibles pour créer une fiche ; `fichesProches` : fiches ou lignes au CIN à un caractère près, doublon probable à corriger ou à confirmer (KAN-372). |
 | `Ecart` | `employeId:integer`, `numeroLigne:integer`, `cin:string`, `nomPrenom:string`, `champs:Champ[]` | Champs à aligner. |
 | `Champ` | `champ:string`, `base:string|null`, `fichier:string|null` | Nom du champ, valeur en fiche et valeur du fichier. |
 | `Depart` d'analyse | `employeId:integer`, `cin:string`, `nomPrenom:string`, `motif:string` | Départ proposé; `STC` si l'observation est « stc », `Abandon` si elle est « abandon » (ou « sortie », ancien mot) ou si le salarié, payé le mois précédent, est absent du fichier. Chaque départ se confirme (`departs` de l'import) ; le motif enregistré est celui de l'analyse, jamais saisi. |

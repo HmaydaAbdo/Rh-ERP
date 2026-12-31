@@ -15,7 +15,8 @@ from test_paie_import_http import CORRECTIONS, PERIODE, _classeur, _fichier, _li
 
 from staport.domains.employee.assistants import autoriser_creation, autoriser_mise_a_jour
 from staport.domains.employee.droits import DroitsEmploye, Groupe
-from staport.domains.employee.exceptions import ActionNonAutorisee, MineurNonConfirme
+from staport.domains.employee.exceptions import ActionNonAutorisee, DoublonProbable, MineurNonConfirme
+from staport.domains.employee.schemas import FicheProche
 from staport.domains.heuresupp.schemas import ImportCreation
 from staport.domains.paie.schemas import PaieImportCreationCorrection
 
@@ -65,17 +66,29 @@ def test_les_heures_supplementaires_refusent_un_salaire_nul() -> None:
         )
 
 
+def _creer(droits: DroitsEmploye, naissance: date, **champs: Any) -> None:
+    confirmations: dict[str, Any] = {"mineur_confirme": False, "proches": [], "doublon_confirme": False, **champs}
+    autoriser_creation(droits, "ZD372002", naissance, EMBAUCHE, **confirmations)
+
+
 @pytest.mark.parametrize("manquant", sorted(ECRITURES - {"EMPLOYEE_UPDATE"}))
 def test_creer_une_fiche_demande_l_action_et_l_ecriture_de_chaque_groupe(manquant: str) -> None:
     with pytest.raises(ActionNonAutorisee):
-        autoriser_creation(DroitsEmploye.de(ECRITURES - {manquant}), ADULTE, EMBAUCHE, mineur_confirme=False)
+        _creer(DroitsEmploye.de(ECRITURES - {manquant}), ADULTE)
 
 
 def test_un_mineur_demande_une_confirmation() -> None:
     droits = DroitsEmploye.de(ECRITURES)
     with pytest.raises(MineurNonConfirme):
-        autoriser_creation(droits, date(2010, 1, 1), EMBAUCHE, mineur_confirme=False)
-    autoriser_creation(droits, date(2010, 1, 1), EMBAUCHE, mineur_confirme=True)
+        _creer(droits, date(2010, 1, 1))
+    _creer(droits, date(2010, 1, 1), mineur_confirme=True)
+
+
+def test_un_cin_presque_identique_demande_une_confirmation() -> None:
+    droits, proches = DroitsEmploye.de(ECRITURES), [FicheProche(employe_id=7, nom_prenom="Connu", cin="ZD372001")]
+    with pytest.raises(DoublonProbable, match="Connu"):
+        _creer(droits, ADULTE, proches=proches)
+    _creer(droits, ADULTE, proches=proches, doublon_confirme=True)
 
 
 def test_la_mise_a_jour_n_exige_que_les_groupes_qui_changent() -> None:

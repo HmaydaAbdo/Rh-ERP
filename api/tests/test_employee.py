@@ -46,7 +46,7 @@ def test_import_employee_xlsx_enregistre_les_lignes_valides(plateforme: Platefor
     melange = _xlsx(
         [
             [date(2024, 1, 2), "Ali Import Modifie", "CINIMP1", "Conducteur import", "IMP-1", date(1990, 1, 2), 4000],
-            [date(2024, 1, 2), "Nouveau", "CINIMP2", "Inconnue IMP", "IMP-1", date(1990, 1, 2), 4000],
+            [date(2024, 1, 2), "Nouveau", "NVIMP22", "Inconnue IMP", "IMP-1", date(1990, 1, 2), 4000],
             [date(2024, 1, 2), None, "CINIMP3", "Conducteur import", "IMP-1", date(1990, 1, 2), 4000],
         ]
     )
@@ -126,7 +126,7 @@ def test_la_reponse_imbrique_fonction_chantier_et_equipe(plateforme: Plateforme,
     ).json()
     corps = {
         "nomPrenom": "Imbrique Employe",
-        "cin": "CINIMB1",
+        "cin": "IMBRIQ1",
         "dateNaissance": "1990-01-02",
         "dateEmbauche": "2024-01-02",
         "fonctionId": fonction["id"],
@@ -190,7 +190,7 @@ def test_sorties_du_mois_nomment_l_employe_et_comptent_les_motifs(plateforme: Pl
         json={"code": "SOR-1", "designation": "Chantier sorties", "nature": "AO", "afficherSurCarte": False},
     ).json()
     ids: list[int] = []
-    for nom, cin in (("Zoe Sortie", "CINSOR1"), ("Adam Sortie", "CINSOR2")):
+    for nom, cin in (("Zoe Sortie", "CINSOR1"), ("Adam Sortie", "ADSOR22")):
         corps = {
             "nomPrenom": nom,
             "cin": cin,
@@ -219,7 +219,7 @@ def test_sorties_du_mois_nomment_l_employe_et_comptent_les_motifs(plateforme: Pl
         "nombre": 2,
         "parMotif": {"ABANDON": 1, "NON_PRECISE": 1},
         "sorties": [
-            _sortie_attendue(ids[1], "Adam Sortie", "CINSOR2", "NON_PRECISE", fonction["id"]),
+            _sortie_attendue(ids[1], "Adam Sortie", "ADSOR22", "NON_PRECISE", fonction["id"]),
             _sortie_attendue(ids[0], "Zoe Sortie", "CINSOR1", "ABANDON", fonction["id"]),
         ],
     }

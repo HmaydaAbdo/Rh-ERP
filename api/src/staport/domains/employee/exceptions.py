@@ -3,6 +3,8 @@ from http import HTTPStatus
 
 from staport.platform.erreurs import ErreurMetier
 
+from .schemas import DoublonDetails, FicheProche
+
 
 class EmployeeIntrouvable(ErreurMetier):
     statut = HTTPStatus.NOT_FOUND
@@ -165,6 +167,21 @@ class MineurNonConfirme(ErreurMetier):
 
     def __init__(self, age: int):
         super().__init__(f"L'employé a {age} ans à la date d'embauche : confirmez l'embauche d'un mineur.")
+
+
+class DoublonProbable(ErreurMetier):
+    """CIN nouveau à un caractère près d'un CIN connu, sans confirmation explicite (HTTP 428, KAN-372) :
+    l'écran montre la fiche ressemblante et propose la confirmation sur place."""
+
+    statut = HTTPStatus.PRECONDITION_REQUIRED
+
+    def __init__(self, cin: str, proches: list[FicheProche]):
+        connus = " ; ".join(f"{x.nom_prenom or 'sans nom'} (CIN {x.cin})" for x in proches)
+        super().__init__(
+            f"Doublon probable : le CIN {cin} est à un caractère près de celui de {connus}. Corrigez le CIN, ou "
+            "confirmez que ce sont deux personnes différentes.",
+            DoublonDetails(fiches_proches=proches),
+        )
 
 
 class ChantierClotureNonReactive(ErreurMetier):

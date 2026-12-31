@@ -37,6 +37,8 @@ export interface ConfirmationsImport {
   mineurs?: boolean;
   fonctions?: string[];
   chantiers?: string[];
+  /** CIN confirmés malgré un CIN presque identique. */
+  doublons?: string[];
 }
 
 export interface EmployeePageRequest {
@@ -129,11 +131,12 @@ export class EmployeeService {
     return this.http.post<EmployeeImportAnalyse>(`${this.baseUrl}/import/analyse`, formData);
   }
 
-  /** Enregistre les lignes valides ; les mineurs, fonctions et chantiers inconnus ne sont créés que confirmés. */
-  importer(file: File, { mineurs = false, fonctions = [], chantiers = [] }: ConfirmationsImport = {}): Observable<EmployeeImportResult> {
+  /** Enregistre les lignes valides ; les mineurs, doublons probables, fonctions et chantiers inconnus ne sont créés que confirmés. */
+  importer(file: File, { mineurs = false, fonctions = [], chantiers = [], doublons = [] }: ConfirmationsImport = {}): Observable<EmployeeImportResult> {
     const formData = this.fichier(file);
     fonctions.forEach((fonction) => formData.append('creerFonctions', fonction));
     chantiers.forEach((chantier) => formData.append('creerChantiers', chantier));
+    doublons.forEach((cin) => formData.append('confirmerDoublons', cin));
     const params = new HttpParams({ fromObject: { confirmerMineurs: mineurs } });
     return this.http.post<EmployeeImportResult>(`${this.baseUrl}/import`, formData, { params });
   }

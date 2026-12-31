@@ -40,6 +40,23 @@ def cin_valide(cin: str) -> bool:
     return bool(CIN_MOTIF.match(cin))
 
 
+# Les CIN de la base ont au moins 6 caractères ; entre deux codes plus courts, un caractère d'écart ne dit rien.
+CIN_LONGUEUR_COMPARABLE = 6
+
+
+def cins_proches(a: str, b: str) -> bool:
+    """Deux CIN canoniques différents, à une seule faute de frappe : un caractère remplacé, ajouté ou oublié, ou deux
+    caractères voisins inversés."""
+    court, long = sorted((a, b), key=len)
+    if a == b or len(long) < CIN_LONGUEUR_COMPARABLE or len(long) - len(court) > 1:
+        return False
+    i = next((n for n, (x, y) in enumerate(zip(court, long, strict=False)) if x != y), len(court))
+    if len(court) < len(long):
+        return court[i:] == long[i + 1 :]
+    inverses = court[i : i + 2] == long[i : i + 2][::-1] and court[i + 2 :] == long[i + 2 :]
+    return inverses or court[i + 1 :] == long[i + 1 :]
+
+
 def texte_canonique(valeur: Any) -> str:
     """Code ou libellé sans espaces aux extrémités, chaque suite d'espaces réduite à une seule."""
     return _ESPACES.sub(" ", _texte(valeur)).strip()

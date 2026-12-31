@@ -32,6 +32,7 @@ from .cnss import a_declarer, a_redeclarer, archiver_declaration, avant_embauche
 from .comptes import ComptesEmploye
 from .cycles import cycles as lire_cycles
 from .cycles import filtrer, sans_employe
+from .doublons import exiger_cin_distinct, fiches_proches
 from .droits import GROUPES, DroitsEmploye, Groupe, message_refus
 from .exceptions import (
     ActionNonAutorisee,
@@ -43,6 +44,7 @@ from .exceptions import (
     DateEmbaucheIncoherente,
     DeclarationAvantEmbauche,
     DeclarationInvalide,
+    DoublonProbable,
     EmployeeDejaExistant,
     EmployeeIntrouvable,
     EmployeeUtilise,
@@ -103,6 +105,7 @@ from .schemas import (
     EmployeeStatutsImportRequete,
     EmployeeSuppressionBilan,
     EquipeResume,
+    FicheProche,
     FonctionResume,
     TrancheReponse,
     TriRegroupement,
@@ -418,6 +421,7 @@ class _PlanImport:
     )
     conserves: list[EmployeeImportLigne] = field(default_factory=list[EmployeeImportLigne])
     mineurs: list[EmployeeImportLigne] = field(default_factory=list[EmployeeImportLigne])
+    doublons: list[EmployeeImportLigne] = field(default_factory=list[EmployeeImportLigne])
     fonctions_a_creer: dict[str, str] = field(default_factory=dict[str, str])
     chantiers_a_creer: dict[str, str] = field(default_factory=dict[str, str])
     a_reactiver: list[Chantier] = field(default_factory=list[Chantier])
@@ -492,6 +496,7 @@ def _vue(
     age: int | None = None,
     periode_sortie: int | None = None,
     changements: list[EmployeeImportChangement] | None = None,
+    proches: list[FicheProche] | None = None,
 ) -> EmployeeImportLigne:
     return EmployeeImportLigne(
         numero_ligne=ligne.numero,
@@ -504,6 +509,7 @@ def _vue(
         fonction_a_creer=ligne.fonction_a_creer,
         chantier_a_creer=ligne.chantier_a_creer,
         changements=changements or [],
+        fiches_proches=proches or [],
     )
 
 
@@ -658,6 +664,7 @@ class ServiceEmployee:
             await self._reactiver_si_cloture(
                 s, r.chantier_id, demande=r.reactiver_chantier, permis=peut_reactiver_chantier
             )
+            await exiger_cin_distinct(s, cin, confirme=r.confirmer_doublon)
             x = Employee(
                 nom_prenom=r.nom_prenom,
                 cin=cin,
@@ -696,7 +703,10 @@ class ServiceEmployee:
         async with s.begin(), action:
             x = await self._obtenir(s, i)
             verifier_version(r.version, x.version)
-            confirmations = {"confirmer_mineur", "reactiver_chantier", "confirmer_cin", "confirmer_matricule_cnss"}
+            confirmations = {
+                "confirmer_mineur", "reactiver_chantier", "confirmer_cin", "confirmer_doublon",
+                "confirmer_matricule_cnss",
+            }  # fmt: skip
             fournis = r.model_fields_set - confirmations - {"version"}
             nouveau = {champ: getattr(r, champ) for champ in fournis}
             if "cin" in nouveau:
@@ -715,8 +725,10 @@ class ServiceEmployee:
             if "cin" in changes and await repository.existe_cin(s, nouveau["cin"], i):
                 raise EmployeeDejaExistant(nouveau["cin"])
             # Une simple différence de majuscules ne change pas l'identité : rien à confirmer.
-            if "cin" in changes and nouveau["cin"].upper() != x.cin.strip().upper() and not r.confirmer_cin:
-                raise ChangementCinNonConfirme(x.cin, nouveau["cin"])
+            if "cin" in changes and nouveau["cin"].upper() != x.cin.strip().upper():
+                if not r.confirmer_cin:
+                    raise ChangementCinNonConfirme(x.cin, nouveau["cin"])
+                await exiger_cin_distinct(s, nouveau["cin"], confirme=r.confirmer_doublon, sauf_id=i)
             if "matricule_cnss" in changes and nouveau["matricule_cnss"] is not None:
                 if await repository.existe_matricule_cnss(s, nouveau["matricule_cnss"], i):
                     raise MatriculeCnssDejaUtilise(nouveau["matricule_cnss"])
@@ -1276,11 +1288,14 @@ class ServiceEmployee:
         permis: PermisImport,
         confirmer_mineurs: bool | None,
         references: tuple[set[str], set[str]] | None,
+        doublons_confirmes: set[str] | None,
     ) -> _PlanImport:
         """Classe chaque ligne sans rien écrire : nouvelle fiche, retour d'un ancien employé (réembauche), mise à jour
         d'un employé en poste, ou ligne ignorée avec sa raison. `confirmer_mineurs` à `None` (vérification) garde les
         mineurs en les signalant ; `False` les ignore ; `True` les accepte. `references` : les fonctions et les
-        chantiers inconnus dont la création est confirmée (clés) ; à `None` (vérification), tous sont listés."""
+        chantiers inconnus dont la création est confirmée (clés) ; à `None` (vérification), tous sont listés.
+        `doublons_confirmes` : les CIN nouveaux confirmés malgré un CIN presque
+        identique ; à `None` (vérification), tous sont signalés."""
         avec_remuneration = droits.ecrit(Groupe.REMUNERATION)
         libelles = dict((await s.execute(select(Fonction.id, Fonction.abreviation))).all())
         plan = _PlanImport(
@@ -1289,6 +1304,12 @@ class ServiceEmployee:
         )
         codes = {x.id: x.code for x in plan.chantiers.values()}
         employes = {cin_canonique(x.cin): x for x in await s.scalars(select(Employee))}
+        # Les CIN sans fiche du fichier : deux lignes à un caractère près se comparent aussi entre elles.
+        inconnus = {
+            c: (numero, texte_affiche(valeurs[1]))
+            for numero, valeurs in enumerate(lignes[1:], 2)
+            if len(valeurs) > 2 and (c := cin_canonique(valeurs[2])) and c not in employes
+        }
         vus: set[str] = set()
 
         def ignorer(numero: int, cin: str | None, nom: str | None, raison: str, code: CodeLigneImport | None = None):
@@ -1379,6 +1400,15 @@ class ServiceEmployee:
                     continue
                 if confirmer_mineurs is None:
                     plan.mineurs.append(_vue(ligne, existant, age=age))
+            if existant is None and (proches := fiches_proches(ligne.cin, employes.values(), inconnus)):
+                if doublons_confirmes is None:
+                    plan.doublons.append(_vue(ligne, None, proches=proches))
+                elif ligne.cin not in doublons_confirmes:
+                    ignorer(
+                        numero, ligne.cin, ligne.nom, DoublonProbable(ligne.cin, proches).message,
+                        CodeLigneImport.DOUBLON,
+                    )  # fmt: skip
+                    continue
             cle_fonction, cle_chantier = cle(ligne.fonction), cle(ligne.chantier)
             fonction_inconnue = not en_poste and cle_fonction not in plan.fonctions
             site = plan.chantiers.get(cle_chantier)
@@ -1434,7 +1464,7 @@ class ServiceEmployee:
         """Vérification de l'assistant : ce que l'import fera, sans rien écrire."""
         lignes = self._lire_import(contenu, droits)
         async with s.begin():
-            plan = await self._planifier(s, lignes, droits, permis, None, None)
+            plan = await self._planifier(s, lignes, droits, permis, None, None, None)
             sorties = {
                 x.id: (
                     await s.execute(select(func.max(EmployeeSortie.periode)).where(EmployeeSortie.employee_id == x.id))
@@ -1449,6 +1479,7 @@ class ServiceEmployee:
             conserves=plan.conserves,
             inchanges=plan.inchanges,
             mineurs=plan.mineurs,
+            doublons=plan.doublons,
             fonctions_a_creer=sorted(plan.fonctions_a_creer.values(), key=str.casefold),
             chantiers_a_creer=sorted(plan.chantiers_a_creer.values(), key=str.casefold),
             chantiers_a_reactiver=sorted((x.code for x in plan.a_reactiver), key=str.casefold),
@@ -1466,6 +1497,7 @@ class ServiceEmployee:
         confirmer_mineurs: bool = False,
         creer_fonctions: Sequence[str] = (),
         creer_chantiers: Sequence[str] = (),
+        confirmer_doublons: Sequence[str] = (),
     ) -> EmployeeImportReponse:
         """Enregistre en une transaction les lignes valides : fonctions et chantiers inconnus créés s'ils sont
         confirmés (KAN-352), chantiers clôturés réactivés, nouvelles fiches, anciens employés
@@ -1476,7 +1508,8 @@ class ServiceEmployee:
         async with s.begin(), action as cible:
             cible.perimetre.update(decrire_fichier(nom_fichier, contenu))
             references = ({cle(x) for x in creer_fonctions}, {cle(x) for x in creer_chantiers})
-            plan = await self._planifier(s, lignes, droits, permis, confirmer_mineurs, references)
+            confirmes = {cin_canonique(x) for x in confirmer_doublons}
+            plan = await self._planifier(s, lignes, droits, permis, confirmer_mineurs, references, confirmes)
             fonctions_creees = [Fonction(abreviation=libelle) for libelle in plan.fonctions_a_creer.values()]
             chantiers_crees = [Chantier(code=code, designation=code) for code in plan.chantiers_a_creer.values()]
             s.add_all([*fonctions_creees, *chantiers_crees])

@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from pydantic import Field, field_validator, model_validator
 
 from staport.domains.common.schemas import ModeleApi, Montant, Nombre, Page
-from staport.domains.employee.schemas import verifier_embauche
+from staport.domains.employee.schemas import FicheProche, verifier_embauche
 
 from .observation import normaliser_observation
 from .periode import PeriodePaie
@@ -564,6 +564,8 @@ class PaieImportCinInconnu(ModeleApi):
     chantier: str | None
     equipe: str | None
     salaire: Nombre | None
+    # CIN à un caractère près d'un CIN connu : doublon probable, à corriger ou à confirmer avant la création (KAN-372).
+    fiches_proches: list[FicheProche] = Field(default_factory=list[FicheProche])
 
 
 class PaieImportChamp(ModeleApi):
@@ -589,6 +591,7 @@ class PaieImportCreationCorrection(ModeleApi):
     date_naissance: date
     date_embauche: date
     confirmer_mineur: bool = False
+    confirmer_doublon: bool = False
 
     @model_validator(mode="after")
     def embauche(self):

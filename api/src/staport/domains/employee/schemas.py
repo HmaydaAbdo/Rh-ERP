@@ -116,6 +116,7 @@ class EmployeeCreationRequete(ModeleApi):
     type_salaire: TypeSalaire | None = None
     # Confirmations explicites, exigées par le serveur et pas seulement par l'écran.
     confirmer_mineur: bool = False
+    confirmer_doublon: bool = False
     reactiver_chantier: bool = False
 
     @model_validator(mode="after")
@@ -217,6 +218,8 @@ class EmployeeModificationRequete(ModeleApi):
     reactiver_chantier: bool = False
     # Les imports reconnaissent l'employé par son CIN : le remplacer se confirme.
     confirmer_cin: bool = False
+    # Le nouveau CIN est à un caractère près de celui d'une autre fiche : deux personnes différentes, à confirmer.
+    confirmer_doublon: bool = False
     # L'attestation de travail dépend du matricule : le changer ou l'effacer se confirme.
     confirmer_matricule_cnss: bool = False
     nom_prenom: Annotated[NonVide | None, Field(max_length=150)] = None
@@ -541,11 +544,27 @@ class EmployeeEntrantsMoisReponse(ModeleApi):
     entrants: list[EmployeeEntrantReponse]
 
 
+class FicheProche(ModeleApi):
+    """Une fiche, ou une autre ligne du même fichier (`numero_ligne`), dont le CIN est à un caractère près."""
+
+    employe_id: int | None = None
+    numero_ligne: int | None = None
+    nom_prenom: str | None
+    cin: str
+
+
+class DoublonDetails(ModeleApi):
+    """Ce que l'écran montre avec le refus d'un doublon probable."""
+
+    fiches_proches: list[FicheProche]
+
+
 class CodeLigneImport(StrEnum):
     """Ligne ignorée faute d'une confirmation que l'assistant demande (KAN-331)."""
 
     MINEUR = "MINEUR"
     REFERENCE = "REFERENCE"  # fonction ou chantier inconnu, dont la création n'est pas confirmée (KAN-352)
+    DOUBLON = "DOUBLON"  # CIN nouveau à un caractère près d'un CIN connu (KAN-372)
 
 
 class EmployeeLigneIgnoree(ModeleApi):
@@ -567,6 +586,7 @@ class EmployeeImportChangement(ModeleApi):
 class EmployeeImportLigne(ModeleApi):
     """Une ligne acceptée par la vérification. `employe_id` désigne la fiche existante (retour ou mise à jour) ;
     `periode_sortie` est la dernière sortie d'un ancien employé ; `age` celui d'un mineur à l'embauche ;
+    `fiches_proches` : les fiches qu'une nouvelle fiche doublerait probablement ;
     `fonction_a_creer` et `chantier_a_creer` : les références inconnues dont la ligne dépend. Sans leur confirmation,
     elle est ignorée."""
 
@@ -579,14 +599,15 @@ class EmployeeImportLigne(ModeleApi):
     age: int | None = None
     fonction_a_creer: str | None = None
     chantier_a_creer: str | None = None
+    fiches_proches: list[FicheProche] = Field(default_factory=list[FicheProche])
     changements: list[EmployeeImportChangement] = Field(default_factory=list[EmployeeImportChangement])
 
 
 class EmployeeImportAnalyse(ModeleApi):
     """Ce que l'import fera, lu avant toute écriture (KAN-331) : fiches créées, anciens employés réembauchés, fiches
-    mises à jour, chantiers clôturés réactivés, lignes ignorées, et ce qui demande une confirmation : mineurs, fonctions
-    et chantiers inconnus. `conserves` : les employés en poste dont le fichier porte une autre fonction ou un autre
-    salaire, laissés tels quels parce que la paie les tient (KAN-352)."""
+    mises à jour, chantiers clôturés réactivés, lignes ignorées, et ce qui demande une confirmation : mineurs, doublons
+    probables, fonctions et chantiers inconnus. `conserves` : les employés en poste dont le fichier
+    porte une autre fonction ou un autre salaire, laissés tels quels parce que la paie les tient (KAN-352)."""
 
     total_lignes: int
     nouveaux: list[EmployeeImportLigne]
@@ -595,6 +616,7 @@ class EmployeeImportAnalyse(ModeleApi):
     conserves: list[EmployeeImportLigne]
     inchanges: int
     mineurs: list[EmployeeImportLigne]
+    doublons: list[EmployeeImportLigne]
     fonctions_a_creer: list[str]
     chantiers_a_creer: list[str]
     chantiers_a_reactiver: list[str]

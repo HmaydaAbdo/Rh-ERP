@@ -40,7 +40,7 @@ interface ImportApi {
   resultat: WritableSignal<HeuresSuppImportResult | null>;
   erreur: WritableSignal<string | null>;
   chargement: WritableSignal<boolean>;
-  creations: WritableSignal<Record<number, { dateNaissance: string; dateEmbauche: string; fonctionId: number; salaire: number}>>;
+  creations: WritableSignal<Record<number, { dateNaissance: string; dateEmbauche: string; fonctionId: number; salaire: number; confirmerDoublon?: boolean }>>;
   alignements: WritableSignal<number[]>;
   valeurSalaire(numero: number): number | null;
   dateCreation(numero: number, cle: 'dateNaissance' | 'dateEmbauche'): Date | null;
@@ -403,6 +403,28 @@ describe('HeuresSuppImportComponent', () => {
       aligner: [{ employeId: 9 }],
       creer: [{ numeroLigne: 2, dateNaissance: '1990-01-01', dateEmbauche: '2020-01-01', fonctionId: 8, salaire: 4000 }]
     }, [{ cin: 'AB123', montantDh: 12.5 }]);
+  });
+
+  it('ne crée pas un CIN presque identique à un autre sans confirmation, et l’oublie au changement de fichier', () => {
+    const fichesProches = [{ employeId: 7, numeroLigne: null, nomPrenom: 'Fiche Connue', cin: 'ZD372001' }];
+    api.periode.set('2026-10');
+    api.fichier.set(new File(['xlsx'], 'heures.xlsx'));
+    api.choisirChantier(4);
+    api.analyse.set({ ...ANALYSE, pret: false, lignes: [{ ...ANALYSE.lignes[0], cin: 'ZD372002', employeId: null, fichesProches }] });
+    const creation = { dateNaissance: '1990-01-01', dateEmbauche: '2020-01-01', fonctionId: 8, salaire: 4000 };
+    api.creations.set({ 2: creation });
+    service['corrigerImport'].mockReturnValue(of(ANALYSE));
+
+    api.corriger();
+    expect(api.erreur()).toContain('doublon probable');
+    expect(service['corrigerImport']).not.toHaveBeenCalled();
+
+    api.creations.set({ 2: { ...creation, confirmerDoublon: true } });
+    api.corriger();
+    expect(service['corrigerImport']).toHaveBeenCalledWith(expect.any(File), '2026-10', 4, expect.objectContaining({ creer: [expect.objectContaining({ confirmerDoublon: true })] }), []);
+
+    api.choisirFichier({ target: { files: [] } } as unknown as Event);
+    expect(api.creations()[2]).toMatchObject({ dateNaissance: '1990-01-01', confirmerDoublon: false });
   });
 
   it('importe seulement une analyse prête et conserve le bilan final', () => {

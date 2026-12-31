@@ -243,6 +243,15 @@
                   </ul>
                 }
 
+                @if (a.doublons.length) {
+                  <h3 class="app-wizard__etiquette">Doublons probables</h3>
+                  <p class="app-wizard__legende">Sans confirmation, ces lignes sont ignorées : aucune fiche n’est créée.</p>
+                  @for (d of a.doublons; track d.numeroLigne) {
+                    <p><strong>{{ d.nomPrenom }}</strong> <small>CIN {{ d.cin }} · ligne {{ d.numeroLigne }}</small></p>
+                    <app-doublon-cin [cin]="d.cin" [fiches]="d.fichesProches ?? []" [confirme]="doublonsConfirmes().includes(d.cin)" (confirmeChange)="confirmerDoublon(d.cin, $event)" />
+                  }
+                }
+
                 @if (a.mineurs.length) {
                   <label class="app-wizard__option">
                     <input type="checkbox" [checked]="confirmerMineurs()" (change)="confirmerMineurs.set(coche($event))" />

@@ -200,6 +200,9 @@
               <label class="app-controle__champ"><span>Date d’embauche</span>
               <stp-date-input [ariaLabel]="'Date d’embauche de ' + (inconnu.nomPrenom ?? inconnu.cin)" [value]="store.creations()[inconnu.numeroLigne]?.dateEmbauche ?? null" (valueChange)="store.saisirCreation(inconnu.numeroLigne, { dateEmbauche: $event })" /></label>
             </div>
+            @if (inconnu.fichesProches?.length) {
+              <app-doublon-cin [cin]="inconnu.cin" [fiches]="inconnu.fichesProches!" [confirme]="store.creations()[inconnu.numeroLigne]?.confirmerDoublon ?? false" (confirmeChange)="store.saisirCreation(inconnu.numeroLigne, { confirmerDoublon: $event })" />
+            }
             @if (store.refusCreation(inconnu.numeroLigne); as refus) {
               <stp-message severity="error" [text]="refus" />
             }

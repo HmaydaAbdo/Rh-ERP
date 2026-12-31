@@ -211,6 +211,13 @@ La modification ajoute `version` (`entier`, obligatoire) et `statut` (`EmployeeS
 `ACTIF` ou `INACTIF`). La création n’accepte pas de statut : l’employé est en poste. Elle accepte `confirmerMineur` et `reactiverChantier`
 (booléens) ; sans eux, un mineur ou un chantier clôturé répond `409`.
 
+**Doublon probable (KAN-372).** Un CIN nouveau à **un caractère près** d'un CIN connu (un caractère remplacé, ajouté ou oublié,
+ou deux voisins inversés) répond `428` avec les fiches ressemblantes (`details.fichesProches[]` : `employeId`, `numeroLigne`,
+`nomPrenom`, `cin`), tant que `confirmerDoublon` n'est pas envoyé. La règle est écrite une fois (`common/cles.py`, `cins_proches` ;
+`employee/doublons.py`) et vaut pour les quatre chemins qui créent une fiche : la création (et le remplacement d'un CIN),
+l'import Employés, l'import de la Paie et celui des Heures supplémentaires. Les imports montrent la fiche dès l'analyse ;
+deux lignes nouvelles du même fichier sont aussi comparées entre elles. Les codes de moins de 6 caractères ne sont pas comparés.
+
 ### Recherche
 
 `EmployeeRecherche` est partagé par la recherche, les regroupements et l’analytique :
@@ -269,7 +276,7 @@ Les tranches sont : âge `<25`, `25–34`, `35–44`, `45–54`, `55+`; ancienne
 | `POST /employees/export` | `EMPLOYEE_EXPORT` et `EMPLOYEE_READ` | La liste en Excel, avec les critères de `POST /employees/search` et toutes les pages. Les colonnes d'un groupe non lisible n'y sont pas ; les textes restent des textes (jamais des formules). Entrée « Liste des employés (Excel) » du menu « Exporter » (`employee/export_liste.py`) |
 | `POST /employees/mouvements-mois/pdf` | `EMPLOYEE_EXPORT` | PDF combiné des entrées et sorties du mois : cartes de synthèse (entrants, sortants, solde net, effectif payé, chantiers concernés, masses), puis un tableau de sortants et un tableau d'entrants, triés par ordre alphabétique du nom. Entrée « Mouvements du mois (PDF) » du menu « Exporter » de la page Employés |
 | `DELETE /employees/{id}` | `EMPLOYEE_DELETE` | `204`; absent `404`, fiche utilisée `409` |
-| `POST /employees/import` | `EMPLOYEE_IMPORT` et les écritures de la création | Multipart `file`, `creerFonctions` et `creerChantiers` (répétables : références inconnues confirmées), paramètre `confirmerMineurs` ; `200` avec les lignes ignorées, fichier non conforme `400`. `POST /employees/import/analyse` donne la vérification sans écrire. Audité `EMPLOYE_IMPORT` (nom, taille et empreinte du fichier, lignes lues, fiches créées) |
+| `POST /employees/import` | `EMPLOYEE_IMPORT` et les écritures de la création | Multipart `file`, `creerFonctions` et `creerChantiers` (répétables : références inconnues confirmées), `confirmerDoublons` (répétable : CIN confirmés), paramètre `confirmerMineurs` ; `200` avec les lignes ignorées, fichier non conforme `400`. `POST /employees/import/analyse` donne la vérification sans écrire. Audité `EMPLOYE_IMPORT` (nom, taille et empreinte du fichier, lignes lues, fiches créées) |
 | `GET /employees/import/statuts/modele`, `POST /employees/import/statuts/analyse`, `POST /employees/import/statuts` | `EMPLOYEE_SORTIE` | Statuts de sortie en lot (voir [Import des statuts de sortie](#import-des-statuts-de-sortie)). Audité `EMPLOYE_SORTIE_IMPORT` à la confirmation |
 | `POST /employees/import/cnss/analyse`, `POST /employees/import/cnss` | `EMPLOYEE_CNSS_IMPORT` et `EMPLOYEE_CNSS_WRITE` | Multipart `file` : déclarations CNSS par CIN, vérifiées puis enregistrées (voir [Import des déclarations CNSS](#import-des-déclarations-cnss)) ; `200` avec `ecrit`, `misAJour`, `inchanges`, `debuts`, `fins`, `sansDeclaration`, `doublons`, `remplacements`, `aVerifier`, `lignesIgnorees` ; fichier non conforme `400`. L’enregistrement est audité `EMPLOYE_IMPORT_CNSS` |
 | `GET /employees/import/cnss/modele`, `GET /employees/import/cnss/modele/prerempli` | `EMPLOYEE_CNSS_IMPORT` ; le second aussi `EMPLOYEE_CNSS_WRITE` | Modèle vide, ou rempli selon `situation` : `SORTIS` (une ligne par période terminée à qui une date manque) ou `EN_POSTE` (employés à déclarer) |
@@ -370,7 +377,8 @@ L’assistant analyse d’abord le fichier sans rien écrire (`POST /employees/i
   référence. Un chantier clôturé est réactivé.
 
 Une ligne invalide ou non permise est **ignorée avec sa raison**, sans bloquer les autres. Les moins de 18 ans à
-l’embauche ne sont enregistrés qu’après confirmation (`confirmerMineurs`).
+l’embauche ne sont enregistrés qu’après confirmation (`confirmerMineurs`). Une nouvelle fiche au CIN presque identique à un
+CIN connu est listée dans `doublons` ; sans confirmation, sa ligne est ignorée (code `DOUBLON`).
 
 Les référentiels sont lus une fois par pages bornées, puis les références et CIN sont comparés en
 mémoire. Les règles communes et l’atomicité sont précisées dans [Imports](../imports.md).

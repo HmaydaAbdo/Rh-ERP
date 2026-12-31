@@ -10,6 +10,7 @@ import { StepperComponent } from '../../../shared/ui/stepper/stepper.component';
 import { TableComponent } from '../../../shared/ui/table/table.component';
 import { WizardStateComponent } from '../../../shared/ui/wizard-state/wizard-state.component';
 import { telechargerFichier } from '../../../shared/utils/telecharger-fichier';
+import { DoublonCinComponent } from '../doublon/doublon-cin.component';
 import { EmployeeDroits } from '../models/employee-droits';
 import { libellePeriode } from '../../paie/paie-format';
 import { CnssImportResult, DomiciliationImportResult, EmployeeImportAnalyse, EmployeeImportLigne, EmployeeImportResult, EmployeeStatutLigne, EmployeeStatutsAnalyse, EmployeeStatutsImportResult, SituationModeleCnss } from '../models/employee.model';
@@ -50,7 +51,7 @@ const TYPES: Record<TypeImport, { libelle: string; detail: string; modele: strin
  */
 @Component({
   selector: 'app-employee-import-wizard',
-  imports: [DialogComponent, StepperComponent, WizardStateComponent, ButtonComponent, IconComponent, MessageComponent, TableComponent],
+  imports: [DialogComponent, StepperComponent, WizardStateComponent, ButtonComponent, IconComponent, MessageComponent, TableComponent, DoublonCinComponent],
   templateUrl: './employee-import-wizard.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -95,6 +96,8 @@ export class EmployeeImportWizardComponent {
   /** Fonctions et chantiers inconnus dont la création est confirmée ; décochés d'office : ce peut être une faute de frappe. */
   protected readonly fonctionsConfirmees = signal<readonly string[]>([]);
   protected readonly chantiersConfirmes = signal<readonly string[]>([]);
+  /** CIN des doublons probables confirmés comme des personnes différentes ; décochés d'office. */
+  protected readonly doublonsConfirmes = signal<readonly string[]>([]);
   protected readonly resultat = signal<EmployeeImportResult | null>(null);
   protected readonly analyseCnss = signal<CnssImportResult | null>(null);
   protected readonly resultatCnss = signal<CnssImportResult | null>(null);
@@ -142,7 +145,7 @@ export class EmployeeImportWizardComponent {
       return this.analyseCnss()?.misAJour ?? 0;
     }
     const a = this.analyse();
-    return a ? [...a.nouveaux, ...a.retours, ...a.misesAJour].filter((l) => this.referencesConfirmees(l) && !this.mineurEnAttente(l)).length : 0;
+    return a ? [...a.nouveaux, ...a.retours, ...a.misesAJour].filter((l) => this.referencesConfirmees(l) && !this.mineurEnAttente(l) && !this.doublonEnAttente(l)).length : 0;
   });
 
   /**
@@ -307,6 +310,7 @@ export class EmployeeImportWizardComponent {
     this.confirmerMineurs.set(false);
     this.fonctionsConfirmees.set([]);
     this.chantiersConfirmes.set([]);
+    this.doublonsConfirmes.set([]);
   }
 
   /** Les fonctions et chantiers inconnus de la ligne sont tous confirmés : sinon l'import l'ignore. */
@@ -319,6 +323,14 @@ export class EmployeeImportWizardComponent {
 
   private mineurEnAttente(ligne: EmployeeImportLigne): boolean {
     return !this.confirmerMineurs() && !!this.analyse()?.mineurs.some((m) => m.numeroLigne === ligne.numeroLigne);
+  }
+
+  private doublonEnAttente(ligne: EmployeeImportLigne): boolean {
+    return !this.doublonsConfirmes().includes(ligne.cin) && !!this.analyse()?.doublons.some((d) => d.numeroLigne === ligne.numeroLigne);
+  }
+
+  protected confirmerDoublon(cin: string, valeur: boolean): void {
+    this.doublonsConfirmes.update((cins) => (valeur ? [...cins, cin] : cins.filter((c) => c !== cin)));
   }
 
   protected confirmerFonction(nom: string, valeur: boolean): void {
@@ -419,7 +431,7 @@ export class EmployeeImportWizardComponent {
     } else if (this.type() === 'cnss') {
       this.service.importerCnss(fichier).subscribe({ next: (r) => (this.resultatCnss.set(r), fin()), error: echec });
     } else {
-      const confirmations = { mineurs: this.confirmerMineurs(), fonctions: [...this.fonctionsConfirmees()], chantiers: [...this.chantiersConfirmes()] };
+      const confirmations = { mineurs: this.confirmerMineurs(), fonctions: [...this.fonctionsConfirmees()], chantiers: [...this.chantiersConfirmes()], doublons: [...this.doublonsConfirmes()] };
       this.service.importer(fichier, confirmations).subscribe({ next: (r) => (this.resultat.set(r), fin()), error: echec });
     }
   }

@@ -20,6 +20,7 @@ from staport.domains.employee.assistants import (
     autoriser_sortie,
 )
 from staport.domains.employee.comptes import ComptesEmploye
+from staport.domains.employee.doublons import fiches_proches
 from staport.domains.employee.droits import DroitsEmploye, Groupe
 from staport.domains.employee.models import Employee, EmployeeSortie, EmployeeStatut
 from staport.domains.employee.periodes import embauche_attendue
@@ -760,6 +761,9 @@ class ServiceImportPaie:
                                 salaire_actuel=str(employe.salaire),
                             )
                         )
+        nouveaux_cins = {cin_canonique(x.cin): (x.numero_ligne, x.nom_prenom) for x in cin_inconnus}
+        for inconnu in cin_inconnus:
+            inconnu.fiches_proches = fiches_proches(inconnu.cin, employees.values(), nouveaux_cins)
         departs, retours = departs_et_retours(
             lignes,
             employees,
@@ -1048,7 +1052,8 @@ class ServiceImportPaie:
         ids = [correction.employe_id for correction in corrections.aligner]
         lignes_ecarts = {ecart.employe_id: ecart.numero_ligne for ecart in analyse.ecarts}
         employes_proposes = set(lignes_ecarts)
-        lignes_proposees = {inconnu.numero_ligne for inconnu in analyse.cin_inconnus}
+        proches = {inconnu.numero_ligne: inconnu.fiches_proches for inconnu in analyse.cin_inconnus}
+        lignes_proposees = set(proches)
         lignes_creees = {correction.numero_ligne for correction in corrections.creer}
         lignes_alignees = {lignes_ecarts[identifiant] for identifiant in ids if identifiant in lignes_ecarts}
         for numero in lignes_alignees | lignes_creees:
@@ -1161,9 +1166,12 @@ class ServiceImportPaie:
                             )
                         autoriser_creation(
                             droits,
+                            cin,
                             correction.date_naissance,
                             correction.date_embauche,
                             mineur_confirme=correction.confirmer_mineur,
+                            proches=proches[correction.numero_ligne],
+                            doublon_confirme=correction.confirmer_doublon,
                         )
                         employe = Employee(
                             nom_prenom=str(ligne[0]).strip(),

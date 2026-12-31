@@ -19,6 +19,7 @@ const ANALYSE: EmployeeImportAnalyse = {
   conserves: [{ numeroLigne: 5, cin: 'AB5', nomPrenom: 'En Poste', employeId: 5, changements: [{ champ: 'Salaire', avant: '4 000', apres: '120' }] }],
   inchanges: 0,
   mineurs: [{ numeroLigne: 2, cin: 'AB1', nomPrenom: 'Nouveau', age: 17, changements: [] }],
+  doublons: [],
   fonctionsACreer: ['Grutier'],
   chantiersACreer: [],
   chantiersAReactiver: ['C9'],
@@ -132,9 +133,28 @@ describe('EmployeeImportWizardComponent', () => {
     composant().importer();
     fixture.detectChanges();
 
-    expect(service.importer).toHaveBeenCalledWith(expect.any(File), { mineurs: true, fonctions: ['Grutier'], chantiers: [] });
+    expect(service.importer).toHaveBeenCalledWith(expect.any(File), { mineurs: true, fonctions: ['Grutier'], chantiers: [], doublons: [] });
     expect(composant().etat()).toBe('termine');
     expect(importe).toHaveBeenCalledTimes(1);
+  });
+
+  it('montre la fiche au CIN presque identique et n’importe la ligne que confirmée', () => {
+    const doublon = { numeroLigne: 2, cin: 'ZD372002', nomPrenom: 'Mal Tapé', changements: [], fichesProches: [{ employeId: 7, numeroLigne: null, nomPrenom: 'Fiche Connue', cin: 'ZD372001' }] };
+    ouvrir(EMBAUCHE);
+    service.analyserImport.mockReturnValue(of({ ...ANALYSE, nouveaux: [doublon], retours: [], mineurs: [], fonctionsACreer: [], doublons: [doublon] }));
+    composant().suivant();
+    deposer();
+
+    expect(racine().textContent).toContain('Doublons probables');
+    expect(racine().querySelector('app-doublon-cin a')?.textContent).toContain('Fiche Connue');
+    expect(composant().aEnregistrer()).toBe(0);
+
+    racine().querySelector<HTMLInputElement>('app-doublon-cin input')!.click();
+    fixture.detectChanges();
+    expect(composant().aEnregistrer()).toBe(1);
+    composant().importer();
+
+    expect(service.importer).toHaveBeenCalledWith(expect.any(File), expect.objectContaining({ doublons: ['ZD372002'] }));
   });
 
   it('vérifie les déclarations CNSS et n’enregistre qu’après confirmation', () => {

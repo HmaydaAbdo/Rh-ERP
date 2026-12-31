@@ -1,3 +1,5 @@
+import { FicheProche } from '../../employee/models/employee.model';
+
 export interface HeuresSupp {
   id: number;
   version: number;
@@ -109,6 +111,8 @@ export interface HeuresSuppImportLigne {
   /** Des heures sans taux, donc à 0 DH : salaire à compléter, ou import à 0 DH à confirmer. */
   salaireACompleter: boolean;
   cumulMois: HeuresSuppCumulMois | null;
+  /** CIN sans fiche, à un caractère près d'un CIN connu : à corriger ou à confirmer avant la création. */
+  fichesProches?: FicheProche[];
   erreurs: string[];
 }
 
@@ -153,6 +157,7 @@ export interface HeuresSuppCreationEmploye {
   fonctionId: number;
   salaire: number;
   confirmerMineur?: boolean;
+  confirmerDoublon?: boolean;
 }
 export interface HeuresSuppImportCorrections {
   aligner: { employeId: number }[];

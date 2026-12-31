@@ -358,9 +358,11 @@ async def importer(
     confirmer_mineurs: Annotated[bool, Query(alias="confirmerMineurs")] = False,
     creer_fonctions: Annotated[list[str] | None, Form(alias="creerFonctions")] = None,
     creer_chantiers: Annotated[list[str] | None, Form(alias="creerChantiers")] = None,
+    confirmer_doublons: Annotated[list[str] | None, Form(alias="confirmerDoublons")] = None,
 ) -> EmployeeImportReponse:
     """Les lignes valides sont enregistrées, les autres ignorées avec leur raison (rapport dans la réponse).
-    Une fonction ou un chantier inconnu n'est créé que s'il est nommé dans `creerFonctions` ou `creerChantiers`."""
+    Une fonction ou un chantier inconnu n'est créé que s'il est nommé dans `creerFonctions` ou `creerChantiers` ; un
+    CIN nouveau à un caractère près d'un CIN connu, que s'il est nommé dans `confirmerDoublons`."""
     return await contexte.employees.importer(
         session,
         await file.read(),
@@ -370,6 +372,7 @@ async def importer(
         confirmer_mineurs=confirmer_mineurs,
         creer_fonctions=creer_fonctions or [],
         creer_chantiers=creer_chantiers or [],
+        confirmer_doublons=confirmer_doublons or [],
     )
 
 

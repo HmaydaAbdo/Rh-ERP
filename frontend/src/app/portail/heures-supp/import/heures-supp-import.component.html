@@ -128,6 +128,9 @@
                         <label class="field" for="hs-fonction-{{ ligne.numeroLigne }}">Fonction <app-lazy-select inputId="hs-fonction-{{ ligne.numeroLigne }}" ariaLabel="Fonction du nouvel employé" placeholder="Rechercher une fonction" optionLabel="abreviation" dataKey="id" [source]="fonctions" [value]="creation(ligne.numeroLigne).fonctionId || null" (valueChange)="choisirFonction(ligne.numeroLigne, $event)" /></label>
                         <label class="field" for="hs-salaire-{{ ligne.numeroLigne }}">Salaire de référence (DH) <stp-number-input inputId="hs-salaire-{{ ligne.numeroLigne }}" ariaLabel="Salaire de référence en DH" [value]="valeurSalaire(ligne.numeroLigne)" [min]="1" (valueChange)="saisirSalaire(ligne.numeroLigne, $event)" /></label>
                       </div>
+                      @if (ligne.fichesProches?.length) {
+                        <app-doublon-cin [cin]="ligne.cin" [fiches]="ligne.fichesProches!" [confirme]="creation(ligne.numeroLigne).confirmerDoublon ?? false" (confirmeChange)="modifierCreation(ligne.numeroLigne, 'confirmerDoublon', $event)" />
+                      }
                       @if (refusCreation(ligne.numeroLigne); as refus) { <stp-message severity="error" [text]="refus" /> }
                       @if (estMineur(ligne.numeroLigne)) {
                         <label class="app-check">

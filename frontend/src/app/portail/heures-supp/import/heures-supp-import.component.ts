@@ -24,6 +24,7 @@ import { libellePeriode } from '../../paie/paie-format';
 import { PaieService } from '../../paie/services/paie.service';
 import { HeuresSuppService } from '../services/heures-supp.service';
 import { AuthService } from '../../../core/auth/services/auth.service';
+import { DoublonCinComponent } from '../../employee/doublon/doublon-cin.component';
 import { EmployeeDroits } from '../../employee/models/employee-droits';
 import { AGE_MAJORITE, ageALEmbauche, refusEmbauche } from '../../employee/models/age-embauche';
 
@@ -33,7 +34,7 @@ const VIDE: BrouillonCreation = { dateNaissance: '', dateEmbauche: '', fonctionI
 
 @Component({
   selector: 'app-heures-supp-import',
-  imports: [TableComponent, TableCellDirective, StepperComponent, WizardStateComponent, DecimalPipe, ButtonComponent, MessageComponent, DateInputComponent, NumberInputComponent, LazySelectComponent, RouterLink, DialogComponent, IconComponent, HeuresSuppCumulComponent],
+  imports: [TableComponent, TableCellDirective, StepperComponent, WizardStateComponent, DecimalPipe, ButtonComponent, MessageComponent, DateInputComponent, NumberInputComponent, LazySelectComponent, RouterLink, DialogComponent, IconComponent, HeuresSuppCumulComponent, DoublonCinComponent],
   templateUrl: './heures-supp-import.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -174,12 +175,16 @@ export class HeuresSuppImportComponent {
     const naissance = this.dateCreation(numero, 'dateNaissance'); const embauche = this.dateCreation(numero, 'dateEmbauche');
     return !!naissance && !!embauche && !this.refusCreation(numero) && ageALEmbauche(naissance, embauche) < AGE_MAJORITE;
   }
-  protected choisirFichier(event: Event): void { this.fichier.set((event.target as HTMLInputElement).files?.[0] ?? null); this.analyse.set(null); }
+  protected choisirFichier(event: Event): void { this.fichier.set((event.target as HTMLInputElement).files?.[0] ?? null); this.analyse.set(null); this.oublierDoublons(); }
   protected creation(numero: number): BrouillonCreation { return this.creations()[numero] ?? VIDE; }
   protected valeurSalaire(numero: number): number | null { const valeur = this.creation(numero).salaire; return Number.isFinite(valeur) ? valeur : null; }
   protected saisirSalaire(numero: number, valeur: number | null): void { this.modifierCreation(numero, 'salaire', valeur ?? Number.NaN); }
-  protected modifierCreation<K extends keyof BrouillonCreation>(numero: number, cle: K, valeur: BrouillonCreation[K] | string): void {
+  protected modifierCreation<K extends keyof BrouillonCreation>(numero: number, cle: K, valeur: BrouillonCreation[K] | string | boolean): void {
     this.creations.update((actuel) => ({ ...actuel, [numero]: { ...(actuel[numero] ?? VIDE), [cle]: valeur } as BrouillonCreation }));
+  }
+  /** Une confirmation ne vaut que pour le fichier affiché : la même ligne d'un autre fichier peut être une autre personne. */
+  private oublierDoublons(): void {
+    this.creations.update((actuel) => Object.fromEntries(Object.entries(actuel).map(([numero, c]) => [numero, { ...c, confirmerDoublon: false }])));
   }
   protected estAligne(id: number): boolean { return this.alignements().includes(id); }
   protected basculerAlignement(id: number): void { this.alignements.update((ids) => ids.includes(id) ? ids.filter((v) => v !== id) : [...ids, id]); }
@@ -218,6 +223,7 @@ export class HeuresSuppImportComponent {
       const refus = this.refusCreation(ligne.numeroLigne);
       if (refus) { this.erreur.set(`Ligne ${ligne.numeroLigne} : ${refus}`); return; }
       if (this.estMineur(ligne.numeroLigne) && !c.confirmerMineur) { this.erreur.set(`Ligne ${ligne.numeroLigne} : confirmez l’embauche du mineur.`); return; }
+      if (ligne.fichesProches?.length && !c.confirmerDoublon) { this.erreur.set(`Ligne ${ligne.numeroLigne} : doublon probable. Corrigez le CIN dans le fichier, ou confirmez que ce sont deux personnes différentes.`); return; }
     }
     const creer: HeuresSuppCreationEmploye[] = analyse.lignes.filter((l) => l.employeId === null).map((l) => ({ numeroLigne: l.numeroLigne, ...this.creation(l.numeroLigne) }));
     const corrections = { aligner: this.alignements().map((employeId) => ({ employeId })), creer };

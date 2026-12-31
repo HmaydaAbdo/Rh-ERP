@@ -37,7 +37,8 @@ Pour **ré-importer un mois de paie**, supprimer d'abord les bulletins concerné
 **Exception — la Paie et les fiches employés** (décision du 2026-10-18, ADR 0010) : l'import de la paie ne crée ni ne
 modifie un bulletin existant, mais son assistant **met à jour les fiches employés** que l'utilisateur choisit d'aligner
 sur le fichier (et crée les CIN inconnus). Ces écritures sont des choix explicites de l'utilisateur, faites avant l'import, avec les règles
-d'embauche et les droits d'Employés (KAN-335).
+d'embauche et les droits d'Employés (KAN-335). Un CIN inconnu à un caractère près d'un CIN connu est signalé comme doublon
+probable et n'est créé qu'après confirmation, dans les trois imports qui créent des fiches (KAN-372).
 
 **Évolution validée pour la migration Python** : nom, fonction, chantier et équipe renseignée sont alignés
 automatiquement lors de la création des bulletins. Une équipe vide sur le bulletin ne supprime pas

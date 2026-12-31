@@ -43,7 +43,9 @@ def jeu(plateforme: Plateforme, connecter: Any) -> dict[str, Any]:
         }
 
     def creer(nom: str, cin: str, equipe_id: int | None) -> dict[str, Any]:
-        reponse = client.post("/employees", headers=entetes, json=corps(nom, cin, equipe_id))
+        reponse = client.post(
+            "/employees", headers=entetes, json=corps(nom, cin, equipe_id) | {"confirmerDoublon": True}
+        )
         assert reponse.status_code == 201, reponse.text
         return reponse.json()
 
