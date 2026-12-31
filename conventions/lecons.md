@@ -367,3 +367,8 @@ port publié, avec et sans « / » final ; un nginx derrière un autre port éme
 Une correction d'import a créé une seconde fiche pour la même personne : le CIN du fichier avait un chiffre faux, et le
 rapprochement exact n'a rien signalé (KAN-372). **Règle** : une clé saisie à la main qui ne correspond à rien se compare aux
 clés connues à un caractère près avant toute création, sur tous les chemins qui créent (`cins_proches`).
+
+
+`publish-images` a échoué alors que tous les contrôles étaient verts : ghcr.io répondait « not found » pour un manifeste poussé
+six minutes plus tôt, lisible peu après (KAN-372, 2026-12-31). **Règle** : une étape qui lit ou écrit dans un registre distant
+réessaie avec une attente croissante, comme `build-images`, puis échoue clairement.

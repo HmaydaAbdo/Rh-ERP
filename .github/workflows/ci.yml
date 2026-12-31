@@ -517,5 +517,14 @@ jobs:
             if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
               tags+=(--tag "$repository:$GITHUB_REF_NAME")
             fi
-            docker buildx imagetools create "${tags[@]}" "$repository@$digest"
+            # ghcr.io répond parfois « not found » pour un manifeste pourtant poussé (KAN-372) : on réessaie, puis on échoue.
+            for attempt in 1 2 3 4 5; do
+              if docker buildx imagetools create "${tags[@]}" "$repository@$digest"; then
+                continue 2
+              fi
+              echo "::warning::publication de $image refusée (essai $attempt), nouvel essai dans $((attempt * 20)) s"
+              sleep $((attempt * 20))
+            done
+            echo "::error::publication impossible pour $image"
+            exit 1
           done
