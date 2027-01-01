@@ -1,4 +1,4 @@
-FROM pgvector/pgvector:0.8.7-pg18 AS build
+FROM pgvector/pgvector:1.0.0-pg18 AS build
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential ca-certificates git libkrb5-dev postgresql-server-dev-18 \
@@ -8,7 +8,7 @@ RUN git clone --depth 1 --branch 18.0 https://github.com/pgaudit/pgaudit.git /tm
     && make -C /tmp/pgaudit USE_PGXS=1 install \
     && rm -rf /tmp/pgaudit
 
-FROM pgvector/pgvector:0.8.7-pg18
+FROM pgvector/pgvector:1.0.0-pg18
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends findutils \
